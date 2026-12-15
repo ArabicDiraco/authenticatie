@@ -1,14 +1,32 @@
-# TEST REPORT
+# Test report
 
-_Updated after every test run. Only results that were actually run are listed._
+Updated 2026-12-15, session 2. Only results that were actually run are listed as passed.
 
-## iOS app
+## Backend — `cd server && dotnet test` (PostgreSQL 16, real database per test class)
 
-| Suite | Result | Notes |
-|---|---|---|
-| Xcode build | **Not run** | No macOS/Xcode available to cloud sessions |
-| TOTP algorithm (RFC 6238 vectors, SHA1/256/512) | Passed | Run as a line-by-line Python port of `TOTP.swift` and `Base32.swift`, not as Swift |
+**67 passed, 0 failed, 0 skipped** (last run after commit `beedb29`).
 
-## Backend
+| Suite | Covers |
+|---|---|
+| `EmailSignInTests` | start/verify, rate limits per address and IP, wrong-code lockout incl. parallel guessing, expiry, single use, blocked users |
+| `SessionTests` | refresh rotation, reuse detection, parallel refresh, logout scope, token expiry and tampering, audit chain integrity and append-only trigger |
+| `AccountSecurityTests` (new) | session list scoped to the caller, revoke (incl. its tokens), 404 for another user's session, activity filtering and order, auth required |
+| `IdentityVerificationTests` (new) | state machine rules; API start/current; 409 for a second open case; 8 parallel starts → exactly one case; DB trigger refuses `verified` via direct SQL until all checks pass |
+| `ProductionSafetyTests` | Production refuses log email sender / missing keys |
+| `UnitTests` | crypto helpers, canonical JSON |
 
-_No runs yet in this session._
+Mutation check: removing the user filter from session revoke makes `RevokeSession_OfAnotherUser_Is404` fail (verified, then restored).
+
+Vulnerability scan: `dotnet list package --vulnerable --include-transitive` → none (after upgrading xunit 2.9.2 / Test.Sdk 17.12.0).
+
+Manual smoke test (session 1): health, start 202, verify → tokens (ES256), `/v1/me`, reused code 410 — passed.
+
+## iOS — **not run**
+
+There is no Mac/Xcode in this environment, so the app has **never been compiled** and `AuthenticatieTests` have **never run**.
+
+What was checked instead:
+- TOTP/HOTP: the RFC 4226/6238 vectors used in `OTPTests.swift` were recomputed in Python — match.
+- MRZ: ICAO Doc 9303 specimen check digits and the "misread character" expectation recomputed in Python — match.
+- Syntax: all Swift files parsed with tree-sitter-swift (`web-tree-sitter` 0.20.8 + `tree-sitter-wasms` 0.1.13). No errors except two known grammar gaps (`#Preview` macros, handled by substitution; a multi-line `|` expression in `TOTP.swift`). This does **not** check types or APIs.
+- Visual: browser mockup of the redesign (`docs/preview/`), drawn from the tokens — not a screenshot.

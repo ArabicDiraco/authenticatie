@@ -11,7 +11,7 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 - SHA1, SHA256 and SHA512, with a configurable interval
 - Secrets are stored in the iOS Keychain (this device only, never synced)
 - Lock with Face ID, Touch ID or the device passcode
-- Dutch interface
+- English interface
 
 ## Documentation
 

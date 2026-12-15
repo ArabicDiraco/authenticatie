@@ -2,10 +2,20 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Autonomous session 2
+
+- **iOS ↔ API** (`25e94b3`): refresh 60 s before expiry with a shared in-flight refresh, retry once on 401, revalidate on foreground, sign-out reason on the email screen, server logout. Not compiled.
+- **iOS unit tests** (`9ef91e0`): new `AuthenticatieTests` target + shared scheme; RFC vectors cross-checked in Python. Not run.
+- **SBOM + licences** (`c10d410`): `SBOM.md`; upgraded test packages that pulled in two High advisories; scan now clean; 50/50 tests still pass. Open-source evaluation saved (`docs/OPEN_SOURCE_EVALUATION.md`): NL Wallet has no iOS SDK.
+- **API: devices & security log** (`3d8eaaf`): `GET/DELETE /v1/sessions`, `GET /v1/me/activity`; 7 tests; ownership mutation-checked.
+- **Redesign** (`274362a`, `790a876`): white minimal palette, separate dark mode, tab bar (Home, Authenticator, Approvals, Devices, Profile), wordmark with green seal, English UI. Real data only; Approvals is an honest empty state. Syntax-checked with tree-sitter; mockup rendered.
+- **Identity verification foundations** (`beedb29`): MRZ parser (TD1/TD3) with specimen tests; verification cases with a state machine that can't reach `verified` without four passed checks, enforced also by a DB trigger and a unique open-case index; 10 tests. 67/67 pass.
+- **Status files** reorganised to the requested names (`PROJECT_MASTER`, `ARCHITECTURE`, `DEVELOPMENT_ROADMAP`, `TASK_QUEUE`, `SECURITY_REPORT`, `RELEASE_CHECKLIST`, `NEXT_SESSION`).
+
 ## 2026-12-15 — Autonomous session 1
 
 - **Preview:** rendered a browser mockup of eight iOS screens from the design tokens (`docs/preview/`). Verified visually. It exposed a real bug: empty code boxes had the same colour as the screen background and were invisible. **Fixed** (white boxes with a hairline border). Commit `0336e5c`.
-- **Status files:** created `PROJECT_STATUS.md`, `DEVELOPMENT_LOG.md`, `TASKS.md`, `TEST_REPORT.md`, `NEXT_STEPS.md`.
+- **Status files:** created the first status files (later renamed, see session 2).
 
 ## Before this session (summary)
 
