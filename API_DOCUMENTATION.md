@@ -82,13 +82,38 @@ Header `Authorization: Bearer <accessToken>`. **200**
 { "userId": "e188e9b1-…", "email": "sam@example.com", "sessionId": "5d2ed080-…" }
 ```
 
+## Account security
+
+All three need `Authorization: Bearer <accessToken>` and only ever see the caller's own data.
+
+### `GET /v1/sessions`
+
+Active (not revoked) sessions, which the app shows as **trusted devices**, most recently used first. **200**
+
+```json
+[{ "id": "5d2ed080-…", "createdAt": "2026-12-15T09:12:00+00:00", "lastSeenAt": "2026-12-15T10:02:00+00:00",
+   "userAgent": "AUTHENTIC/1 CFNetwork/… Darwin/…", "ip": "203.0.113.20", "current": true }]
+```
+
+### `DELETE /v1/sessions/{id}`
+
+Revokes that session and its refresh tokens immediately; its access token stops working on the next request. **204**. `404 session_not_found` when the session doesn't exist, has already ended or belongs to someone else (the response is the same in all three cases). Audited as `session.revoked`.
+
+### `GET /v1/me/activity?limit=50`
+
+The user's security log, newest first. `limit` is 1–200 (default 50). Only user-facing events are returned: `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.blocked_user_attempt`. **200**
+
+```json
+[{ "id": 42, "occurredAt": "2026-12-15T10:02:00+00:00", "action": "session.created", "ip": "203.0.113.20", "currentSession": true }]
+```
+
 ## System
 
 `GET /health` → `{ "status": "ok" }`
 
 ## Audit
 
-Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.email.locked_out`, `user.created`, `auth.email.verified`, `session.created`, `session.logout`, `security.refresh_token_reuse`, `auth.email.rate_limited`) is written to `audit.audit_events`. Each row holds the SHA-256 of the previous row; the database rejects `UPDATE`, `DELETE` and `TRUNCATE` on that table.
+Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.email.locked_out`, `user.created`, `auth.email.verified`, `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.email.rate_limited`) is written to `audit.audit_events`. Each row holds the SHA-256 of the previous row; the database rejects `UPDATE`, `DELETE` and `TRUNCATE` on that table.
 
 ## Planned
 

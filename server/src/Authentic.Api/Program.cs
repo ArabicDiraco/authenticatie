@@ -89,6 +89,7 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).WithTags("System");
 app.MapAuthEndpoints();
+app.MapAccountEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
