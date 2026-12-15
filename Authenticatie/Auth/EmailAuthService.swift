@@ -15,6 +15,8 @@ enum EmailAuthError: LocalizedError, Equatable {
     case network
     case server
     case notConfigured
+    case sessionExpired
+    case accountBlocked
 
     var errorDescription: String? {
         switch self {
@@ -25,6 +27,8 @@ enum EmailAuthError: LocalizedError, Equatable {
         case .network: "No connection. Check your internet and try again."
         case .server: "Something went wrong on our side. Please try again."
         case .notConfigured: "The sign-in server isn't configured for this build."
+        case .sessionExpired: "For your security you have been signed out. Please sign in again."
+        case .accountBlocked: "This account is blocked. Please contact support."
         }
     }
 }
@@ -34,9 +38,15 @@ enum EmailAuthError: LocalizedError, Equatable {
 /// Backend contract (see README):
 /// - `POST /v1/auth/email/start`  `{ email, preferEmailContact }` → 2xx
 /// - `POST /v1/auth/email/verify` `{ email, code }` → `{ accessToken, refreshToken, expiresIn }`
+/// - `POST /v1/auth/token/refresh` `{ refreshToken }` → new pair (the old refresh token is single-use)
+/// - `POST /v1/auth/logout` with `Authorization: Bearer` → 204
+/// Full reference: API_DOCUMENTATION.md
 protocol EmailAuthService: Sendable {
     func sendCode(to email: String, preferEmailContact: Bool) async throws
     func verify(email: String, code: String) async throws -> AuthTokens
+    /// Throws `.sessionExpired` when the server no longer accepts the refresh token.
+    func refresh(_ refreshToken: String) async throws -> AuthTokens
+    func logout(accessToken: String) async throws
     /// Development builds only: the code that was "sent", so it can be shown on screen.
     func debugCode(for email: String) async -> String?
 }
@@ -46,13 +56,27 @@ extension EmailAuthService {
 }
 
 enum AuthConfig {
-    /// Base URL of the authentication API, e.g. `URL(string: "https://auth.example.com")`.
-    /// While this is `nil`, Debug builds use `DevelopmentEmailAuthService`
-    /// and Release builds refuse to sign in.
-    static let apiBaseURL: URL? = nil
+    /// Production API. Not deployed yet: until it is, Release builds get a network error on sign-in.
+    static let productionBaseURL = URL(string: "https://api.authic.org")!
+
+    /// Release builds always use production. Debug builds use the `AUTHENTIC_API_URL` environment
+    /// variable from the Xcode scheme (e.g. `http://localhost:5088` for a local server), and the
+    /// on-device `DevelopmentEmailAuthService` when it is not set.
+    static var apiBaseURL: URL? {
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment["AUTHENTIC_API_URL"], let url = URL(string: value) {
+            return url
+        }
+        return nil
+        #else
+        return productionBaseURL
+        #endif
+    }
 
     static let codeLength = 6
     static let resendCooldown: TimeInterval = 30
+    /// Refresh the access token when it has less than this left.
+    static let refreshLeeway: TimeInterval = 60
 
     static func makeService() -> any EmailAuthService {
         if let apiBaseURL {
@@ -82,6 +106,10 @@ struct APIEmailAuthService: EmailAuthService {
         let code: String
     }
 
+    private struct RefreshRequest: Encodable {
+        let refreshToken: String
+    }
+
     private struct TokenResponse: Decodable {
         let accessToken: String
         let refreshToken: String
@@ -98,6 +126,25 @@ struct APIEmailAuthService: EmailAuthService {
         let data = try await post("v1/auth/email/verify",
                                   body: VerifyRequest(email: email, code: code),
                                   badRequestError: .invalidCode)
+        return try decodeTokens(data)
+    }
+
+    func refresh(_ refreshToken: String) async throws -> AuthTokens {
+        // 400/401 on refresh means the session is gone (expired, revoked or token reuse detected).
+        let data = try await post("v1/auth/token/refresh", body: RefreshRequest(refreshToken: refreshToken),
+                                  badRequestError: .sessionExpired)
+        return try decodeTokens(data)
+    }
+
+    func logout(accessToken: String) async throws {
+        var request = URLRequest(url: baseURL.appending(path: "v1/auth/logout"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 10
+        _ = try? await urlSession.data(for: request) // best effort; local sign-out happens regardless
+    }
+
+    private func decodeTokens(_ data: Data) throws -> AuthTokens {
         guard let response = try? JSONDecoder().decode(TokenResponse.self, from: data) else {
             throw EmailAuthError.server
         }
@@ -126,6 +173,7 @@ struct APIEmailAuthService: EmailAuthService {
         switch http.statusCode {
         case 200..<300: return data
         case 400, 401, 422: throw badRequestError
+        case 403: throw EmailAuthError.accountBlocked
         case 410: throw EmailAuthError.codeExpired
         case 429: throw EmailAuthError.tooManyAttempts
         default: throw EmailAuthError.server
@@ -143,4 +191,10 @@ struct UnconfiguredEmailAuthService: EmailAuthService {
     func verify(email: String, code: String) async throws -> AuthTokens {
         throw EmailAuthError.notConfigured
     }
+
+    func refresh(_ refreshToken: String) async throws -> AuthTokens {
+        throw EmailAuthError.notConfigured
+    }
+
+    func logout(accessToken: String) async throws {}
 }

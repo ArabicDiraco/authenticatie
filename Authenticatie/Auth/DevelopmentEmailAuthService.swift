@@ -45,6 +45,14 @@ actor DevelopmentEmailAuthService: EmailAuthService {
                           expiresAt: .now.addingTimeInterval(3600))
     }
 
+    func refresh(_ refreshToken: String) async throws -> AuthTokens {
+        AuthTokens(accessToken: "dev-\(UUID().uuidString)",
+                   refreshToken: "dev-\(UUID().uuidString)",
+                   expiresAt: .now.addingTimeInterval(3600))
+    }
+
+    func logout(accessToken: String) async throws {}
+
     func debugCode(for email: String) async -> String? {
         pending[email.lowercased()]?.code
     }

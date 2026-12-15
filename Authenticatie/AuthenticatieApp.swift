@@ -53,6 +53,7 @@ struct AuthenticatieApp: App {
                     lock.lockIfEnabled()
                 case .active:
                     lock.promptIfNeeded()
+                    Task { await session.revalidate() }
                 default:
                     break
                 }

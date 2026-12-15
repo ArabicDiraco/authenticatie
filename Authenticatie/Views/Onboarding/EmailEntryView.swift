@@ -57,7 +57,11 @@ struct EmailEntryView: View {
         .padding(.bottom, Spacing.s)
         .background(Brand.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear { isFocused = true }
+        .onAppear {
+            isFocused = true
+            // Explain why the user is back here when the server ended the session.
+            if errorMessage == nil, let reason = session.signedOutReason { errorMessage = reason }
+        }
     }
 
     private func sendCode() {
