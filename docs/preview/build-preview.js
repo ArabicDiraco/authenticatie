@@ -1,216 +1,231 @@
-// Renders a browser mockup of the AUTHENTIC iOS screens from the app's design tokens.
-// Usage: node build.js <repo> <outdir>
+// Renders a browser mockup of the AUTHENTIC iOS screens (white minimal redesign) from the app's
+// design tokens and layouts. It is a mockup, not a screenshot: the app has not been built in Xcode here.
+// Usage: node build-preview.js <repo> <outdir>
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
 const repo = process.argv[2];
 const out = process.argv[3];
-const wm = (variant, h) => fs.readFileSync(path.join(repo, `brand/wordmark/Wordmark-${variant}.svg`), 'utf8')
-  .replace(/width="[^"]+" height="[^"]+"/, `height="${h}" style="display:block"`);
 
-const T = {
-  indigo: '#271F70', green: '#00F28A', darkIndigo: '#17134D', bg: '#F6F7FC', surface: '#FFFFFF',
-  muted: '#F6F7FC', sep: '#E5E5F0', text: '#17134D', text2: '#8585A0', danger: '#D92D4A',
+// Tokens: Authenticatie/DesignSystem/DesignSystem.swift
+const L = {
+  bg: '#FFFFFF', surface: '#FFFFFF', muted: '#F4F5F7', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
+  primary: '#112E40', onPrimary: '#FFFFFF', accent: '#271F70', success: '#00C985', successText: '#00794F',
+  successSoft: '#E5F9F1', danger: '#D92D4A', dangerSoft: '#FCEBEE',
 };
-const D = { bg: '#0C0A2B', surface: '#17134D', muted: '#221C5E', sep: '#2E2774', text: '#FFFFFF', text2: '#A3A3C2', interactive: '#00F28A', danger: '#FF5C72' };
-
-const icon = {
-  back: c => `<svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  gear: c => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
-  plus: c => `<svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3v16M3 11h16" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  arrow: c => `<svg width="18" height="18" viewBox="0 0 18 18"><path d="M5 13 13 5M6.5 5H13v6.5" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  check: (c, s = 12) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  faceid: c => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 9v1.5M15 9v1.5M12 9v4.5h-1M9 16.5s1 1 3 1 3-1 3-1"/></svg>`,
+const D = {
+  bg: '#0B0D10', surface: '#16191D', muted: '#1F2328', sep: '#2A2F35', text: '#F4F5F7', text2: '#8F96A0',
+  primary: '#E9EEF2', onPrimary: '#112E40', accent: '#AFA8F5', success: '#00C985', successText: '#3BE0A6',
+  successSoft: '#0F2A21', danger: '#FF5C72', dangerSoft: '#3A1820',
 };
 
-const status = (c) => `<div class="status" style="color:${c}"><span>9:41</span><span class="sicons">
-  <svg width="18" height="11" viewBox="0 0 18 11" fill="${c}"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
-  <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" fill="none" stroke="${c}" opacity=".4"/><rect x="2" y="2" width="18" height="8" rx="2" fill="${c}"/><rect x="23" y="4" width="1.5" height="4" rx=".75" fill="${c}" opacity=".4"/></svg></span></div>`;
-const home = c => `<div class="home" style="background:${c}"></div>`;
+const wordmark = (c, h) => {
+  const svg = fs.readFileSync(path.join(repo, 'brand/wordmark/Wordmark-Indigo.svg'), 'utf8')
+    .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${c.text}"`)
+    .replace(/width="[^"]+" height="[^"]+"/, `height="${h}" style="display:block"`);
+  return `<div class="row" style="gap:${h * 0.25}px">${svg}${ic.seal(c.success, h * 1.05)}</div>`;
+};
 
-function phone(label, bg, inner, dark = false) {
-  return `<figure><div class="phone" style="background:${bg}">${status(dark ? '#fff' : T.text)}${inner}${home(dark ? '#fff' : T.text)}</div><figcaption>${label}</figcaption></figure>`;
-}
+const ic = {
+  seal: (c, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${c}" d="M12 1.5l2.4 1.8 3-.2.9 2.9 2.5 1.7-.9 2.9.9 2.9-2.5 1.7-.9 2.9-3-.2L12 22.5l-2.4-1.8-3 .2-.9-2.9-2.5-1.7.9-2.9-.9-2.9 2.5-1.7.9-2.9 3 .2z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  check: (c, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  checkCircle: (c, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${c}"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  circle: (c, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="${c}" stroke-width="1.8"/></svg>`,
+  plus: (c, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 22 22"><path d="M11 3v16M3 11h16" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  copy: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-7A2.5 2.5 0 0 0 4 5.5v9A2.5 2.5 0 0 0 6.5 17H8"/></svg>`,
+  search: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>`,
+  chevron: c => `<svg width="8" height="13" viewBox="0 0 8 13"><path d="m1.5 1.5 5 5-5 5" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  back: c => `<svg width="11" height="18" viewBox="0 0 12 20"><path d="M10 2 2 10l8 8" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // Tab bar and row symbols (simplified SF Symbols)
+  house: c => `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>`,
+  shield: c => `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/><rect x="9" y="10.5" width="6" height="5" rx="1"/><path d="M10.3 10.5V9a1.7 1.7 0 0 1 3.4 0v1.5"/></svg>`,
+  approve: c => `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.3 2.8 2.8 5.6-5.8"/></svg>`,
+  phone: (c, s = 25) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10.5 18.5h3" stroke-linecap="round"/></svg>`,
+  person: c => `<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.4c1.3-2 3.3-3 5.7-3s4.4 1 5.7 3"/></svg>`,
+  key: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg>`,
+  logout: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10M17 9l3 3-3 3"/></svg>`,
+  warn: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v5.5c0 4.6 3.1 8 8 9.5 4.9-1.5 8-4.9 8-9.5V6z"/><path d="M12 8v4.5M12 16h.01"/></svg>`,
+  mail: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg>`,
+  idcard: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.3 1.6-2 3-2s2.4.7 3 2M14 10h5M14 13.5h4" stroke-linecap="round"/></svg>`,
+  faceid: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 9v1.5M15 9v1.5M12 9v4.5h-1M9 16.5s1 1 3 1 3-1 3-1"/></svg>`,
+  list: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"><rect x="3" y="3.5" width="18" height="17" rx="2.5"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h6"/></svg>`,
+};
 
-const pill = (text, opts = {}) => `<div class="pill" style="background:${opts.bg || T.green};color:${opts.fg || T.darkIndigo};opacity:${opts.disabled ? .45 : 1}">${opts.icon || ''}${text}</div>`;
+const status = c => `<div class="status" style="color:${c.text}"><span>9:41</span><span class="row" style="gap:6px">
+  <svg width="18" height="11" viewBox="0 0 18 11" fill="${c.text}"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
+  <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" fill="none" stroke="${c.text}" opacity=".4"/><rect x="2" y="2" width="18" height="8" rx="2" fill="${c.text}"/></svg></span></div>`;
 
-// --- Screens ---------------------------------------------------------------
+const tabs = (c, active) => {
+  const items = [['Home', ic.house], ['Authenticator', ic.shield], ['Approvals', ic.approve], ['Devices', ic.phone], ['Profile', ic.person]];
+  return `<div class="tabbar" style="background:${c.bg};border-top:1px solid ${c.sep}">${items.map(([n, f]) => {
+    const col = n === active ? c.text : c.text2;
+    return `<div class="tab" style="color:${col}">${f(col)}<span>${n}</span></div>`;
+  }).join('')}</div>`;
+};
 
-const splash = phone('1 · Splash', T.indigo, `
-  <div class="center col" style="gap:12px">${wm('White', 32)}
-    <div style="color:${T.green};font-size:13px;font-weight:500;letter-spacing:1px">Verify. Trust. Secure.</div>
-    <div class="dots" style="margin-top:20px"><i></i><i style="opacity:.6"></i><i style="opacity:.25"></i></div>
-  </div>`, true);
+const phone = (label, c, inner, active) =>
+  `<figure><div class="phone" style="background:${c.bg}">${status(c)}<div class="scroll">${inner}</div>${active ? tabs(c, active) : ''}<div class="home" style="background:${c.text}"></div></div><figcaption>${label}</figcaption></figure>`;
 
-const emailScreen = phone('2 · Sign in: email', T.bg, `
+const card = (c, inner, pad = '0 16px') => `<div class="card" style="background:${c.surface};border:1px solid ${c.sep};padding:${pad}">${inner}</div>`;
+const tile = (c, svg, tone = 'neutral', s = 36) => {
+  const bg = { neutral: c.muted, success: c.successSoft, danger: c.dangerSoft }[tone];
+  return `<div class="tile" style="width:${s}px;height:${s}px;background:${bg}">${svg}</div>`;
+};
+const row = (c, t, title, sub, trailing = '', last = false) =>
+  `<div class="irow" style="${last ? '' : `border-bottom:1px solid ${c.sep}`}">${t}<div style="flex:1;min-width:0"><div class="it" style="color:${c.text}">${title}</div>${sub ? `<div class="is" style="color:${c.text2}">${sub}</div>` : ''}</div>${trailing}</div>`;
+const header = (c, title, action) => `<div class="shead"><span style="color:${c.text}">${title}</span>${action ? `<span style="color:${c.accent}">${action}</span>` : ''}</div>`;
+const pillTag = (c, text, kind = 'secure') => {
+  const [bg, fg] = kind === 'secure' ? [c.successSoft, c.successText] : [c.muted, c.text2];
+  return `<span class="tag" style="background:${bg};color:${fg}">${text}</span>`;
+};
+const mono = (c, ch, s = 44) => `<div class="mono" style="width:${s}px;height:${s}px;font-size:${s * 0.45}px;background:${c.muted};color:${c.text}">${ch}</div>`;
+const ring = (c, rem, period = 30, s = 34) => {
+  const r = s / 2 - 2, C = 2 * Math.PI * r, warn = rem <= 5;
+  return `<div class="ring" style="width:${s}px;height:${s}px"><svg width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c.sep}" stroke-width="3"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${warn ? c.danger : c.text}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - rem / period)}" transform="rotate(-90 ${s / 2} ${s / 2})"/></svg><span style="font-size:${s * 0.32}px;color:${warn ? c.danger : c.text2}">${rem}</span></div>`;
+};
+const button = (c, text, style = 'primary') => {
+  const [bg, fg] = style === 'primary' ? [c.primary, c.onPrimary] : [c.muted, c.text];
+  return `<div class="btn" style="background:${bg};color:${fg}">${text}</div>`;
+};
+
+// --- Screens --------------------------------------------------------------
+
+const homeScreen = c => phone('Home', c, `
+  <div class="pad">
+    <div style="margin-top:10px">${wordmark(c, 16)}</div>
+    <div class="lt" style="color:${c.text};margin-top:18px">Good morning</div>
+    <div style="color:${c.text2};font-size:15px;margin-top:3px">sam@example.com</div>
+    <div style="margin-top:20px">${card(c, `
+      <div class="row" style="gap:14px"><div class="ring" style="width:56px;height:56px"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="${c.sep}" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="${c.success}" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="${157 * (1 - 4 / 5)}" transform="rotate(-90 28 28)"/></svg><span style="font-size:13px;font-weight:600;color:${c.text}">4/5</span></div>
+      <div><div style="font-size:17px;font-weight:600;color:${c.text}">Security checklist</div><div style="font-size:13px;color:${c.text2}">1 step left</div></div></div>
+      <div style="margin-top:12px">${[['Email verified', 'sam@example.com', 1], ['Device passcode set', 'Required for Face ID and app lock', 1], ['App lock on', 'Face ID or passcode opens AUTHENTIC', 1], ['Two-step codes', '3 accounts, stored on this device only', 1], ['Identity verification', 'Not available yet', 0]]
+        .map(([t, d, ok]) => `<div class="row" style="gap:10px;align-items:flex-start;margin-top:7px">${ok ? ic.checkCircle(c.success) : ic.circle(c.text2)}<div><div style="font-size:14px;font-weight:500;color:${c.text}">${t}</div><div style="font-size:12px;color:${c.text2}">${d}</div></div></div>`).join('')}</div>`, '16px')}</div>
+    ${header(c, 'Connected accounts', 'See all')}
+    <div class="row" style="gap:14px">${['Arabic Diraco', 'GitHub', 'Mail'].map(n => `<div style="width:66px;text-align:center">${mono(c, n[0], 52)}<div style="font-size:12px;font-weight:500;color:${c.text};margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</div></div>`).join('')}</div>
+    ${header(c, 'Recent activity', 'See all')}
+    ${card(c, row(c, tile(c, ic.key(c.text)), 'Signed in', '2 minutes ago · this device') + row(c, tile(c, ic.phone(c.text, 17)), 'Device removed', 'Yesterday · 203.0.113.20', '', true))}
+  </div>`, 'Home');
+
+const codes = [['Arabic Diraco', 'sam@example.com', '482 913', 21], ['GitHub', 'sam-dev', '730 245', 21], ['Mail', 'sam@example.com', '096 117', 4]];
+const authScreen = (c, label) => phone(label, c, `
+  <div class="pad">
+    <div class="row" style="justify-content:space-between;height:44px"><span style="color:${c.accent};font-size:17px">Edit</span>${ic.plus(c.accent)}</div>
+    <div class="lt" style="color:${c.text}">Authenticator</div>
+    <div class="search" style="background:${c.muted};color:${c.text2}">${ic.search(c.text2)} Search accounts</div>
+    ${codes.map(([n, e, code, rem]) => `<div style="margin-top:12px">${card(c, `
+      <div class="row" style="gap:12px">${mono(c, n[0])}<div style="flex:1"><div style="font-size:17px;font-weight:600;color:${c.text}">${n}</div><div style="font-size:13px;color:${c.text2}">${e}</div></div><div class="round" style="background:${c.muted}">${ic.copy(c.text)}</div></div>
+      <div class="row" style="justify-content:space-between;margin-top:10px"><div class="code" style="color:${rem <= 5 ? c.danger : c.text}">${code}</div>${ring(c, rem)}</div>`, '16px')}</div>`).join('')}
+    <div style="margin-top:14px">${button(c, `${ic.plus(c.text, 16)} Add account`, 'secondary')}</div>
+  </div>`, 'Authenticator');
+
+const devicesScreen = c => phone('Devices', c, `
+  <div class="pad">
+    <div style="height:44px"></div>
+    <div class="lt" style="color:${c.text}">Devices</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:8px">These devices are signed in to your AUTHENTIC account. If you don't recognise one, remove it.</div>
+    ${[['iPhone · iOS 17.2', 'This device', true, '15 Dec 2026 at 09:12', 'now', '203.0.113.20'], ['iPad · iOS 17.1', 'Last active 3 days ago', false, '2 Dec 2026 at 18:40', '3 days ago', '198.51.100.7']]
+      .map(([n, s, cur, si, la, ip]) => `<div style="margin-top:14px">${card(c, `
+        ${row(c, tile(c, ic.phone(c.text, 17)), n, s, cur ? pillTag(c, 'Current') : '', true)}
+        ${[['Signed in', si], ['Last active', la], ['IP address', ip]].map(([k, v]) => `<div class="row" style="justify-content:space-between;font-size:13px;margin-top:4px"><span style="color:${c.text2}">${k}</span><span style="color:${c.text}">${v}</span></div>`).join('')}
+        <div style="margin-top:12px">${button(c, cur ? 'Sign out this device' : 'Remove device', 'secondary')}</div>`, '4px 16px 16px')}</div>`).join('')}
+  </div>`, 'Devices');
+
+const profileScreen = c => phone('Profile', c, `
+  <div class="pad">
+    <div style="height:44px"></div>
+    <div class="lt" style="color:${c.text}">Profile</div>
+    <div class="row" style="gap:14px;margin-top:16px"><div class="mono" style="width:60px;height:60px;border-radius:30px;font-size:24px;background:${c.muted};color:${c.text}">S</div>
+      <div><div style="font-size:17px;font-weight:600;color:${c.text}">sam@example.com</div><div style="margin-top:4px">${pillTag(c, `${ic.check(c.successText, 11)} Email verified`)}</div></div></div>
+    ${header(c, 'Verification')}
+    ${card(c, row(c, tile(c, ic.mail(c.successText), 'success'), 'Email address', 'Verified with a one-time code', ic.checkCircle(c.success)) + row(c, tile(c, ic.idcard(c.text)), 'Identity document', 'Passport or ID card check', pillTag(c, 'Not verified', 'neutral'), true))}
+    ${header(c, 'Security')}
+    ${card(c, row(c, tile(c, ic.faceid(c.text)), 'Face ID / passcode lock', 'Ask every time AUTHENTIC opens', `<div class="toggle" style="background:${c.success}"><i></i></div>`) + row(c, tile(c, ic.list(c.text)), 'Security log', 'Sign-ins, removed devices and alerts', ic.chevron(c.text2)) + row(c, tile(c, ic.key(c.text)), 'Code storage', 'On this device only, in the iOS Keychain', '', true))}
+    <div style="margin-top:20px">${button(c, 'Sign out', 'secondary')}</div>
+  </div>`, 'Profile');
+
+const logScreen = c => phone('Security log', c, `
+  <div class="navbar"><span class="row" style="gap:6px;color:${c.accent};font-size:17px">${ic.back(c.accent)} Profile</span><span style="font-size:17px;font-weight:600;color:${c.text}">Security log</span><span style="width:60px"></span></div>
+  <div class="pad">
+    <div class="row" style="gap:8px;margin-top:6px">${['All', 'Sign-ins', 'Devices', 'Alerts'].map((t, i) => `<span class="chip" style="background:${i ? c.muted : c.primary};color:${i ? c.text : c.onPrimary}">${t}</span>`).join('')}</div>
+    <div style="margin-top:16px">${card(c, [
+      [ic.key(c.text), 'n', 'Signed in', '2 minutes ago · this device'],
+      [ic.phone(c.text, 17), 'n', 'Device removed', 'Yesterday · 203.0.113.20'],
+      [ic.logout(c.text), 'n', 'Signed out', '3 days ago · 198.51.100.7'],
+      [ic.warn(c.danger), 'danger', 'Suspicious session ended', '5 days ago · 192.0.2.44'],
+      [ic.key(c.text), 'n', 'Signed in', '12 days ago · 203.0.113.20'],
+    ].map(([i, t, a, b], k, all) => row(c, tile(c, i, t === 'danger' ? 'danger' : 'neutral'), a, b, '', k === all.length - 1)).join(''))}</div>
+  </div>`, 'Profile');
+
+const approvalsScreen = c => phone('Approvals (no service yet)', c, `
+  <div class="pad col" style="height:100%;align-items:center;text-align:center">
+    <div style="height:44px"></div>
+    <div class="lt" style="color:${c.text};align-self:flex-start">Approvals</div>
+    <div style="flex:1"></div>
+    ${tile(c, ic.approve(c.text), 'neutral', 64)}
+    <div style="font-size:22px;font-weight:600;color:${c.text};margin-top:16px">No requests</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:10px;line-height:1.4">When you sign in to Arabic Diraco or approve a payment, the request will appear here. You'll see exactly what you approve — for payments the amount, currency and recipient — and confirm with Face ID.</div>
+    <div style="margin-top:14px">${pillTag(c, 'Not available yet', 'neutral')}</div>
+    <div style="flex:1.6"></div>
+  </div>`, 'Approvals');
+
+const emailScreen = c => phone('Sign in', c, `
   <div class="pad col" style="height:100%">
-    <div style="margin-top:16px">${wm('Indigo', 20)}</div>
-    <div class="title" style="margin-top:32px">Let’s verify your email</div>
-    <div style="margin-top:32px;font-size:13px;font-weight:500;color:${T.text2}">Your email</div>
-    <div class="field" style="border:1.5px solid ${T.indigo}">sam@example.com<span class="caret"></span></div>
+    <div style="margin-top:16px">${wordmark(c, 18)}</div>
+    <div class="lt" style="color:${c.text};margin-top:32px">Let’s verify your email</div>
+    <div style="margin-top:28px;font-size:13px;font-weight:500;color:${c.text2}">Your email</div>
+    <div class="field" style="background:${c.surface};border:1.5px solid ${c.accent};color:${c.text}">sam@example.com<span class="caret" style="background:${c.accent}"></span></div>
     <div style="flex:1"></div>
-    <div class="row" style="gap:12px;margin-bottom:20px">
-      <div class="cb" style="background:${T.indigo};border-color:${T.indigo}">${icon.check('#fff')}</div>
-      <div style="font-size:13px;color:${T.text}">I prefer email as my primary form of feedback and contact</div>
-    </div>
-    ${pill('Continue')}
-    <div style="height:46px"></div>
+    ${button(c, 'Continue')}
+    <div style="height:40px"></div>
   </div>`);
 
-const boxes = (digits, current, colors = {}) => {
-  let s = '<div class="boxes">';
-  for (let i = 0; i < 6; i++) {
-    const d = digits[i];
-    if (d !== undefined) s += `<div class="box filled" style="background:${colors.fill || T.indigo};color:#fff;box-shadow:0 4px 8px ${(colors.fill || T.indigo)}40">${d}</div>`;
-    else s += `<div class="box" style="background:#fff;${i === current ? `outline:2px solid ${colors.ring || T.indigo};outline-offset:-2px` : `outline:1px solid ${T.sep};outline-offset:-1px`}"></div>`;
-  }
-  return s + '</div>';
-};
-
-const codeScreen = phone('3 · Sign in: code', T.bg, `
-  <div class="nav">${icon.back(T.indigo)}</div>
-  <div class="pad col" style="height:calc(100% - 100px)">
-    <div class="title" style="margin-top:8px">Verify your email</div>
-    <div style="margin-top:12px;font-size:15px;color:${T.text2};line-height:1.35">Please check your inbox and enter the 6-digit code we’ve just sent to:</div>
-    <div style="margin-top:4px;font-size:17px;font-weight:600;color:${T.text}">sam@example.com</div>
-    <div style="margin-top:40px">${boxes(['4', '8', '2'], 3)}</div>
-    <div class="col" style="align-items:center;margin-top:44px;gap:4px">
-      <div style="font-size:13px;color:${T.text2}">Didn’t receive a code?</div>
-      <div style="font-size:15px;font-weight:600;color:${T.text2}">Resend a new code in 18s</div>
-    </div>
-    <div style="flex:1"></div>
-    <div style="text-align:center;font-size:17px;font-weight:600;color:${T.indigo};margin-bottom:20px">Open email</div>
-    ${pill('Verify', { disabled: true })}
-    <div style="height:46px"></div>
-  </div>`);
-
-const verified = phone('4 · Email verified', T.indigo, `
-  <div class="col" style="height:100%;align-items:center;padding:0 24px">
-    <div style="flex:1"></div>
-    <div class="badge"><div class="halo"></div><div class="disc">${icon.check(T.darkIndigo, 72)}</div></div>
-    <div style="margin-top:48px;font-size:22px;font-weight:600;color:#fff">Email verified</div>
-    <div style="margin-top:8px;font-size:13px;color:rgba(255,255,255,.75)">Your email address has been verified successfully</div>
-    <div style="flex:2"></div>
-    ${pill('Continue')}
-    <div style="height:46px"></div>
-  </div>`, true);
-
-function card(c, t) {
-  const frac = c.sec / 30, r = 24, circ = 2 * Math.PI * r;
-  const exp = c.sec <= 5;
-  const tint = exp ? t.danger : T.green;
-  return `<div class="card" style="background:${t.surface};border:1px solid ${t.sep}">
-    <div class="row" style="gap:14px">
-      <div class="mono">${c.issuer[0]}</div>
-      <div style="font-size:22px;font-weight:600;color:${t.text};flex:1">${c.issuer}</div>
-      <div class="round" style="background:${t.muted}">${icon.arrow(t.text)}</div>
-    </div>
-    <div style="margin-top:12px;font-size:13px;color:${t.text2}">${c.name}</div>
-    <div class="row" style="margin-top:8px;justify-content:space-between">
-      <div style="font-size:36px;font-weight:600;font-variant-numeric:tabular-nums;color:${exp ? t.danger : t.text}">${c.code}</div>
-      <div class="ring"><svg width="52" height="52"><circle cx="26" cy="26" r="${r}" fill="none" stroke="${t.sep}" stroke-width="2"/>
-        <circle cx="26" cy="26" r="${r}" fill="none" stroke="${tint}" stroke-width="4" stroke-linecap="round"
-        stroke-dasharray="${circ * frac} ${circ}" transform="rotate(-90 26 26)"/></svg>
-        <span style="color:${exp ? t.danger : t.text}">${c.sec}</span></div>
-    </div></div>`;
-}
-
-const accounts = [
-  { issuer: 'Arabic Diraco', name: 'sam@example.com', code: '368 247', sec: 21 },
-  { issuer: 'Amazon', name: 'sam@example.com', code: '539 349', sec: 21 },
-  { issuer: 'Slack', name: 'sam@work.example', code: '071 882', sec: 4 },
-];
-
-function listScreen(label, dark, toast) {
-  const t = dark ? { ...T, ...D } : { ...T, interactive: T.indigo };
-  return phone(label, t.bg, `
-    <div class="navbar">
-      <div>${icon.gear(t.interactive)}</div>
-      <div>${wm(dark ? 'White' : 'Indigo', 18)}</div>
-      <div class="row" style="gap:16px;color:${t.interactive};font-size:17px">${icon.plus(t.interactive)}<span>Wijzig</span></div>
-    </div>
-    <div class="col" style="gap:12px;padding:8px 16px">${accounts.map(a => card(a, t)).join('')}</div>
-    ${toast ? `<div class="toast">${icon.check(T.green, 16)}<span>Code voor Amazon gekopieerd</span></div>` : ''}`, dark);
-}
-
-const detail = phone('7 · Account details (↗)', '#E9EAF2', `
-  <div class="sheet" style="background:${T.bg}">
-    <div class="row" style="justify-content:space-between;padding:16px 16px 8px;font-size:17px;color:${T.indigo}">
-      <span>Sluit</span><span style="font-weight:600;color:${T.text}">Amazon</span><span style="font-weight:600;opacity:.4">Bewaar</span></div>
-    <div class="group col" style="align-items:center;gap:16px;padding:24px 16px">
-      <div class="mono" style="width:64px;height:64px;font-size:32px;border-radius:18px">A</div>
-      <div style="font-size:44px;font-weight:600;letter-spacing:4px;color:${T.text}">539349</div>
-      <div class="ring"><svg width="52" height="52"><circle cx="26" cy="26" r="24" fill="none" stroke="${T.sep}" stroke-width="2"/><circle cx="26" cy="26" r="24" fill="none" stroke="${T.green}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 24 * .7} 999" transform="rotate(-90 26 26)"/></svg><span>21</span></div>
-      <div class="btn">Kopieer code</div>
-    </div>
-    <div class="ghead">GEGEVENS</div>
-    <div class="group"><div class="frow">Amazon</div><div class="frow last">sam@example.com</div></div>
-    <div class="group" style="margin-top:20px"><div class="frow"><span>Algoritme</span><span class="v">SHA1</span></div><div class="frow"><span>Cijfers</span><span class="v">6</span></div><div class="frow last"><span>Interval</span><span class="v">30 s</span></div></div>
-    <div class="group" style="margin-top:20px"><div class="frow last" style="color:${T.danger}">Account verwijderen</div></div>
-  </div>`);
-
-const lock = phone('8 · Lock screen (Face ID)', T.indigo, `
-  <div class="col" style="height:100%;align-items:center">
-    <div style="flex:1"></div>${wm('White', 32)}
-    <div style="margin-top:8px;font-size:13px;color:rgba(255,255,255,.6)">Verificatie.nl</div>
-    <div style="flex:1"></div>
-    <div style="width:calc(100% - 48px);margin-bottom:70px">${pill('Ontgrendelen', { icon: icon.faceid(T.darkIndigo) })}</div>
-  </div>`, true);
+const notes = `<ul class="notes">
+<li><b>Mockup</b> drawn in a browser from the app's design tokens and layouts, not a screenshot: the app has not been built in Xcode here. SF Pro and SF Symbols are approximated.</li>
+<li>Names, codes, devices and log entries are sample data for the picture. In the app, Home, Devices and the Security log show real data from the AUTHENTIC server, and the checklist counts only checks that are really true.</li>
+<li>Approvals shows an empty state on purpose: approving needs the signed-approval service (push + Secure Enclave key, bound to amount, currency and recipient), which isn't built yet.</li></ul>`;
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Inter;src:url(Inter-Regular.ttf);font-weight:400}
-@font-face{font-family:Inter;src:url(Inter-Medium.ttf);font-weight:500}
-@font-face{font-family:Inter;src:url(Inter-SemiBold.ttf);font-weight:600}
-@font-face{font-family:Inter;src:url(Inter-Bold.ttf);font-weight:700}
+@font-face{font-family:Inter;src:local('Inter')}
 *{box-sizing:border-box;margin:0}
-body{font-family:Inter,sans-serif;background:#DDE0EE;padding:40px 40px 20px;width:1760px}
-h1{font-size:26px;color:${T.darkIndigo};display:flex;align-items:center;gap:16px}
-.note{font-size:14px;color:#55557a;margin:8px 0 28px}
-.grid{display:grid;grid-template-columns:repeat(4,390px);gap:40px 36px}
-figure{display:flex;flex-direction:column;align-items:center;gap:12px}
-figcaption{font-size:15px;font-weight:600;color:${T.darkIndigo}}
-.phone{width:390px;height:844px;border-radius:52px;position:relative;overflow:hidden;box-shadow:0 0 0 10px #111,0 0 0 11px #333,0 30px 60px rgba(23,19,77,.35);display:flex;flex-direction:column}
-.status{height:54px;display:flex;justify-content:space-between;align-items:center;padding:0 34px 0 44px;font-weight:600;font-size:16px;flex-shrink:0}
-.status::after{content:'';position:absolute;left:50%;top:11px;width:124px;height:36px;border-radius:20px;background:#000;transform:translateX(-50%)}
-.sicons{display:flex;gap:6px;align-items:center}
-.home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;border-radius:3px;transform:translateX(-50%)}
-.center{flex:1;display:flex;align-items:center;justify-content:center}
-.col{display:flex;flex-direction:column}.row{display:flex;align-items:center}
-.pad{padding:0 24px}
-.title{font-size:28px;font-weight:700;color:${T.text};letter-spacing:-.3px}
-.field{margin-top:8px;height:56px;border-radius:14px;background:#fff;display:flex;align-items:center;padding:0 16px;font-size:17px;color:${T.text}}
-.caret{width:2px;height:22px;background:${T.indigo};margin-left:1px}
-.cb{width:22px;height:22px;border-radius:6px;border:1.5px solid;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.pill{width:100%;height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600}
-.nav{height:46px;display:flex;align-items:center;padding:0 20px}
-.boxes{display:flex;gap:10px;width:100%}.box{flex:1;height:60px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700}
-.box:not(.filled){transform:scale(.96)}
-.dots{display:flex;gap:8px}.dots i{width:6px;height:6px;border-radius:3px;background:${T.green}}
-.badge{position:relative;width:160px;height:160px;display:flex;align-items:center;justify-content:center}
-.halo{position:absolute;width:216px;height:216px;border-radius:50%;background:rgba(0,242,138,.14)}
-.disc{position:relative;width:160px;height:160px;border-radius:50%;background:${T.green};display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,242,138,.35)}
-.navbar{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
-.card{border-radius:24px;padding:20px;box-shadow:0 6px 16px rgba(23,19,77,.06)}
-.mono{width:44px;height:44px;border-radius:12px;background:${T.indigo};color:#fff;font-weight:700;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.round{width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center}
-.ring{position:relative;width:52px;height:52px}.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
-.toast{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);background:${T.indigo};color:#fff;border-radius:22px;padding:12px 16px;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center;white-space:nowrap;box-shadow:0 10px 20px rgba(23,19,77,.18)}
-.sheet{position:absolute;top:64px;left:0;right:0;bottom:0;border-radius:12px 12px 0 0;overflow:hidden}
-.group{background:#fff;margin:0 16px;border-radius:12px}
-.ghead{font-size:13px;color:${T.text2};margin:22px 32px 7px}
-.frow{padding:12px 16px;font-size:17px;color:${T.text};border-bottom:1px solid ${T.sep};display:flex;justify-content:space-between}.frow.last{border:0}.frow .v{color:${T.text2}}
-.btn{width:100%;height:50px;border-radius:12px;background:${T.indigo};color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600}
+body{font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#F4F5F7;padding:36px 40px;color:#171717}
+h1{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:600}h1 span{color:#858B95;font-weight:500}
+.notes{margin:14px 0 26px 18px;color:#5b616b;font-size:13.5px;line-height:1.5;max-width:1500px}
+.grid{display:grid;grid-template-columns:repeat(4,390px);gap:34px 30px}
+figure{display:flex;flex-direction:column;align-items:center;gap:12px}figcaption{font-size:14px;font-weight:600;color:#3a3f46}
+.phone{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;box-shadow:0 0 0 10px #101214,0 20px 50px rgba(0,0,0,.18)}
+.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0;font-weight:600;font-size:16px}
+.scroll{position:absolute;top:50px;left:0;right:0;bottom:0;overflow:hidden}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;justify-content:space-around;padding-top:7px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:500;width:72px}
+.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.pad{padding:0 16px}
+.lt{font-size:30px;font-weight:700;letter-spacing:-.4px}
+.card{border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.03)}
+.tile{border-radius:30%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mono{border-radius:30%;display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0}
+.irow{display:flex;align-items:center;gap:12px;padding:12px 0}.it{font-size:15px;font-weight:600}.is{font-size:13px;margin-top:2px}
+.shead{display:flex;justify-content:space-between;font-size:17px;font-weight:600;margin:24px 0 12px}.shead span+span{font-size:13px}
+.tag{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:500;padding:5px 10px;border-radius:20px;white-space:nowrap}
+.ring{position:relative;flex-shrink:0}.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:500;font-variant-numeric:tabular-nums}
+.code{font-size:36px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.round{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center}
+.search{height:44px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:17px;margin-top:12px}
+.btn{height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600;width:100%}
+.chip{height:34px;padding:0 16px;border-radius:17px;display:inline-flex;align-items:center;font-size:13px;font-weight:600}
+.toggle{width:51px;height:31px;border-radius:16px;position:relative;flex-shrink:0}.toggle i{position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.navbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+.field{margin-top:8px;height:56px;border-radius:14px;display:flex;align-items:center;padding:0 16px;font-size:17px}.caret{width:2px;height:22px;margin-left:1px}
 </style></head><body>
-<h1>${wm('Indigo', 22)} <span>iOS app — screen preview</span></h1>
-<div class="note">Mockup drawn in a browser from the app's design tokens and layout. Not a screenshot of the running app: it hasn't been built in Xcode yet. SF Pro and SF Symbols are approximated with Inter and simple icons.</div>
-<div class="grid">${splash}${emailScreen}${codeScreen}${verified}${listScreen('5 · Codes (tap to copy)', false, true)}${listScreen('6 · Codes, dark mode', true, false)}${detail}${lock}</div>
+<h1>${wordmark(L, 20)} <span>iOS app — white minimal redesign (mockup)</span></h1>
+${notes}
+<div class="grid">${homeScreen(L)}${authScreen(L, 'Authenticator')}${devicesScreen(L)}${profileScreen(L)}${logScreen(L)}${approvalsScreen(L)}${authScreen(D, 'Authenticator · dark mode')}${emailScreen(L)}</div>
 </body></html>`;
 
 fs.writeFileSync(path.join(out, 'preview.html'), html);
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1840, height: 1000 }, deviceScaleFactor: 2 });
+  const p = await b.newPage({ viewport: { width: 1780, height: 1000 }, deviceScaleFactor: 2 });
   await p.goto('file://' + path.join(out, 'preview.html'));
   await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(out, 'AUTHENTIC-app-preview.png'), fullPage: true });
