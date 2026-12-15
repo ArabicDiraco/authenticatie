@@ -2,6 +2,11 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Identity verification screens
+
+- Five screens (`e729a17`): intro with steps → choose document → live MRZ scan (VisionKit text, on device, accepted only with all check digits valid; manual entry fallback) → review (blocks expired / misread / wrong document type; user confirms) → pending status from the server. Selfie/liveness shown as "not available yet". Profile and Home show the real status; "Verified" only when the server says so and every check passed.
+- Tests: `IdentityFlowTests.swift` (assembler, document kinds, verification model) with synthetic Utopia documents; scenarios cross-checked with a Python port. Swift not compiled. Mockup: `docs/preview/AUTHENTIC-identity-preview.png`.
+
 ## 2026-12-15 — Autonomous session 2
 
 - **iOS ↔ API** (`25e94b3`): refresh 60 s before expiry with a shared in-flight refresh, retry once on 401, revalidate on foreground, sign-out reason on the email screen, server logout. Not compiled.

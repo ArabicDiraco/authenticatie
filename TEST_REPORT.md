@@ -27,6 +27,7 @@ There is no Mac/Xcode in this environment, so the app has **never been compiled*
 
 What was checked instead:
 - TOTP/HOTP: the RFC 4226/6238 vectors used in `OTPTests.swift` were recomputed in Python — match.
+- MRZ scan assembler: the four `MRZScanAssemblerTests` scenarios (passport among other text, ID card with spaces and «, misread frame rejected, format filter) reproduced in a Python port — all as expected. Synthetic test documents generated with valid check digits.
 - MRZ: ICAO Doc 9303 specimen check digits and the "misread character" expectation recomputed in Python — match.
 - Syntax: all Swift files parsed with tree-sitter-swift (`web-tree-sitter` 0.20.8 + `tree-sitter-wasms` 0.1.13). No errors except two known grammar gaps (`#Preview` macros, handled by substitution; a multi-line `|` expression in `TOTP.swift`). This does **not** check types or APIs.
 - Visual: browser mockup of the redesign (`docs/preview/`), drawn from the tokens — not a screenshot.

@@ -13,7 +13,8 @@
 ## Next (in order)
 
 1. [ ] **Compile the iOS app in Xcode 16** and run `AuthenticatieTests` (blocked here: no Mac).
-2. [ ] iOS identity screens: choose document → capture (VisionKit) → review fields (from MRZParser) → "pending review" status from `/v1/identity/verifications/current`. Never show verified unless the server says so.
+2. [x] iOS identity screens: intro/status, choose document, live MRZ scan + manual entry, review, submit (`e729a17`). Not compiled.
+2b. [ ] Identity next: NFC chip reading (needs NFC entitlement), encrypted document upload, selfie + liveness via a licensed vendor (with explicit consent screen), reviewer tooling.
 3. [ ] Encrypted document upload + retention policy (needs storage decision).
 4. [ ] Passkeys: OpenIddict + Fido2NetLib backend, AuthenticationServices client.
 5. [ ] Secure Enclave device keys + signed transaction approvals (API + Approvals tab).
