@@ -17,6 +17,7 @@ const wordmark = (c, h) => {
 };
 
 const ic = {
+  qrscan: c => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><rect x="7.5" y="7.5" width="3.5" height="3.5"/><rect x="13" y="7.5" width="3.5" height="3.5"/><rect x="7.5" y="13" width="3.5" height="3.5"/><path d="M13.5 13.5h3v3"/></svg>`,
   seal: (c, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path fill="${c}" d="M12 1.5l2.4 1.8 3-.2.9 2.9 2.5 1.7-.9 2.9.9 2.9-2.5 1.7-.9 2.9-3-.2L12 22.5l-2.4-1.8-3 .2-.9-2.9-2.5-1.7.9-2.9-.9-2.9 2.5-1.7.9-2.9 3 .2z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   check: (c, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   checkCircle: (c, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${c}"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -98,7 +99,7 @@ const ring = (pct, s, inner, col = c.primary, w = 5) => {
 
 // ---------- Sheet 1: Home, Authenticator, Lock, Push approval ----------
 const home = phone('Home (Dashboard)', `<div style="padding:4px 16px 120px">
-  <div class="row" style="justify-content:space-between;margin:6px 0 14px">${wordmark(c, 17)}<div class="avatar" style="width:32px;height:32px">A</div></div>
+  <div class="row" style="justify-content:space-between;margin:6px 0 14px">${wordmark(c, 17)}<div class="row" style="gap:8px"><div class="mono" style="width:32px;height:32px;border-radius:50%">${ic.qrscan(c.text)}</div><div class="avatar" style="width:32px;height:32px">A</div></div></div>
   <div style="font-size:21px;font-weight:600;margin-bottom:12px">Good morning</div>
   ${cardBox(`<div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div>`)}
   ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Security Health</div>${chev}</div><div class="row" style="gap:16px;margin-top:10px">${ring(.75, 62, '<b style="font-size:15px">75%</b>')}<div class="bul">${[['Biometrics active', 1], ['Two-factor enabled', 1], ['Email verified', 1], ['Verify your identity', 0]].map(([t, d]) => `<div class="row" style="gap:7px">${ic.dot(d ? c.success : c.sep, 7)}<span style="color:${d ? c.text2 : c.text}">${t}</span></div>`).join('')}</div></div>`)}
@@ -113,13 +114,15 @@ const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div styl
   ${totp('G', 'GitHub', 'name@example.com', '482 915', 19)}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19)}${totp('S', 'Slack', 'name@example.com', '194 835', 19)}${totp('F', 'Figma', 'name@example.com', '602 489', 19)}
   ${btn(`${ic.plus(c.text, 15)}&nbsp; Add account`, 'outline')}</div>`, { tab: 'Authenticator' });
 
-const approval = phone('Push Approval — built, not wired yet', `${nav('Security Approval')}<div style="padding:14px 16px">
-  ${cardBox(`<div class="row" style="gap:10px">${mono('A', 30)}<span style="font-weight:500">Arabic Diraco sign-in attempt</span></div>`, '10px 12px')}
+const approvalScreen = `${nav('Security Approval')}<div style="padding:14px 16px">
+  ${cardBox(`<div class="row" style="gap:10px">${mono('D', 30)}<span style="font-weight:500">Diro sign-in attempt</span></div>`, '10px 12px')}
   <div style="text-align:center;font-size:21px;font-weight:600;margin:18px 0 14px">Are you trying to log in?</div>
-  ${cardBox(['Device: MacBook Pro', 'Location: Amsterdam, NL', 'Time: now'].map(t => `<div style="margin:4px 0"><b>${t.split(':')[0]}:</b>${t.split(':').slice(1).join(':')}</div>`).join(''))}
-  <div style="display:flex;justify-content:center;margin:26px 0 52px">${ic.laptop('#B5BAC2', 110)}</div>
+  ${cardBox(['Code: K7Q-4M2', 'Device: Safari on Mac', 'Location: Amsterdam, NL', 'IP: 203.0.113.24', 'Time: now'].map(t => `<div style="margin:4px 0"><b>${t.split(':')[0]}:</b>${t.split(':').slice(1).join(':')}</div>`).join(''))}
+  <div class="s" style="text-align:center;margin:10px 6px 0">Only approve if you started this yourself and the code matches the one on the other screen.</div>
+  <div style="display:flex;justify-content:center;margin:22px 0 26px">${ic.laptop('#B5BAC2', 96)}</div>
   ${btn('Yes, Approve with Face ID')}${btn('No, Reject', 'outline')}<div class="s" style="text-align:center;margin-top:10px">Expires in 01:45</div>
-</div>`, { page: c.bg });
+</div>`;
+const approval = phone('Log in with AUTHENTIC (approval)', approvalScreen, { page: c.bg });
 
 const lock = phone('Security Verification (app lock)', `<div class="nav" style="border-bottom:1px solid ${c.sep}"><div class="navt">Security Verification</div></div>
   <div style="display:flex;flex-direction:column;align-items:center;padding:150px 30px 0;text-align:center">${ic.faceid(c.primary).replace('width="17" height="17"', 'width="80" height="80"').replace('stroke-width="2"', 'stroke-width="1"')}
@@ -155,10 +158,10 @@ const log = phone('Security Log', `${nav('Security Log', 'All recent authenticat
   ${entry('Yesterday', '4:15 PM', c.success, 'Signed in', '203.0.113.20', 'Success', 'ok')}
   ${entry('Dec 12', '11:08 AM', c.danger, 'Blocked sign-in attempt', '198.51.100.7', 'Blocked', 'bad')}</div>`, { tab: 'Profile' });
 
-const qr = phone('Add Account (Scan QR)', `${nav('Scan QR Code', 'Align authentication QR code inside the frame', 'x')}
+const qr = phone('Add Account (Scan QR)', `${nav('Scan QR Code', 'Two-step setup code or AUTHENTIC login code', 'x')}
   <div style="background:#2B2F33;height:360px;position:relative;display:flex;align-items:center;justify-content:center">
     <div style="position:relative;width:200px;height:200px;margin-top:-50px">${['tl', 'tr', 'bl', 'br'].map(k => `<div class="corner ${k}"></div>`).join('')}<div class="qr"></div><div class="scanline"></div></div>
-    <div class="qrinfo">${ic.info('#fff')}<span>Scanning will automatically configure your 2FA account</span></div></div>
+    <div class="qrinfo">${ic.info('#fff')}<span>Setup codes add an account; login codes open an approval</span></div></div>
   <div style="padding:20px 16px;text-align:center"><div class="s" style="font-size:13px;margin-bottom:16px">Hold your camera up to the QR code provided by the service (GitHub, Google, etc.)</div>
   <div class="row" style="gap:10px">${btn('Enter Setup Key Manually', 'outline" style="flex:1;margin:0')}<div class="btn outline" style="width:54px;margin:0">${ic.torch(c.text)}</div></div></div>`, { page: c.bg });
 
@@ -238,13 +241,50 @@ const sheet = (subtitle, screens) => `<!doctype html><html><head><meta charset="
 <p style="text-align:center;color:#7a808a;font-size:12px;margin-top:26px">Mockup drawn from the app's tokens and layouts, not a device screenshot (the app has not been built in Xcode here). Names, e-mail, IP addresses and the "Utopia" passport are sample data.</p></body></html>`;
 
 const sheets = [
-  ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Push Approval &amp; Verification', [home, auth, approval, lock])],
+  ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Log in with AUTHENTIC &amp; Verification', [home, auth, approval, lock])],
   ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
   ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
 ];
 
+// App Store / landing screenshots: 1320 x 2868 (iPhone 6.9"), headline above a phone that
+// runs off the bottom edge. Same mockup screens; sample data only.
+const shot = (headline, sub, screen, dark = false) => {
+  const bg = dark ? 'linear-gradient(160deg,#112E40,#271F70)' : '#F5F6F8';
+  const fg = dark ? '#FFFFFF' : c.text;
+  const mark = wordmark(dark ? { ...c, primary: '#FFFFFF' } : c, 15);
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${css}
+body{padding:0;width:440px;height:956px;overflow:hidden;background:${bg};display:flex;flex-direction:column;align-items:center}
+.mk{margin-top:52px}.hl{font-size:31px;font-weight:700;line-height:1.15;text-align:center;color:${fg};margin:22px 30px 10px;letter-spacing:-.3px}
+.sl{font-size:15px;line-height:1.4;text-align:center;color:${dark ? 'rgba(255,255,255,.75)' : c.text2};margin:0 40px}
+.stage{margin-top:34px;transform:scale(1.18);transform-origin:top center}figcaption{display:none}
+.phone{box-shadow:0 30px 70px rgba(0,0,0,${dark ? .45 : .22})}</style></head>
+<body><div class="mk">${mark}</div><div class="hl">${headline}</div><div class="sl">${sub}</div><div class="stage">${screen}</div></body></html>`;
+};
+
+const shots = [
+  ['01-home.png', shot('Your security,<br>at a glance', 'Identity, devices, accounts and activity in one calm overview.', home)],
+  ['02-codes.png', shot('Two-step codes,<br>kept on your iPhone', 'Codes are stored in the iOS Keychain and never leave the device.', auth)],
+  ['03-approve.png', shot('Log in with<br>one look', 'Scan the QR on the website, check the code, approve with Face ID.', approval, true)],
+  ['04-scan.png', shot('Scan to add<br>or to log in', 'One scanner for two-step setup codes and AUTHENTIC login codes.', qr)],
+  ['05-devices.png', shot('Every device,<br>under your control', 'See where you are signed in and remove access in one tap.', devices)],
+  ['06-identity.png', shot('Verify your<br>identity', 'Scan your passport or ID card. Nothing is marked verified until every check passes.', select, true)],
+];
+
 (async () => {
   const b = await chromium.launch();
+  if (process.argv[4] === '--marketing') {
+    const m = await b.newPage({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3 });
+    for (const [file, html] of shots) {
+      const f = path.join(out, file.replace('.png', '.html'));
+      fs.writeFileSync(f, html);
+      await m.goto('file://' + f);
+      await m.waitForTimeout(200);
+      await m.screenshot({ path: path.join(out, file) });
+      fs.unlinkSync(f);
+    }
+    await b.close();
+    return;
+  }
   const p = await b.newPage({ viewport: { width: 1840, height: 1000 }, deviceScaleFactor: 2 });
   for (const [file, html] of sheets) {
     const f = path.join(out, file.replace('.png', '.html'));
