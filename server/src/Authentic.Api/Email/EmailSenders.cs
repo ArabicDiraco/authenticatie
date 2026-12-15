@@ -16,7 +16,7 @@ public sealed class EmailOptions
 
     /// <summary>"Log" (Development only) or "Smtp".</summary>
     public string Provider { get; set; } = "Log";
-    public string From { get; set; } = "AUTHENTIC <no-reply@authentic.local>";
+    public string From { get; set; } = "AUTHENTIC <no-reply@authic.org>";
     public SmtpSettings Smtp { get; set; } = new();
 
     public sealed class SmtpSettings

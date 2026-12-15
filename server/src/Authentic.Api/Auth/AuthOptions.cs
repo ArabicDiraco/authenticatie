@@ -5,7 +5,7 @@ public sealed class AuthOptions
 {
     public const string Section = "Auth";
 
-    public string Issuer { get; set; } = "https://auth.authentic.local";
+    public string Issuer { get; set; } = "https://api.authic.org";
     public string Audience { get; set; } = "authentic-ios";
 
     /// <summary>ECDSA P-256 private key (PEM) used to sign access tokens (ES256). Required outside Development.</summary>
