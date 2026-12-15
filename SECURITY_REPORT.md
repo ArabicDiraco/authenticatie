@@ -31,7 +31,7 @@ Updated 2026-12-15. Reference: OWASP MASVS L2 + R (see `docs/OPEN_SOURCE_EVALUAT
 
 | Risk | Severity | Plan |
 |---|---|---|
-| iOS code never compiled or run | High (quality) | Build in Xcode 16, run `AuthenticatieTests` |
+| iOS code never compiled or run | High (quality) | Build in Xcode 26, run `AuthenticatieTests` |
 | No certificate pinning / App Attest | Medium | App Attest + DeviceCheck before launch |
 | Keychain items not bound to biometry (`.biometryCurrentSet`) | Medium | Consider for TOTP secrets |
 | Transaction approval not built; no device keys | High for banking use | Secure Enclave keys + signed approvals (ARCHITECTURE) |

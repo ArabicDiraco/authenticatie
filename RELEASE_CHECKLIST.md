@@ -3,7 +3,7 @@
 Nothing below may be done without the owner's explicit approval where it costs money, publishes, or touches production.
 
 ## Build & test
-- [ ] iOS builds in Xcode 16 without warnings that matter; `AuthenticatieTests` pass
+- [ ] iOS builds in Xcode 26 without warnings that matter; `AuthenticatieTests` pass
 - [ ] Manual test on a real iPhone: sign-in, refresh after 10 min, sign out, revoke from another device, QR scan, Face ID lock, dark mode, Dynamic Type, VoiceOver
 - [ ] `dotnet test` green against PostgreSQL 16
 - [ ] OWASP MASVS L2 + R checklist; external penetration test

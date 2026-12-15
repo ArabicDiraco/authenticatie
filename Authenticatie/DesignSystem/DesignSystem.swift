@@ -157,3 +157,32 @@ enum Motion {
     static let pop = Animation.spring(response: 0.28, dampingFraction: 0.62)
     static let entrance = Animation.spring(response: 0.5, dampingFraction: 0.7)
 }
+
+// MARK: - iOS 26 Liquid Glass
+//
+// Glass is for the functional layer that floats above content (tab bar, toasts, overlays on the
+// camera), never for content itself. Building with the iOS 26 SDK (Xcode 26) gives the tab bar,
+// navigation bars, toolbars and sheets Liquid Glass automatically; these helpers cover our own
+// floating controls and fall back to a material on iOS 17–18.
+
+extension View {
+    /// Liquid Glass on iOS 26, a regular material before.
+    @ViewBuilder
+    func floatingGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
+    }
+
+    /// iOS 26: the floating tab bar shrinks while scrolling down and returns when scrolling up.
+    @ViewBuilder
+    func minimizesTabBarOnScroll() -> some View {
+        if #available(iOS 26.0, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+    }
+}

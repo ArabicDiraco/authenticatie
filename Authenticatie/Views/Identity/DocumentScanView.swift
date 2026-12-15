@@ -59,7 +59,7 @@ struct DocumentScanView: View {
         }
         .padding(Spacing.m)
         .frame(maxWidth: .infinity)
-        .background(Brand.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .floatingGlass(in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .padding(Spacing.m)
     }
 

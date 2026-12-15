@@ -56,11 +56,11 @@ struct ContentView: View {
                 if let copiedMessage {
                     Label(copiedMessage, systemImage: "checkmark.circle.fill")
                         .font(Typo.callout.weight(.semibold))
-                        .foregroundStyle(Brand.onPrimary)
+                        .foregroundStyle(Brand.textPrimary)
+                        .symbolRenderingMode(.multicolor)
                         .padding(.horizontal, Spacing.m)
                         .padding(.vertical, Spacing.s)
-                        .background(Brand.primary, in: Capsule())
-                        .shadow(.raised)
+                        .floatingGlass(in: Capsule())
                         .padding(.bottom, Spacing.xl)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

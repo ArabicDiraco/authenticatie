@@ -56,11 +56,14 @@ const status = c => `<div class="status" style="color:${c.text}"><span>9:41</spa
   <svg width="18" height="11" viewBox="0 0 18 11" fill="${c.text}"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
   <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" fill="none" stroke="${c.text}" opacity=".4"/><rect x="2" y="2" width="18" height="8" rx="2" fill="${c.text}"/></svg></span></div>`;
 
+// iOS 26 Liquid Glass tab bar: a floating capsule over the content, the selected tab in a soft pill.
 const tabs = (c, active) => {
   const items = [['Home', ic.house], ['Authenticator', ic.shield], ['Approvals', ic.approve], ['Devices', ic.phone], ['Profile', ic.person]];
-  return `<div class="tabbar" style="background:${c.bg};border-top:1px solid ${c.sep}">${items.map(([n, f]) => {
-    const col = n === active ? c.text : c.text2;
-    return `<div class="tab" style="color:${col}">${f(col)}<span>${n}</span></div>`;
+  const dark = c.bg !== '#FFFFFF';
+  return `<div class="fade" style="background:linear-gradient(to bottom, transparent, ${c.bg} 70%)"></div>
+  <div class="glassbar" style="background:${dark ? 'rgba(38,41,46,.62)' : 'rgba(255,255,255,.62)'};border:1px solid ${dark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.9)'};box-shadow:0 8px 30px rgba(0,0,0,${dark ? .5 : .12}), inset 0 1px 0 ${dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.95)'}">${items.map(([n, f]) => {
+    const on = n === active, col = on ? c.text : c.text2;
+    return `<div class="gtab" style="color:${col};${on ? `background:${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.06)'}` : ''}">${f(col).replace(/width="25" height="25"/, 'width="23" height="23"')}<span>${n}</span></div>`;
   }).join('')}</div>`;
 };
 
@@ -99,7 +102,7 @@ const homeScreen = c => phone('Home', c, `
     <div style="margin-top:20px">${card(c, `
       <div class="row" style="gap:14px"><div class="ring" style="width:56px;height:56px"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="${c.sep}" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="${c.success}" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="${157 * (1 - 4 / 5)}" transform="rotate(-90 28 28)"/></svg><span style="font-size:13px;font-weight:600;color:${c.text}">4/5</span></div>
       <div><div style="font-size:17px;font-weight:600;color:${c.text}">Security checklist</div><div style="font-size:13px;color:${c.text2}">1 step left</div></div></div>
-      <div style="margin-top:12px">${[['Email verified', 'sam@example.com', 1], ['Device passcode set', 'Required for Face ID and app lock', 1], ['App lock on', 'Face ID or passcode opens AUTHENTIC', 1], ['Two-step codes', '3 accounts, stored on this device only', 1], ['Identity verification', 'Not available yet', 0]]
+      <div style="margin-top:12px">${[['Email verified', 'sam@example.com', 1], ['Device passcode set', 'Required for Face ID and app lock', 1], ['App lock on', 'Face ID or passcode opens AUTHENTIC', 1], ['Two-step codes', '3 accounts, stored on this device only', 1], ['Identity verification', 'Not started · in Profile', 0]]
         .map(([t, d, ok]) => `<div class="row" style="gap:10px;align-items:flex-start;margin-top:7px">${ok ? ic.checkCircle(c.success) : ic.circle(c.text2)}<div><div style="font-size:14px;font-weight:500;color:${c.text}">${t}</div><div style="font-size:12px;color:${c.text2}">${d}</div></div></div>`).join('')}</div>`, '16px')}</div>
     ${header(c, 'Connected accounts', 'See all')}
     <div class="row" style="gap:14px">${['Arabic Diraco', 'GitHub', 'Mail'].map(n => `<div style="width:66px;text-align:center">${mono(c, n[0], 52)}<div style="font-size:12px;font-weight:500;color:${c.text};margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</div></div>`).join('')}</div>
@@ -138,7 +141,7 @@ const profileScreen = c => phone('Profile', c, `
     <div class="row" style="gap:14px;margin-top:16px"><div class="mono" style="width:60px;height:60px;border-radius:30px;font-size:24px;background:${c.muted};color:${c.text}">S</div>
       <div><div style="font-size:17px;font-weight:600;color:${c.text}">sam@example.com</div><div style="margin-top:4px">${pillTag(c, `${ic.check(c.successText, 11)} Email verified`)}</div></div></div>
     ${header(c, 'Verification')}
-    ${card(c, row(c, tile(c, ic.mail(c.successText), 'success'), 'Email address', 'Verified with a one-time code', ic.checkCircle(c.success)) + row(c, tile(c, ic.idcard(c.text)), 'Identity document', 'Passport or ID card check', pillTag(c, 'Not verified', 'neutral'), true))}
+    ${card(c, row(c, tile(c, ic.mail(c.successText), 'success'), 'Email address', 'Verified with a one-time code', ic.checkCircle(c.success)) + row(c, tile(c, ic.idcard(c.text)), 'Identity document', 'Passport or ID card check', `<span class="row" style="gap:8px">${pillTag(c, 'Not verified', 'neutral')}${ic.chevron(c.text2)}</span>`, true))}
     ${header(c, 'Security')}
     ${card(c, row(c, tile(c, ic.faceid(c.text)), 'Face ID / passcode lock', 'Ask every time AUTHENTIC opens', `<div class="toggle" style="background:${c.success}"><i></i></div>`) + row(c, tile(c, ic.list(c.text)), 'Security log', 'Sign-ins, removed devices and alerts', ic.chevron(c.text2)) + row(c, tile(c, ic.key(c.text)), 'Code storage', 'On this device only, in the iOS Keychain', '', true))}
     <div style="margin-top:20px">${button(c, 'Sign out', 'secondary')}</div>
@@ -183,6 +186,7 @@ const emailScreen = c => phone('Sign in', c, `
 const notes = `<ul class="notes">
 <li><b>Mockup</b> drawn in a browser from the app's design tokens and layouts, not a screenshot: the app has not been built in Xcode here. SF Pro and SF Symbols are approximated.</li>
 <li>Names, codes, devices and log entries are sample data for the picture. In the app, Home, Devices and the Security log show real data from the AUTHENTIC server, and the checklist counts only checks that are really true.</li>
+<li>Tab bar: iOS 26 Liquid Glass — floating capsule that shrinks while scrolling (built with Xcode 26). iOS 17–18 show the classic bar.</li>
 <li>Approvals shows an empty state on purpose: approving needs the signed-approval service (push + Secure Enclave key, bound to amount, currency and recipient), which isn't built yet.</li></ul>`;
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -197,8 +201,9 @@ figure{display:flex;flex-direction:column;align-items:center;gap:12px}figcaption
 .status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0;font-weight:600;font-size:16px}
 .scroll{position:absolute;top:50px;left:0;right:0;bottom:0;overflow:hidden}
 .home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px}
-.tabbar{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;justify-content:space-around;padding-top:7px}
-.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:500;width:72px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:120px;pointer-events:none}
+.glassbar{position:absolute;left:14px;right:14px;bottom:24px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%)}
+.gtab{flex:1;height:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600}
 .row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.pad{padding:0 16px}
 .lt{font-size:30px;font-weight:700;letter-spacing:-.4px}
 .card{border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.03)}

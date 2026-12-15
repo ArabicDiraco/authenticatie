@@ -2,6 +2,10 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — iOS 26 Liquid Glass
+
+- Tab bar: standard `TabView`, so building with the iOS 26 SDK gives the floating Liquid Glass bar; added `tabBarMinimizeBehavior(.onScrollDown)` (iOS 26 only). Copy toast and the scan hint panel use `glassEffect` on iOS 26, a material on iOS 17–18. Content stays solid (Apple: glass is for the control layer). Now requires Xcode 26 to build. Not compiled here.
+
 ## 2026-12-15 — Identity verification screens
 
 - Five screens (`e729a17`): intro with steps → choose document → live MRZ scan (VisionKit text, on device, accepted only with all check digits valid; manual entry fallback) → review (blocks expired / misread / wrong document type; user confirms) → pending status from the server. Selfie/liveness shown as "not available yet". Profile and Home show the real status; "Verified" only when the server says so and every check passed.

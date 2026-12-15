@@ -12,7 +12,7 @@
 
 ## Next (in order)
 
-1. [ ] **Compile the iOS app in Xcode 16** and run `AuthenticatieTests` (blocked here: no Mac).
+1. [ ] **Compile the iOS app in Xcode 26** and run `AuthenticatieTests` (blocked here: no Mac).
 2. [x] iOS identity screens: intro/status, choose document, live MRZ scan + manual entry, review, submit (`e729a17`). Not compiled.
 2b. [ ] Identity next: NFC chip reading (needs NFC entitlement), encrypted document upload, selfie + liveness via a licensed vendor (with explicit consent screen), reviewer tooling.
 3. [ ] Encrypted document upload + retention policy (needs storage decision).

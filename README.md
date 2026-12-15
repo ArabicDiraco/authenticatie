@@ -20,7 +20,7 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 
 ## Getting started
 
-1. Open `Authenticatie.xcodeproj` in Xcode 16 or later.
+1. Open `Authenticatie.xcodeproj` in Xcode 26 or later (iOS 26 SDK, for Liquid Glass).
 2. Select the **Authenticatie** target, then under *Signing & Capabilities* choose your team.
 3. Run on an iPhone or iPad with iOS 17 or later. QR scanning needs a real device; in the simulator, use manual entry.
 
