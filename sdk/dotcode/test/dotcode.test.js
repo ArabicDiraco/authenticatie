@@ -32,10 +32,15 @@ export function randomLogin() {
  */
 export function renderPhoto(login, { size = 640, scale = 0.42, rotate = 0, tilt = 0, blur = 1, noise = 12, light = 40, seed = 1 } = {}) {
   const { cells } = encode(login);
-  const darkCells = new Set(cells.filter((c) => c.dark).map((c) => `${c.x},${c.y}`));
   let s = seed;
   const rand = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
-  const radii = new Map(cells.map((c) => [`${c.x},${c.y}`, c.dark ? 0.32 + rand() * 0.1 : 0.08 + rand() * 0.1]));
+  // Dots bucketed by whole-unit square, to find the dot under a point quickly.
+  const buckets = new Map();
+  for (const c of cells) {
+    const key = `${Math.floor(c.x)},${Math.floor(c.y)}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push({ x: c.x, y: c.y, r: c.dark ? 0.32 + rand() * 0.08 : 0.08 + rand() * 0.1, ink: c.dark ? 1 : 0.18 });
+  }
   const cos = Math.cos(rotate);
   const sin = Math.sin(rotate);
   const cell = (size * scale) / (2 * RADIUS + 1);
@@ -51,11 +56,15 @@ export function renderPhoto(login, { size = 640, scale = 0.42, rotate = 0, tilt 
       const gx = cos * x + sin * y;
       const gy = -sin * x + cos * y;
       let ink = 0;
-      const cx = Math.round(gx);
-      const cy = Math.round(gy);
-      const key = `${cx},${cy}`;
-      const r = radii.get(key);
-      if (r !== undefined && Math.hypot(gx - cx, gy - cy) <= r) ink = darkCells.has(key) ? 1 : 0.18;
+      const bx = Math.floor(gx);
+      const by = Math.floor(gy);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          for (const dot of buckets.get(`${bx + dx},${by + dy}`) ?? []) {
+            if (Math.hypot(gx - dot.x, gy - dot.y) <= dot.r) ink = dot.ink;
+          }
+        }
+      }
       for (const [mx, my] of MARKERS) {
         const d = Math.hypot(gx - mx, gy - my);
         if ((d <= MARKER_OUTER && d >= MARKER_INNER) || d <= MARKER_DOT) ink = 1;
@@ -84,9 +93,14 @@ export function renderPhoto(login, { size = 640, scale = 0.42, rotate = 0, tilt 
   return { gray: out, width: size, height: size };
 }
 
-test('layout has room for the payload and error correction', () => {
-  const { count, totalBytes, ecBytes } = layout();
-  assert.ok(count > 700, `cells: ${count}`);
+test('layout: 16 rings, 943 dots, 117 bytes of which 64 error correction', () => {
+  const { count, totalBytes, ecBytes, cells } = layout();
+  assert.equal(count, 943);
+  assert.equal(ecBytes, 64);
+  // Dots never crowd each other or the markers.
+  for (let a = 0; a < cells.length; a++) {
+    for (let b = a + 1; b < cells.length; b++) assert.ok(Math.hypot(cells[a][0] - cells[b][0], cells[a][1] - cells[b][1]) > 0.97);
+  }
   assert.equal(totalBytes, Math.floor(count / 8));
   assert.ok(ecBytes >= 30, `ec bytes: ${ecBytes}`);
 });
@@ -123,8 +137,8 @@ test('bits round-trip with flipped cells', () => {
   for (let trial = 0; trial < 50; trial++) {
     const login = randomLogin();
     const bits = Uint8Array.from(encode(login).cells, (c) => (c.dark ? 1 : 0));
-    // 28 flipped cells hit at most 28 bytes: within the 29 that 58 error-correction bytes can fix.
-    for (let i = 0; i < 28; i++) bits[Math.floor(Math.random() * count)] ^= 1;
+    // 31 flipped cells hit at most 31 bytes: within the 32 that 64 error-correction bytes can fix.
+    for (let i = 0; i < 31; i++) bits[Math.floor(Math.random() * count)] ^= 1;
     assert.deepEqual(decodeBits(bits), login);
   }
 });

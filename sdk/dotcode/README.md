@@ -8,7 +8,7 @@ import { parseLoginLink, encode } from './authentic-dotcode.js';
 
 // On your server, from the login request the AUTHENTIC API created:
 const dotCode = encode(parseLoginLink(created.link));
-// dotCode.cells: [{ x, y, dark }], dotCode.markers: [[x, y]] — draw them on a light background,
+// dotCode.cells: [{ x, y, dark }] (dots on 16 rings, x/y not whole numbers), dotCode.markers: [[x, y]] — draw them on a light background,
 // following the drawing rules in the spec.
 ```
 

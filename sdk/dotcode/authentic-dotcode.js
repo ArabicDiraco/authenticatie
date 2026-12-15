@@ -1,16 +1,17 @@
-// AUTHENTIC Dot Code, version 1: reference encoder and reader. Zero dependencies, runs in Node and browsers.
+// AUTHENTIC Dot Code, version 2: reference encoder and reader. Zero dependencies, runs in Node and browsers.
 // The spec is docs/DOT-CODE.md; Authenticatie/Approvals/DotCode.swift is the app's reader and must
 // stay bit-for-bit compatible with this file.
 //
-// A round disc of dots on a square grid of cells, centre (0, 0):
-//   - cells with x² + y² ≤ RADIUS² belong to the disc;
+// A round disc of dots on concentric rings, centre (0, 0), in units of about one dot pitch:
+//   - RINGS rings, ring i at radius RING_FIRST + RING_STEP·i, with round(2π·r) dots evenly around it,
+//     starting at the top; odd rings are turned by half a dot so neighbouring rings interlock;
 //   - four bullseye markers at (±MARKER, ±MARKER): a ring (outer radius 3.5, inner 2.5) around a
 //     centre dot (radius 1.5), so a line through a marker reads dark:light:dark:light:dark = 1:1:3:1:1;
-//   - cells near a marker or near the centre (where the AUTHENTIC mark goes) carry no data;
-//   - every other disc cell is one bit: dark dot = 1, pale dot = 0.
+//   - ring dots near a marker carry no data; the middle (inside the first ring) holds the AUTHENTIC mark;
+//   - every other ring dot is one bit: dark dot = 1, pale dot = 0.
 // Bits are whitened, spread over the disc, and protected by Reed–Solomon (GF(256), poly 0x11d).
 
-export const VERSION = 1;
+export const VERSION = 2;
 export const RADIUS = 19;
 export const MARKER = 12;
 export const MARKER_OUTER = 3.5;
@@ -18,8 +19,9 @@ export const MARKER_INNER = 2.5;
 export const MARKER_DOT = 1.5;
 /** Cells within this distance of a marker centre carry no data. */
 export const MARKER_CLEAR = 4.6;
-/** Cells within this distance of the disc centre carry no data (room for the AUTHENTIC mark). */
-export const LOGO_CLEAR = 3.2;
+export const RINGS = 16;
+export const RING_FIRST = 4.2;
+export const RING_STEP = 0.98;
 export const PAYLOAD_BYTES = 53;
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const MARKERS = [
@@ -33,14 +35,18 @@ export const MARKERS = [
 
 let layoutCache = null;
 
-/** Data cells in reading order (row by row, top to bottom, left to right), and the derived sizes. */
+/** Data cells in reading order (ring by ring from the inside, clockwise from the top), and the derived sizes. */
 export function layout() {
   if (layoutCache) return layoutCache;
   const cells = [];
-  for (let y = -RADIUS; y <= RADIUS; y++) {
-    for (let x = -RADIUS; x <= RADIUS; x++) {
-      if (x * x + y * y > RADIUS * RADIUS) continue;
-      if (Math.hypot(x, y) <= LOGO_CLEAR) continue;
+  for (let i = 0; i < RINGS; i++) {
+    const r = RING_FIRST + RING_STEP * i;
+    const n = Math.round(2 * Math.PI * r);
+    const turn = i % 2 === 1 ? Math.PI / n : 0;
+    for (let j = 0; j < n; j++) {
+      const a = -Math.PI / 2 + turn + (2 * Math.PI * j) / n;
+      const x = r * Math.cos(a);
+      const y = r * Math.sin(a);
       if (MARKERS.some(([mx, my]) => Math.hypot(x - mx, y - my) <= MARKER_CLEAR)) continue;
       cells.push([x, y]);
     }
@@ -248,7 +254,7 @@ export function rsDecode(codeword, nsym) {
 
 /**
  * Returns the cells to draw: `dark` for every data cell (true = dark dot), plus the marker centres.
- * Draw: dark cells as dots of radius 0.3–0.42 cell, pale cells as small light dots (or nothing),
+ * Draw: dark cells as dots of radius 0.3–0.4, pale cells as small light dots (or nothing),
  * markers as a ring (3.5/2.5) around a dot (1.5), all on a light background.
  */
 export function encode(login) {

@@ -1,17 +1,19 @@
 import Foundation
 
-/// Reader for the AUTHENTIC Dot Code (version 1): the round dot code that "Log in with AUTHENTIC"
+/// Reader for the AUTHENTIC Dot Code (version 2): the round dot code that "Log in with AUTHENTIC"
 /// pages show instead of a QR code. Spec: docs/DOT-CODE.md. Reference implementation:
 /// sdk/dotcode/authentic-dotcode.js; this file must stay bit-for-bit compatible with it.
 ///
 /// Pure Swift with no UIKit, so it is unit-tested on Linux too. The camera hands it greyscale
 /// frames (the luma plane); a successful read gives the login request's id, scan token and code.
 enum DotCode {
-    static let version: UInt8 = 1
+    static let version: UInt8 = 2
     static let radius = 19
     static let marker = 12
     static let markerClear = 4.6
-    static let logoClear = 3.2
+    static let rings = 16
+    static let ringFirst = 4.2
+    static let ringStep = 0.98
     static let payloadBytes = 53
     static let codeAlphabet = Array("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
     static let markers: [(Double, Double)] = [
@@ -35,7 +37,7 @@ enum DotCode {
     // MARK: Layout
 
     struct Layout {
-        let cells: [(Int, Int)]
+        let cells: [(Double, Double)]
         let count: Int
         let totalBytes: Int
         let ecBytes: Int
@@ -44,13 +46,17 @@ enum DotCode {
     }
 
     static let layout: Layout = {
-        var cells: [(Int, Int)] = []
-        for y in -radius...radius {
-            for x in -radius...radius {
-                if x * x + y * y > radius * radius { continue }
-                if (Double(x * x + y * y)).squareRoot() <= logoClear { continue }
+        // Concentric rings, clockwise from the top; odd rings turned by half a dot. Same arithmetic as the JS.
+        var cells: [(Double, Double)] = []
+        for i in 0..<rings {
+            let r = ringFirst + ringStep * Double(i)
+            let n = Int((2 * Double.pi * r).rounded())
+            let turn = i % 2 == 1 ? Double.pi / Double(n) : 0
+            for j in 0..<n {
+                let a = -Double.pi / 2 + turn + (2 * Double.pi * Double(j)) / Double(n)
+                let x = r * cos(a), y = r * sin(a)
                 let nearMarker = markers.contains { m in
-                    let dx = Double(x) - m.0, dy = Double(y) - m.1
+                    let dx = x - m.0, dy = y - m.1
                     return (dx * dx + dy * dy).squareRoot() <= markerClear
                 }
                 if nearMarker { continue }
@@ -409,7 +415,7 @@ enum DotCode {
         for (i, cell) in cells.enumerated() {
             var votes = 0
             for (ox, oy) in offsets {
-                let (x, y) = map(Double(cell.0) + ox, Double(cell.1) + oy)
+                let (x, y) = map(cell.0 + ox, cell.1 + oy)
                 let px = Int((x + 0.5).rounded(.down)), py = Int((y + 0.5).rounded(.down))
                 if px < 0 || py < 0 || px >= width || py >= height { return nil }
                 votes += Int(dark[py * width + px])
