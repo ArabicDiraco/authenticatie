@@ -125,7 +125,7 @@ actor LogoCache {
                   let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
             if status == 404 { return .none }
             guard status == 200, let image = UIImage(data: data) else { return .failed }
-            try? data.write(to: file, options: .atomic)
+            try? data.write(to: file, options: [.atomic, .completeFileProtection])
             return .logo(image)
         }
         inFlight[domain] = task

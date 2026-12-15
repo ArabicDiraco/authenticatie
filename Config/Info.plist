@@ -46,5 +46,10 @@
 	<!-- logo.dev publishable key (pk_): made for use inside apps and web pages. Never put the secret sk_ key here. -->
 	<key>LogoDevPublishableKey</key>
 	<string>pk_aHOTQAe-T0yRsRMEy1H1qw</string>
+	<key>AUTHENTICPinnedKeys</key>
+	<dict>
+		<!-- api.authic.org: base64 SHA-256 SPKI pins, current key + offline backup key (CERTIFICATES.md).
+		     Empty until the API is hosted; normal TLS applies meanwhile. -->
+	</dict>
 </dict>
 </plist>

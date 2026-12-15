@@ -69,7 +69,7 @@ final class AuthSession {
     }
 
     /// Sends an authenticated request; on 401 it refreshes once and retries.
-    func authorizedData(for request: URLRequest, using urlSession: URLSession = .shared) async throws -> (Data, HTTPURLResponse) {
+    func authorizedData(for request: URLRequest, using urlSession: URLSession = PinnedSession.shared) async throws -> (Data, HTTPURLResponse) {
         func send(_ token: String) async throws -> (Data, HTTPURLResponse) {
             var authorized = request
             authorized.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

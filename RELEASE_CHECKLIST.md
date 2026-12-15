@@ -26,6 +26,11 @@ Nothing below may be done without the owner's explicit approval where it costs m
 ## Secure Browser (docs/SECURE_BROWSER.md)
 - [ ] Each government site signs in correctly on a real iPhone with the content rules on; any extra domain added only after review
 
+## Encryption (docs/ENCRYPTION.md)
+- [ ] `AUTHENTICPinnedKeys` for api.authic.org filled with the current and an offline backup pin; tested with mitmproxy (connection must fail)
+- [ ] `com.apple.developer.default-data-protection` = Complete in the app's entitlements
+- [ ] Production database connection with `SSL Mode=VerifyFull`; disk and backup encryption on
+
 ## App Store
 - [ ] Apple team, bundle ID decision, publisher name
 - [ ] Official logo symbol and final app icon

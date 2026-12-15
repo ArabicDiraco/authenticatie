@@ -4,6 +4,9 @@
 <!-- Template, not wired into the project. Needs a paid Apple Developer team with the
      Associated Domains capability. See docs/PASSKEYS.md. -->
 <dict>
+	<!-- Files are encrypted and unreadable while the iPhone is locked. -->
+	<key>com.apple.developer.default-data-protection</key>
+	<string>NSFileProtectionComplete</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:authic.org</string>

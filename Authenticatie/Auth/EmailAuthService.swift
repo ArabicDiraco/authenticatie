@@ -127,7 +127,7 @@ enum AuthConfig {
 
 struct APIEmailAuthService: EmailAuthService {
     let baseURL: URL
-    var urlSession: URLSession = .shared
+    var urlSession: URLSession = PinnedSession.shared
 
     private struct StartRequest: Encodable {
         let email: String
