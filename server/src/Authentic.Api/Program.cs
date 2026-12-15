@@ -6,6 +6,7 @@ using Authentic.Api.Auth;
 using Authentic.Api.Data;
 using Authentic.Api.Email;
 using Authentic.Api.Passkeys;
+using Authentic.Api.Users;
 using Fido2NetLib;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -29,12 +30,24 @@ if (!isDevelopment)
 }
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 builder.Services.Configure<PasskeyOptions>(builder.Configuration.GetSection(PasskeyOptions.Section));
+builder.Services.Configure<UserDataOptions>(builder.Configuration.GetSection(UserDataOptions.Section));
+if (!isDevelopment)
+{
+    var userData = builder.Configuration.GetSection(UserDataOptions.Section).Get<UserDataOptions>() ?? new UserDataOptions();
+    if (userData.StepUpWindow > TimeSpan.FromMinutes(15))
+        throw new InvalidOperationException("UserData:StepUpWindow may be at most 15 minutes outside Development.");
+    if (userData.DeletionGraceDays is < 1 or > 90)
+        throw new InvalidOperationException("UserData:DeletionGraceDays must be between 1 and 90.");
+}
 
 // Core services
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AuthKeys>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<AuditLog>();
+builder.Services.AddSingleton<FieldEncryption>();
+builder.Services.AddScoped<AccountDeletion>();
+builder.Services.AddHostedService<AccountDeletionWorker>();
 
 // Passkeys (WebAuthn): the second sign-in factor after the email code.
 var passkeyConfig = builder.Configuration.GetSection(PasskeyOptions.Section).Get<PasskeyOptions>() ?? new PasskeyOptions();
@@ -111,6 +124,7 @@ var app = builder.Build();
 
 // Fail fast on missing secrets instead of at the first request.
 _ = app.Services.GetRequiredService<AuthKeys>();
+_ = app.Services.GetRequiredService<FieldEncryption>();
 
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
@@ -130,6 +144,7 @@ app.MapAccountEndpoints();
 app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapPasskeyEndpoints();
+app.MapUserEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

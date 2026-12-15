@@ -40,4 +40,26 @@ public class ProductionSafetyTests
         var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
         Assert.Contains("SigningKeyPem", ex.ToString());
     }
+
+    [Fact]
+    public void Production_WithoutFieldEncryptionKeys_DoesNotStart()
+    {
+        using var signing = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        using var factory = ProductionFactory(new()
+        {
+            ["Email:Provider"] = "Smtp",
+            ["Auth:SigningKeyPem"] = signing.ExportECPrivateKeyPem(),
+            ["Auth:OtpPepper"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+        });
+        var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("UserData:FieldKeys", ex.ToString());
+    }
+
+    [Fact]
+    public void Production_WithLongStepUpWindow_DoesNotStart()
+    {
+        using var factory = ProductionFactory(new() { ["Email:Provider"] = "Smtp", ["UserData:StepUpWindow"] = "01:00:00" });
+        var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("StepUpWindow", ex.ToString());
+    }
 }

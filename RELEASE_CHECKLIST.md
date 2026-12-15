@@ -30,6 +30,12 @@ Nothing below may be done without the owner's explicit approval where it costs m
 - [ ] `AUTHENTICPinnedKeys` for api.authic.org filled with the current and an offline backup pin; tested with mitmproxy (connection must fail)
 - [ ] `com.apple.developer.default-data-protection` = Complete in the app's entitlements
 - [ ] Production database connection with `SSL Mode=VerifyFull`; disk and backup encryption on
+- [ ] `UserData:FieldKeys` (32 random bytes each) and `UserData:ActiveFieldKey` in the secret store, with a backup of the keys (losing them makes names and dates of birth unreadable)
+
+## User data (docs/PRIVACY.md)
+- [ ] Retention periods decided per record type (audit log, consents, approvals, verification outcomes) and a purge job built for them
+- [ ] `policyVersion` values sent by the app match the published privacy policy
+- [ ] iOS screens for profile, consents, export and account deletion
 
 ## App Store
 - [ ] Apple team, bundle ID decision, publisher name

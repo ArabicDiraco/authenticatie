@@ -29,7 +29,7 @@ Pinning needs the real server keys: put the current and the backup pin in `Confi
 | Data | Protection |
 |---|---|
 | Email codes, refresh tokens, client secrets | Only hashes stored (SHA-256 / HMAC with pepper) |
-| Personal profile fields (name, birth date, phone, address) | AES-256-GCM field encryption with a key from the secret store (`Users/FieldEncryption.cs`), per-field random nonce, user ID as associated data |
+| Personal profile fields (names, date of birth; phone and address when added) | AES-256-GCM field encryption with keys from `UserData:FieldKeys` (secret store in production; startup fails without them), random nonce per value, user ID + field name as associated data, key id prefix for rotation (`Users/FieldEncryption.cs`, tested) |
 | Access tokens | ES256 signatures (P-256) |
 | Audit log | Hash-chained; the database refuses edits |
 | Database disk, backups | Encryption at rest by the hosting provider — hosting task |

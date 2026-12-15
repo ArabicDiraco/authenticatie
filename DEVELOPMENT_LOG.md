@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — User identity platform, first increment (backend)
+
+- Own AUTHENTIC backend per the owner's direction (ASP.NET Core + PostgreSQL; OpenIddict planned for the protocols). New schema `profile`: field-encrypted profile (AES-256-GCM, user + field bound), append-only consents (DB trigger), deletion requests (one pending per user).
+- Endpoints under `/v1/users/me`: profile, contacts, consents, export (step-up), deletion request/cancel (step-up), plus `DELETE /v1/sessions` (log out everywhere). Background `AccountDeletion` after 30 days: erases profile, emails, passkeys; revokes sessions/tokens/device keys; keeps the pseudonymous audit trail, consents, verification outcomes and approvals for legal retention (period = owner/legal decision).
+- Production refuses to start without field keys or with a step-up window > 15 min.
+- 131 backend tests pass (29 new), mutation-checked; manual smoke test on the local API. OpenAPI regenerated. Docs: `docs/DATABASE_SCHEMA.md`, `docs/PRIVACY.md`, `docs/IDENTITY_PLATFORM.md`, API_DOCUMENTATION.
+- Not done: iOS screens for these endpoints, OpenIddict, admin console, phone numbers (SMS provider cost), document store.
+
 ## 2026-12-15 — Security testing toolchain (first real scan run)
 
 - Installed and ran: Gitleaks, TruffleHog, Semgrep, Trivy, Nmap, Nuclei, ffuf, sqlmap, Wapiti, testssl.sh, OWASP ZAP (Docker). Against the repository and the local API only (`security/scope.json`).
