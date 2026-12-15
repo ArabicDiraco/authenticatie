@@ -31,20 +31,28 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 | Bundle ID | `nl.verificatie.authenticatie` |
 | Minimum iOS | 17.0 |
 
-## Email sign-in backend
+## Domain and backend
 
-The sign-in screens call a REST API set in `AuthConfig.apiBaseURL` (`Authenticatie/Auth/EmailAuthService.swift`):
+The domain is **authic.org**. Planned hosts:
 
-| Request | Body | Success |
+| Host | Purpose | Status |
 |---|---|---|
-| `POST /v1/auth/email/start` | `{ "email", "preferEmailContact" }` | `2xx`, the server emails a 6-digit code |
-| `POST /v1/auth/email/verify` | `{ "email", "code" }` | `200 { "accessToken", "refreshToken", "expiresIn" }` |
+| `api.authic.org` | REST API (`server/`), JWT issuer | Configured in code; **not deployed** (no DNS, TLS or hosting set up) |
+| `authic.org` | Website, `apple-app-site-association` for passkeys and universal links | Not set up |
+| `no-reply@authic.org` | Sender of sign-in codes | Needs an SMTP provider plus SPF/DKIM/DMARC on authic.org |
 
-Error statuses: `400/401/422` invalid email or code, `410` code expired, `429` too many attempts.
+`AuthConfig` (`Authenticatie/Auth/EmailAuthService.swift`) chooses the server:
+- **Release:** `https://api.authic.org`.
+- **Debug:** the URL in the `AUTHENTIC_API_URL` environment variable (Xcode scheme → Run → Arguments), for example `http://localhost:5088` with the backend from `server/` running. Without it, `DevelopmentEmailAuthService` is used. It sends no email: the code is printed in the Xcode console and shown on the code screen.
 
-While `apiBaseURL` is `nil`:
-- **Debug builds** use `DevelopmentEmailAuthService`. It sends no email: the code is printed in the Xcode console and shown in orange on the code screen.
-- **Release builds** refuse to sign in ("The sign-in server isn't configured").
+The app refreshes the 10-minute access token automatically with the 30-day refresh token (rotated on every use). When the server ends the session, the app returns to the email screen with an explanation. See [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) for all endpoints and [`server/README.md`](server/README.md) to run the backend.
+
+## Tests
+
+- iOS: `AuthenticatieTests` (Cmd+U in Xcode) covers the RFC 4226/6238 vectors, Base32, otpauth:// parsing and email validation.
+- Backend: `cd server && dotnet test` runs 50 integration tests against PostgreSQL.
+
+Dependencies and licences are listed in [`SBOM.md`](SBOM.md).
 
 ## Structure
 

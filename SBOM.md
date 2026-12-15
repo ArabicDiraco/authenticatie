@@ -1,0 +1,101 @@
+# AUTHENTIC: software bill of materials (SBOM)
+
+Last updated 2026-12-15. This file must be updated with every dependency change. Licences were read from each package's own metadata (`.nuspec` license expression). The vulnerability scan is `dotnet list package --vulnerable --include-transitive` against nuget.org.
+
+**Scan result (2026-12-15):** no known vulnerable packages in `Authentic.Api` or `Authentic.Api.Tests`. The test project used to pull in `System.Net.Http 4.3.0` and `System.Text.RegularExpressions 4.3.0` (GHSA-7jgj-8wvc-jh57, GHSA-cmhx-cq75-c4mj, High) through xunit 2.4.2 and Test.Sdk 17.6. Those were upgraded, and all 50 tests pass afterwards.
+
+## iOS app (`Authenticatie/`)
+
+There are **no third-party packages** (no SPM, CocoaPods or binary SDKs). It uses Apple system frameworks only, under the Apple SDK terms: SwiftUI, Observation, Foundation, CryptoKit, Security (Keychain), LocalAuthentication, VisionKit, AVFoundation, UIKit, XCTest (tests only).
+
+| Asset | Where | Licence |
+|---|---|---|
+| Inter typeface (glyph outlines converted to paths in the wordmark SVG/PNG) | `brand/`, `Authenticatie/Assets.xcassets/Wordmark*` | SIL OFL 1.1 (`brand/tools/Inter-LICENSE.txt`) |
+
+## Backend runtime (`server/src/Authentic.Api`, .NET 8)
+
+Direct dependencies:
+
+| Package | Version | Licence |
+|---|---|---|
+| Microsoft.AspNetCore.Authentication.JwtBearer | 8.0.11 | MIT |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | PostgreSQL |
+| Swashbuckle.AspNetCore | 6.9.0 | MIT |
+| Microsoft.EntityFrameworkCore.Design (build-time only, PrivateAssets) | 8.0.11 | MIT |
+
+Transitive dependencies (resolved):
+
+| Package | Version | Licence |
+|---|---|---|
+| Humanizer.Core | 2.14.1 | MIT |
+| Microsoft.Bcl.AsyncInterfaces | 6.0.0 | MIT |
+| Microsoft.CodeAnalysis.Analyzers | 3.3.3 | MIT |
+| Microsoft.CodeAnalysis.Common | 4.5.0 | MIT |
+| Microsoft.CodeAnalysis.CSharp | 4.5.0 | MIT |
+| Microsoft.CodeAnalysis.CSharp.Workspaces | 4.5.0 | MIT |
+| Microsoft.CodeAnalysis.Workspaces.Common | 4.5.0 | MIT |
+| Microsoft.EntityFrameworkCore | 8.0.11 | MIT |
+| Microsoft.EntityFrameworkCore.Abstractions | 8.0.11 | MIT |
+| Microsoft.EntityFrameworkCore.Analyzers | 8.0.11 | MIT |
+| Microsoft.EntityFrameworkCore.Relational | 8.0.11 | MIT |
+| Microsoft.Extensions.ApiDescription.Server | 6.0.5 | MIT |
+| Microsoft.Extensions.Caching.Abstractions | 8.0.0 | MIT |
+| Microsoft.Extensions.Caching.Memory | 8.0.1 | MIT |
+| Microsoft.Extensions.Configuration.Abstractions | 8.0.0 | MIT |
+| Microsoft.Extensions.DependencyInjection | 8.0.1 | MIT |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.2 | MIT |
+| Microsoft.Extensions.DependencyModel | 8.0.2 | MIT |
+| Microsoft.Extensions.Logging | 8.0.1 | MIT |
+| Microsoft.Extensions.Logging.Abstractions | 8.0.2 | MIT |
+| Microsoft.Extensions.Options | 8.0.2 | MIT |
+| Microsoft.Extensions.Primitives | 8.0.0 | MIT |
+| Microsoft.IdentityModel.Abstractions | 7.1.2 | MIT |
+| Microsoft.IdentityModel.JsonWebTokens | 7.1.2 | MIT |
+| Microsoft.IdentityModel.Logging | 7.1.2 | MIT |
+| Microsoft.IdentityModel.Protocols | 7.1.2 | MIT |
+| Microsoft.IdentityModel.Protocols.OpenIdConnect | 7.1.2 | MIT |
+| Microsoft.IdentityModel.Tokens | 7.1.2 | MIT |
+| Microsoft.OpenApi | 1.6.14 | MIT |
+| Mono.TextTemplating | 2.2.1 | MIT |
+| Npgsql | 8.0.6 | PostgreSQL |
+| Swashbuckle.AspNetCore.Swagger | 6.9.0 | MIT |
+| Swashbuckle.AspNetCore.SwaggerGen | 6.9.0 | MIT |
+| Swashbuckle.AspNetCore.SwaggerUI | 6.9.0 | MIT |
+| System.CodeDom | 4.4.0 | MIT (.NET Foundation, licence URL) |
+| System.Collections.Immutable | 6.0.0 | MIT |
+| System.Composition | 6.0.0 | MIT |
+| System.Composition.AttributedModel | 6.0.0 | MIT |
+| System.Composition.Convention | 6.0.0 | MIT |
+| System.Composition.Hosting | 6.0.0 | MIT |
+| System.Composition.Runtime | 6.0.0 | MIT |
+| System.Composition.TypedParts | 6.0.0 | MIT |
+| System.IdentityModel.Tokens.Jwt | 7.1.2 | MIT |
+| System.IO.Pipelines | 6.0.3 | MIT |
+| System.Reflection.Metadata | 6.0.1 | MIT |
+| System.Runtime.CompilerServices.Unsafe | 6.0.0 | MIT |
+| System.Text.Encoding.CodePages | 6.0.0 | MIT |
+| System.Threading.Channels | 6.0.0 | MIT |
+
+The runtime platform is the .NET 8 runtime and ASP.NET Core (MIT). The database is PostgreSQL 16 (PostgreSQL licence).
+
+## Backend tests (`server/tests/Authentic.Api.Tests`, not shipped)
+
+| Package | Version | Licence |
+|---|---|---|
+| Microsoft.AspNetCore.Mvc.Testing | 8.0.11 | MIT |
+| Microsoft.Extensions.TimeProvider.Testing | 8.10.0 | MIT |
+| Microsoft.NET.Test.Sdk | 17.12.0 | MIT |
+| xunit | 2.9.2 | Apache-2.0 |
+| xunit.runner.visualstudio | 2.8.2 | Apache-2.0 |
+| coverlet.collector | 6.0.2 | MIT |
+
+## Tooling (not shipped)
+
+| Tool | Version | Licence |
+|---|---|---|
+| dotnet-ef | 8.0.11 | MIT |
+| Playwright + Chromium (preview renders in `docs/preview/`) | preinstalled | Apache-2.0 / BSD-3-Clause |
+
+## Evaluated, not included
+
+See `docs/OPEN_SOURCE_EVALUATION.md`. Planned next: OpenIddict (Apache-2.0) and Fido2NetLib (MIT). Avoided: Zitadel (AGPL-3.0), SuperTokens `ee/` (proprietary), the FacePlugin SDKs (proprietary binaries), and Proton Authenticator code (GPL-3.0, reference only). NL Wallet (EUPL-1.2) can only be integrated as a separate verifier service: there is no iOS SDK.
