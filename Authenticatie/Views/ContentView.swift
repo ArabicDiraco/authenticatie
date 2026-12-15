@@ -128,4 +128,5 @@ struct ContentView: View {
     ContentView()
         .environment(AccountStore())
         .environment(AppLock())
+        .environment(AuthSession())
 }

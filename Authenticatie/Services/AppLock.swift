@@ -35,6 +35,12 @@ final class AppLock {
         }
     }
 
+    /// Called right after sign-in: the user has just proven who they are.
+    func markUnlocked() {
+        isLocked = false
+        shouldPrompt = false
+    }
+
     func promptIfNeeded() {
         guard shouldPrompt else { return }
         shouldPrompt = false

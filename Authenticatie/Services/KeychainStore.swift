@@ -1,21 +1,25 @@
 import Foundation
 import Security
 
-/// Stores the account list as a single Keychain item that never leaves this device.
+/// Small wrapper around generic-password Keychain items that never leave this device.
 enum KeychainStore {
     private static let service = "nl.verificatie.authenticatie"
-    private static let account = "accounts"
 
-    private static var baseQuery: [String: Any] {
+    enum Key: String {
+        case accounts
+        case session
+    }
+
+    private static func baseQuery(_ key: Key) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
         ]
     }
 
-    static func load() -> Data? {
-        var query = baseQuery
+    static func load(_ key: Key) -> Data? {
+        var query = baseQuery(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -26,18 +30,22 @@ enum KeychainStore {
     }
 
     @discardableResult
-    static func save(_ data: Data) -> Bool {
+    static func save(_ data: Data, for key: Key) -> Bool {
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
 
-        let status = SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary)
+        let status = SecItemUpdate(baseQuery(key) as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
-            var query = baseQuery
+            var query = baseQuery(key)
             query.merge(attributes) { _, new in new }
             return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
         }
         return status == errSecSuccess
+    }
+
+    static func delete(_ key: Key) {
+        SecItemDelete(baseQuery(key) as CFDictionary)
     }
 }

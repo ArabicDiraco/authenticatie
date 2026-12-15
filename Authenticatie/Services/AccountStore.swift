@@ -6,7 +6,7 @@ final class AccountStore {
     private(set) var accounts: [Account] = []
 
     init() {
-        if let data = KeychainStore.load(),
+        if let data = KeychainStore.load(.accounts),
            let decoded = try? JSONDecoder().decode([Account].self, from: data) {
             accounts = decoded
         }
@@ -35,6 +35,6 @@ final class AccountStore {
 
     private func persist() {
         guard let data = try? JSONEncoder().encode(accounts) else { return }
-        KeychainStore.save(data)
+        KeychainStore.save(data, for: .accounts)
     }
 }
