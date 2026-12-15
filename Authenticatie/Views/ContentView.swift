@@ -27,8 +27,9 @@ struct ContentView: View {
                     accountList
                 }
             }
-            .background(Brand.background.ignoresSafeArea())
+            .background(Brand.groupedBackground.ignoresSafeArea())
             .navigationTitle("Authenticator")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     addMenu { Image(systemName: "plus").accessibilityLabel("Add account") }
@@ -72,7 +73,7 @@ struct ContentView: View {
     private var accountList: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             List {
-                SearchField(text: $query, prompt: "Search accounts")
+                SearchField(text: $query, prompt: "Search accounts…")
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -103,11 +104,15 @@ struct ContentView: View {
 
                 addMenu {
                     Label("Add account", systemImage: "plus")
-                        .font(Typo.headline)
+                        .font(Typo.callout.weight(.medium))
                         .foregroundStyle(Brand.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: Size.buttonHeight)
-                        .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                        .frame(height: 48)
+                        .background(Brand.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                                .strokeBorder(Brand.separator, lineWidth: 1)
+                        )
                 }
                 .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 24, trailing: 16))
                 .listRowSeparator(.hidden)
@@ -130,8 +135,8 @@ struct ContentView: View {
                 .foregroundStyle(Brand.textSecondary)
                 .multilineTextAlignment(.center)
             Spacer()
-            PillButton(title: "Scan QR code", systemImage: "qrcode.viewfinder") { showingScanner = true }
-            PillButton(title: "Enter setup key manually", style: .secondary) { showingManualEntry = true }
+            PillButton(title: "Scan QR Code", systemImage: "qrcode.viewfinder") { showingScanner = true }
+            PillButton(title: "Enter Setup Key Manually", style: .outline) { showingManualEntry = true }
         }
         .padding(.horizontal, Spacing.screen)
         .padding(.bottom, Spacing.l)

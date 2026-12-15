@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 // Reusable house-style components. New screens should build from these.
@@ -11,6 +12,8 @@ struct PillButton: View {
         case secondary
         /// Red: destructive actions and denials only.
         case destructive
+        /// White with a hairline border: the second button under a primary one ("Retake Photo").
+        case outline
     }
 
     let title: String
@@ -40,6 +43,12 @@ struct PillButton: View {
             .frame(maxWidth: .infinity)
             .frame(height: Size.buttonHeight)
             .background(background, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .overlay {
+                if style == .outline {
+                    RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
+                        .strokeBorder(Brand.separator, lineWidth: 1)
+                }
+            }
             .opacity(isEnabled ? 1 : 0.4)
             .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
         }
@@ -51,7 +60,7 @@ struct PillButton: View {
     private var foreground: Color {
         switch style {
         case .primary: Brand.onPrimary
-        case .secondary: Brand.textPrimary
+        case .secondary, .outline: Brand.textPrimary
         case .destructive: Brand.pureWhite
         }
     }
@@ -61,6 +70,7 @@ struct PillButton: View {
         case .primary: Brand.primary
         case .secondary: Brand.surfaceMuted
         case .destructive: Brand.danger
+        case .outline: Brand.surface
         }
     }
 }
@@ -328,7 +338,11 @@ struct SearchField: View {
         }
         .padding(.horizontal, Spacing.s)
         .frame(height: 44)
-        .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Brand.surface, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
+                .strokeBorder(Brand.separator, lineWidth: 1)
+        )
     }
 }
 
@@ -400,5 +414,261 @@ struct InfoRow<Trailing: View>: View {
 extension InfoRow where Trailing == EmptyView {
     init(systemImage: String, tone: IconTile.Tone = .neutral, title: String, subtitle: String? = nil) {
         self.init(systemImage: systemImage, tone: tone, title: title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
+// MARK: - Grouped settings layout
+
+/// Small uppercase grey title above a white card ("ACCESS & BIOMETRICS"), as in iOS Settings.
+struct GroupedSection<Content: View>: View {
+    let title: String?
+    var footer: String?
+    @ViewBuilder var content: () -> Content
+
+    init(_ title: String? = nil, footer: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.footer = footer
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            if let title {
+                Text(title.uppercased())
+                    .font(Typo.caption)
+                    .foregroundStyle(Brand.textSecondary)
+                    .padding(.leading, Spacing.xxs)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0, content: content)
+                .padding(.horizontal, Spacing.m)
+                .cardStyle()
+            if let footer {
+                Text(footer)
+                    .font(Typo.caption.weight(.regular))
+                    .foregroundStyle(Brand.textSecondary)
+                    .padding(.horizontal, Spacing.xxs)
+            }
+        }
+    }
+}
+
+/// Line icon, title, optional coloured subtitle, trailing value and an optional chevron:
+/// the row of every settings card in the design.
+struct SettingsRow<Trailing: View>: View {
+    let systemImage: String
+    let title: String
+    var subtitle: String?
+    var subtitleColor: Color = Brand.textSecondary
+    /// Status under the title, e.g. "✓ Verified".
+    var caption: CheckCaption?
+    var value: String?
+    var showsChevron = false
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(Brand.textPrimary)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Typo.callout)
+                    .foregroundStyle(Brand.textPrimary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(Typo.footnote)
+                        .foregroundStyle(subtitleColor)
+                }
+                if let caption { caption }
+            }
+            Spacer(minLength: Spacing.xs)
+            if let value {
+                Text(value)
+                    .font(Typo.callout)
+                    .foregroundStyle(Brand.textSecondary)
+            }
+            trailing()
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.textSecondary.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 48)
+        .padding(.vertical, Spacing.xxs)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension SettingsRow where Trailing == EmptyView {
+    init(systemImage: String, title: String, subtitle: String? = nil, subtitleColor: Color = Brand.textSecondary,
+         caption: CheckCaption? = nil, value: String? = nil, showsChevron: Bool = false) {
+        self.init(systemImage: systemImage, title: title, subtitle: subtitle, subtitleColor: subtitleColor,
+                  caption: caption, value: value, showsChevron: showsChevron) { EmptyView() }
+    }
+}
+
+/// Hairline between rows inside a card, indented past the icon.
+struct RowDivider: View {
+    var inset: CGFloat = 36
+
+    var body: some View {
+        Rectangle()
+            .fill(Brand.separator)
+            .frame(height: 1)
+            .padding(.leading, inset)
+    }
+}
+
+/// Small tinted tag under a log entry ("Success", "Blocked").
+struct StatusTag: View {
+    enum Tone { case success, danger, neutral }
+
+    let text: String
+    var tone: Tone = .success
+
+    var body: some View {
+        Text(text)
+            .font(Typo.caption)
+            .foregroundStyle(tone == .success ? Brand.successText : tone == .danger ? Brand.danger : Brand.textSecondary)
+            .padding(.horizontal, Spacing.xs)
+            .padding(.vertical, 3)
+            .background(tone == .success ? Brand.successSoft : tone == .danger ? Brand.dangerSoft : Brand.surfaceMuted,
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// Green check (or grey/red state) with a coloured caption: "✓ Verified".
+struct CheckCaption: View {
+    enum Status { case done, pending, failed, unavailable }
+
+    let text: String
+    var state: Status = .done
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: icon)
+        }
+        .font(Typo.footnote)
+        .foregroundStyle(color)
+        .labelStyle(TightLabelStyle())
+    }
+
+    private var icon: String {
+        switch state {
+        case .done: "checkmark.circle.fill"
+        case .pending: "clock"
+        case .failed: "xmark.circle.fill"
+        case .unavailable: "minus.circle"
+        }
+    }
+
+    private var color: Color {
+        switch state {
+        case .done: Brand.successText
+        case .pending, .unavailable: Brand.textSecondary
+        case .failed: Brand.danger
+        }
+    }
+}
+
+struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+/// Circle with the first letter of the e-mail address. No photo is ever collected for it.
+struct AvatarInitial: View {
+    let email: String?
+    var size: CGFloat = 36
+
+    var body: some View {
+        Text(email?.first.map { String($0).uppercased() } ?? "?")
+            .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
+            .foregroundStyle(Brand.onPrimary)
+            .frame(width: size, height: size)
+            .background(Brand.primary, in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// Corner brackets around a camera frame (QR and document scanners).
+struct ScanFrameCorners: Shape {
+    var length: CGFloat = 28
+    var radius: CGFloat = 12
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let r = radius, l = length
+        // top-left
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + l))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + l, y: rect.minY))
+        // top-right
+        path.move(to: CGPoint(x: rect.maxX - l, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + l))
+        // bottom-right
+        path.move(to: CGPoint(x: rect.maxX, y: rect.maxY - l))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: rect.maxY), control: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - l, y: rect.maxY))
+        // bottom-left
+        path.move(to: CGPoint(x: rect.minX + l, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY - r), control: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - l))
+        return path
+    }
+}
+
+/// Torch on/off for the back camera, used next to the scanners.
+enum Torch {
+    static var isAvailable: Bool { AVCaptureDevice.default(for: .video)?.hasTorch == true }
+
+    /// Returns the new state; false when the torch could not be switched.
+    @discardableResult
+    static func set(_ on: Bool) -> Bool {
+        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return false }
+        do {
+            try device.lockForConfiguration()
+            device.torchMode = on ? .on : .off
+            device.unlockForConfiguration()
+            return on
+        } catch {
+            return false
+        }
+    }
+}
+
+/// Grey one-line placeholder card (errors, empty lists).
+struct EmptyCardRow: View {
+    let systemImage: String
+    let text: String
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            Image(systemName: systemImage)
+                .foregroundStyle(Brand.textSecondary)
+            Text(text)
+                .font(Typo.footnote)
+                .foregroundStyle(Brand.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(Spacing.m)
+        .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 }

@@ -2,65 +2,146 @@ import SwiftUI
 import UIKit
 import VisionKit
 
-/// Step 2: read the machine-readable zone with the camera (on device, live text recognition).
-/// Moves on only when all MRZ check digits are valid. No image is kept.
+/// Step 2: scan the document, as in the design (frame corners, tips, shutter and torch).
+/// Live text recognition reads the machine-readable zone on the device; the shutter is enabled
+/// only once every MRZ check digit is valid, then takes one photo for the review step.
+/// Nothing is stored or uploaded.
 struct DocumentScanView: View {
     let kind: DocumentKind
-    var onRead: (MRZResult) -> Void
+    var onCapture: (ScanCapture) -> Void
 
-    @State private var hasRead = false
+    @State private var camera = DocumentCamera()
+    @State private var reading: MRZResult?
+    @State private var isCapturing = false
+    @State private var torchOn = false
     @State private var showingManualEntry = false
 
     private var scannerAvailable: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     }
 
+    private var subtitle: String {
+        kind.expectedFormat == .td3 ? "Align the photo page inside the frame" : "Align the back of the card inside the frame"
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
+        Group {
             if scannerAvailable {
-                MRZTextScanner(expecting: kind.expectedFormat) { result in deliver(result) }
-                    .ignoresSafeArea(edges: .bottom)
-                    .overlay {
-                        // Frame guide for the bottom of the document.
-                        RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-                            .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
-                            .frame(height: kind.expectedFormat == .td3 ? 90 : 120)
-                            .padding(.horizontal, Spacing.l)
-                            .accessibilityHidden(true)
-                    }
-                    .overlay(alignment: .bottom) { hintPanel }
+                scanner
             } else {
                 unavailable
             }
         }
-        .navigationTitle(kind.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationHeader("Scan \(kind.title)", subtitle: subtitle)
         .sheet(isPresented: $showingManualEntry) {
             ManualMRZEntryView(kind: kind) { result in
                 showingManualEntry = false
-                deliver(result)
+                onCapture(ScanCapture(mrz: result, photo: nil))
             }
         }
-        .onAppear { hasRead = false }
+        .onDisappear { if torchOn { torchOn = Torch.set(false) } }
     }
 
-    private var hintPanel: some View {
-        VStack(spacing: Spacing.s) {
-            Text(kind.scanHint)
-                .font(Typo.callout.weight(.medium))
-                .foregroundStyle(Brand.textPrimary)
-                .multilineTextAlignment(.center)
-            Text("Hold steady in good light, without glare.")
-                .font(Typo.footnote)
-                .foregroundStyle(Brand.textSecondary)
-            Button("Type the lines instead") { showingManualEntry = true }
-                .font(Typo.footnote.weight(.semibold))
-                .foregroundStyle(Brand.interactive)
+    private var scanner: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Color.black
+                MRZTextScanner(expecting: kind.expectedFormat, camera: camera) { result in
+                    if reading != result { reading = result }
+                }
+                GeometryReader { proxy in
+                    let width = proxy.size.width - 48
+                    let height = width / 1.42
+                    ScanFrameCorners(length: 30, radius: 12)
+                        .stroke(reading == nil ? Color.white.opacity(0.9) : Brand.success,
+                                style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .frame(width: width, height: height)
+                        .position(x: proxy.size.width / 2, y: proxy.size.height * 0.42)
+                        .animation(Motion.standard, value: reading == nil)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottom) {
+                VStack(spacing: Spacing.m) {
+                    Text("Keep document flat · Ensure good lighting")
+                        .font(Typo.footnote)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Spacing.s)
+                        .padding(.vertical, Spacing.xs)
+                        .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                    Text(reading == nil
+                         ? "Ensure all 4 corners are visible and the lines at the bottom are readable"
+                         : "All lines read correctly. Tap the shutter.")
+                        .font(Typo.callout.weight(.medium))
+                        .foregroundStyle(Brand.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, Spacing.m)
+                        .padding(.vertical, Spacing.s)
+                        .background(Brand.surface.opacity(0.95), in: RoundedRectangle(cornerRadius: Radius.field, style: .continuous))
+                        .padding(.horizontal, Spacing.xl)
+                        .animation(Motion.standard, value: reading == nil)
+                }
+                .padding(.bottom, Spacing.m)
+            }
+
+            controls
         }
-        .padding(Spacing.m)
-        .frame(maxWidth: .infinity)
-        .floatingGlass(in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .padding(Spacing.m)
+        .background(Color.black.ignoresSafeArea())
+    }
+
+    private var controls: some View {
+        HStack {
+            Button {
+                showingManualEntry = true
+            } label: {
+                Image(systemName: "keyboard")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(.white.opacity(0.15), in: Circle())
+            }
+            .accessibilityLabel("Type the lines instead")
+
+            Spacer()
+
+            Button {
+                Task { await capture() }
+            } label: {
+                ZStack {
+                    Circle().strokeBorder(.white, lineWidth: 4).frame(width: 74, height: 74)
+                    Circle().fill(.white).frame(width: 60, height: 60)
+                    if isCapturing {
+                        ProgressView().tint(Brand.textPrimary)
+                    } else {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 22))
+                            .foregroundStyle(Brand.textPrimary)
+                    }
+                }
+                .opacity(reading == nil ? 0.4 : 1)
+            }
+            .disabled(reading == nil || isCapturing)
+            .accessibilityLabel("Take photo")
+            .accessibilityHint(reading == nil ? "Available once the lines at the bottom are read" : "")
+
+            Spacer()
+
+            Button {
+                torchOn = Torch.set(!torchOn)
+            } label: {
+                Image(systemName: torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(.white.opacity(0.15), in: Circle())
+            }
+            .opacity(Torch.isAvailable ? 1 : 0)
+            .disabled(!Torch.isAvailable)
+            .accessibilityLabel(torchOn ? "Turn torch off" : "Turn torch on")
+        }
+        .padding(.horizontal, Spacing.xl)
+        .padding(.vertical, Spacing.m)
     }
 
     private var unavailable: some View {
@@ -82,11 +163,30 @@ struct DocumentScanView: View {
         .background(Brand.background.ignoresSafeArea())
     }
 
-    private func deliver(_ result: MRZResult) {
-        guard !hasRead else { return }
-        hasRead = true
+    private func capture() async {
+        guard let result = reading, !isCapturing else { return }
+        isCapturing = true
+        defer { isCapturing = false }
+        let photo = await camera.capturePhoto()
+        if torchOn { torchOn = Torch.set(false) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        onRead(result)
+        onCapture(ScanCapture(mrz: result, photo: photo))
+    }
+}
+
+/// Gives the SwiftUI view a way to take a still photo with the running scanner.
+@MainActor
+final class DocumentCamera {
+    weak var scanner: DataScannerViewController?
+
+    /// One still image, or nil if the camera couldn't take it (the review step then shows none).
+    func capturePhoto() async -> UIImage? {
+        guard let scanner else { return nil }
+        do {
+            return try await scanner.capturePhoto()
+        } catch {
+            return nil
+        }
     }
 }
 
@@ -150,13 +250,14 @@ struct ManualMRZEntryView: View {
     }
 }
 
-/// Live text recognition that reports the first fully valid MRZ in view.
+/// Live text recognition. Reports the latest fully valid MRZ in view (nil until there is one).
 private struct MRZTextScanner: UIViewControllerRepresentable {
     var expecting: MRZResult.Format?
-    var onFound: (MRZResult) -> Void
+    let camera: DocumentCamera
+    var onUpdate: (MRZResult?) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(expecting: expecting, onFound: onFound)
+        Coordinator(expecting: expecting, onUpdate: onUpdate)
     }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
@@ -169,11 +270,12 @@ private struct MRZTextScanner: UIViewControllerRepresentable {
             isHighlightingEnabled: false
         )
         scanner.delegate = context.coordinator
+        camera.scanner = scanner
         return scanner
     }
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
-        context.coordinator.onFound = onFound
+        context.coordinator.onUpdate = onUpdate
         if !scanner.isScanning {
             try? scanner.startScanning()
         }
@@ -185,12 +287,12 @@ private struct MRZTextScanner: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         let expecting: MRZResult.Format?
-        var onFound: (MRZResult) -> Void
-        private var found = false
+        var onUpdate: (MRZResult?) -> Void
+        private var lastValid: (result: MRZResult, at: Date)?
 
-        init(expecting: MRZResult.Format?, onFound: @escaping (MRZResult) -> Void) {
+        init(expecting: MRZResult.Format?, onUpdate: @escaping (MRZResult?) -> Void) {
             self.expecting = expecting
-            self.onFound = onFound
+            self.onUpdate = onUpdate
         }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
@@ -201,15 +303,27 @@ private struct MRZTextScanner: UIViewControllerRepresentable {
             evaluate(allItems)
         }
 
+        func dataScanner(_ dataScanner: DataScannerViewController, didRemove removedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            evaluate(allItems)
+        }
+
+        /// Only a result whose check digits all pass is reported. A valid read is kept for 1.5 s so
+        /// one blurry frame doesn't switch the shutter off; after that nil, so it turns off when the
+        /// document leaves the frame.
         private func evaluate(_ items: [RecognizedItem]) {
-            guard !found else { return }
             let transcripts = items.compactMap { item -> String? in
                 if case .text(let text) = item { return text.transcript }
                 return nil
             }
-            guard let result = MRZScanAssembler.match(transcripts, expecting: expecting) else { return }
-            found = true
-            onFound(result)
+            if let result = MRZScanAssembler.match(transcripts, expecting: expecting) {
+                lastValid = (result, .now)
+                onUpdate(result)
+            } else if let lastValid, Date.now.timeIntervalSince(lastValid.at) < 1.5 {
+                onUpdate(lastValid.result)
+            } else {
+                lastValid = nil
+                onUpdate(nil)
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Devices tab: every device signed in to this account (server sessions). Removing one ends
-/// its session immediately; removing this device signs this app out.
+/// Trusted Devices (pushed from Profile and Home): every device signed in to this account,
+/// from the server's session list. Revoking ends that session immediately.
 struct DevicesView: View {
     @Environment(AuthSession.self) private var session
 
@@ -10,68 +10,106 @@ struct DevicesView: View {
     @State private var errorMessage: String?
     @State private var pendingRemoval: DeviceSession?
     @State private var removing: DeviceSession.ID?
+    @State private var showingPairing = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    Text("These devices are signed in to your AUTHENTIC account. If you don't recognise one, remove it.")
-                        .font(Typo.callout)
-                        .foregroundStyle(Brand.textSecondary)
-
-                    if let errorMessage {
-                        EmptyCardRow(systemImage: "exclamationmark.circle", text: errorMessage)
-                    } else if isLoading && devices.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(Spacing.xl)
-                    }
-
-                    ForEach(devices) { device in
-                        VStack(alignment: .leading, spacing: Spacing.s) {
-                            DeviceRow(device: device)
-                            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                                detail("Signed in", device.createdAt.formatted(date: .abbreviated, time: .shortened))
-                                detail("Last active", device.lastSeenAt.formatted(.relative(presentation: .named)))
-                                if let ip = device.ip { detail("IP address", ip) }
-                            }
-                            PillButton(title: device.current ? "Sign out this device" : "Remove device",
-                                       style: .secondary,
-                                       isLoading: removing == device.id) {
-                                pendingRemoval = device
-                            }
-                        }
-                        .padding(Spacing.m)
-                        .cardStyle()
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                if !devices.isEmpty {
+                    Text("\(devices.count) Active Device\(devices.count == 1 ? "" : "s")")
+                        .font(Typo.callout.weight(.medium))
+                        .foregroundStyle(Brand.textPrimary)
+                        .padding(.vertical, Spacing.xs)
                 }
+
+                if let errorMessage {
+                    EmptyCardRow(systemImage: "exclamationmark.circle", text: errorMessage)
+                } else if isLoading && devices.isEmpty {
+                    ProgressView().frame(maxWidth: .infinity).padding(Spacing.xl)
+                }
+
+                ForEach(devices) { device in
+                    deviceCard(device)
+                }
+            }
+            .padding(.horizontal, Spacing.m)
+            .padding(.top, Spacing.s)
+            .padding(.bottom, Spacing.xxl)
+        }
+        .background(Brand.groupedBackground.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            PillButton(title: "Pair New Device", systemImage: "plus") { showingPairing = true }
                 .padding(.horizontal, Spacing.m)
-                .padding(.bottom, Spacing.xxl)
+                .padding(.vertical, Spacing.s)
+                .background(Brand.groupedBackground)
+        }
+        .navigationHeader("Trusted Devices", subtitle: "Manage your authenticated devices")
+        .refreshable { await load() }
+        .task { await load() }
+        .sheet(isPresented: $showingPairing) { PairDeviceSheet(email: session.email) }
+        .confirmationDialog(pendingRemoval.map { "Revoke access for \($0.displayName)?" } ?? "",
+                            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+                            titleVisibility: .visible,
+                            presenting: pendingRemoval) { device in
+            Button(device.current ? "Sign out" : "Revoke Access", role: .destructive) {
+                Task { await remove(device) }
             }
-            .background(Brand.background.ignoresSafeArea())
-            .navigationTitle("Devices")
-            .refreshable { await load() }
-            .task { await load() }
-            .confirmationDialog(pendingRemoval.map { "Remove \($0.displayName)?" } ?? "",
-                                isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
-                                titleVisibility: .visible,
-                                presenting: pendingRemoval) { device in
-                Button(device.current ? "Sign out" : "Remove", role: .destructive) {
-                    Task { await remove(device) }
-                }
-            } message: { device in
-                Text(device.current
-                     ? "You'll need to sign in again with your email. Your codes stay on this device."
-                     : "That device is signed out immediately and needs your email to sign in again.")
-            }
+        } message: { device in
+            Text(device.current
+                 ? "You'll need to sign in again with your email. Your codes stay on this device."
+                 : "That device is signed out immediately and needs your email to sign in again.")
         }
     }
 
-    private func detail(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(Brand.textSecondary)
-            Spacer()
-            Text(value).foregroundStyle(Brand.textPrimary)
+    private func deviceCard(_ device: DeviceSession) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack(alignment: .top, spacing: Spacing.s) {
+                Image(systemName: device.systemImage)
+                    .font(.system(size: 22, weight: .light))
+                    .foregroundStyle(Brand.textPrimary)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(device.current ? "This \(device.model)" : device.model)
+                        .font(Typo.callout.weight(.semibold))
+                        .foregroundStyle(Brand.textPrimary)
+                    Text(device.current ? "This device · Active now" : "Signed in \(device.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                        .font(Typo.footnote)
+                        .foregroundStyle(device.current ? Brand.successText : Brand.textSecondary)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if let system = device.system {
+                    Text(system)
+                }
+                Text("Last activity: \(device.current ? "Just now" : device.lastSeenAt.formatted(.relative(presentation: .named)))")
+                if let ip = device.ip, !device.current {
+                    Text("IP: \(ip)")
+                }
+            }
+            .font(Typo.footnote)
+            .foregroundStyle(Brand.textSecondary)
+
+            if !device.current {
+                Rectangle().fill(Brand.separator).frame(height: 1)
+                Button {
+                    pendingRemoval = device
+                } label: {
+                    ZStack {
+                        Text("Revoke Access").opacity(removing == device.id ? 0 : 1)
+                        if removing == device.id { ProgressView() }
+                    }
+                    .font(Typo.callout.weight(.medium))
+                    .foregroundStyle(Brand.danger)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(removing != nil)
+            }
         }
-        .font(Typo.footnote)
+        .padding(Spacing.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
     }
 
     private func load() async {
@@ -93,6 +131,50 @@ struct DevicesView: View {
             devices.removeAll { $0.id == device.id }
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
+        }
+    }
+}
+
+/// "Pair New Device": there is no pairing code or QR handshake yet. A new device joins by
+/// signing in with the same e-mail address, so this sheet explains exactly that.
+private struct PairDeviceSheet: View {
+    let email: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                IconTile(systemImage: "iphone.and.arrow.forward", size: 56)
+                Text("Add another device")
+                    .font(Typo.title2)
+                    .foregroundStyle(Brand.textPrimary)
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    step(1, "Install AUTHENTIC on the other device.")
+                    step(2, "Sign in with \(email ?? "your e-mail address") and enter the code we send you.")
+                    step(3, "The device appears in this list. Revoke it here at any time.")
+                }
+                Text("Your two-factor codes stay on the device where you added them; they are not copied to the new device.")
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.textSecondary)
+                Spacer()
+                PillButton(title: "Done") { dismiss() }
+            }
+            .padding(Spacing.screen)
+            .background(Brand.background.ignoresSafeArea())
+            .navigationHeader("Pair New Device")
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            Text("\(number)")
+                .font(Typo.footnote.weight(.semibold))
+                .frame(width: 24, height: 24)
+                .background(Brand.surfaceMuted, in: Circle())
+            Text(text)
+                .font(Typo.callout)
+                .foregroundStyle(Brand.textPrimary)
         }
     }
 }

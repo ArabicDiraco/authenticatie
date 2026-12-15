@@ -12,10 +12,10 @@ AUTHENTIC is the security and authenticator app of the **Arabic Diraco** banking
 | Email sign-in API (code, ES256 tokens, refresh rotation, reuse detection, logout, audit chain) | Built | **67/67 backend tests pass** on PostgreSQL 16 + manual smoke test |
 | iOS ↔ API (token refresh, revalidate, sign-out reason) | Built | **Not compiled** (no Xcode) |
 | Sessions / trusted devices, revoke, security log | Built (API + iOS screens) | API tests pass; iOS not compiled |
-| White minimal redesign, 5 tabs | Built | Swift syntax check (tree-sitter) + browser mockup; **not compiled** |
+| White minimal redesign, 1:1 to the design sheets, 3 tabs | Built | Swift syntax check (tree-sitter) + browser mockup; **not compiled** |
 | Identity verification | Screens (choose, scan MRZ, review, status), MRZ parser, case state machine (API + DB trigger). Only the document type is sent; no upload yet | API tests pass; Swift not compiled; logic cross-checked in Python |
 | Camera document scan, liveness, face match, NFC chip | **Not built** | Needs a licensed vendor / entitlement decisions |
-| Push / transaction approvals | **Not built** | Approvals tab shows an honest empty state |
+| Push / transaction approvals | **Not built** | Approval screen is built (`ApprovalRequestView`) but nothing opens it until the approval service exists |
 | Passkeys (OpenIddict + Fido2NetLib) | Not built | Libraries evaluated (licences OK) |
 | Deployment | **None** | No DNS, TLS, hosting, SMTP, Apple team |
 

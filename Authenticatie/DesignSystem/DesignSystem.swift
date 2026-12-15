@@ -19,8 +19,10 @@ enum Brand {
 
     // Semantic roles (light / dark)
 
-    /// Screen background.
+    /// Screen background of full-screen flows (sign-in, identity flow).
     static let background = Color(light: 0xFFFFFF, dark: 0x0B0D10)
+    /// Light grey page behind white cards: Home, Authenticator, Profile and every settings screen.
+    static let groupedBackground = Color(light: 0xF5F6F8, dark: 0x0B0D10)
     /// Cards and input fields. Cards on white get a hairline border instead of a heavy shadow.
     static let surface = Color(light: 0xFFFFFF, dark: 0x16191D)
     /// Secondary fills: search field, icon tiles, empty code boxes, grouped rows.
@@ -106,8 +108,8 @@ enum Radius {
     static let checkbox: CGFloat = 6
     static let small: CGFloat = 10
     static let field: CGFloat = 14
-    static let button: CGFloat = 14
-    static let card: CGFloat = 20
+    static let button: CGFloat = 10
+    static let card: CGFloat = 14
     static let sheet: CGFloat = 32
 }
 
@@ -128,7 +130,7 @@ struct ShadowToken {
     let y: CGFloat
 
     /// Barely there: cards rely on the hairline border, not on shadow.
-    static let card = ShadowToken(color: Color.black.opacity(0.03), radius: 10, y: 2)
+    static let card = ShadowToken(color: Color.black.opacity(0.02), radius: 6, y: 1)
     static let raised = ShadowToken(color: Color.black.opacity(0.14), radius: 20, y: 10)
 }
 
@@ -137,7 +139,7 @@ extension View {
         shadow(color: token.color, radius: token.radius, y: token.y)
     }
 
-    /// Standard content card: surface fill, hairline border, soft shadow.
+    /// Standard content card: white fill and a hairline border, almost no shadow.
     func cardStyle(radius: CGFloat = Radius.card) -> some View {
         background(Brand.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
@@ -145,6 +147,34 @@ extension View {
                     .strokeBorder(Brand.separator, lineWidth: 1)
             )
             .shadow(.card)
+    }
+}
+
+// MARK: - Navigation header
+
+extension View {
+    /// Centred inline title with a small grey subtitle underneath ("Trusted Devices / Manage your
+    /// authenticated devices"), as on every pushed screen of the design.
+    func navigationHeader(_ title: String, subtitle: String? = nil) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 1) {
+                        Text(title)
+                            .font(Typo.headline)
+                            .foregroundStyle(Brand.textPrimary)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(Typo.caption.weight(.regular))
+                                .foregroundStyle(Brand.textSecondary)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
+            }
     }
 }
 

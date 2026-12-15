@@ -13,12 +13,12 @@ struct AccountCard: View {
     private var code: String { account.code(at: date) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-            HStack(spacing: Spacing.s) {
-                ServiceIcon(name: account.displayTitle)
-                VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .top, spacing: Spacing.s) {
+                ServiceIcon(name: account.displayTitle, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(account.displayTitle)
-                        .font(Typo.headline)
+                        .font(Typo.callout.weight(.semibold))
                         .foregroundStyle(Brand.textPrimary)
                         .lineLimit(1)
                     if !account.issuer.isEmpty && !account.name.isEmpty {
@@ -29,18 +29,10 @@ struct AccountCard: View {
                     }
                 }
                 Spacer(minLength: Spacing.xs)
-                Button(action: onCopy) {
-                    Image(systemName: "doc.on.doc")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Brand.textPrimary)
-                        .frame(width: 40, height: 40)
-                        .background(Brand.surfaceMuted, in: Circle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Copy code for \(account.displayTitle)")
+                CountdownRing(remaining: remaining, period: account.period, isExpiring: isExpiring, size: 32)
             }
 
-            HStack(alignment: .center) {
+            HStack(alignment: .lastTextBaseline) {
                 Text(formatted(code))
                     .font(Typo.code)
                     .foregroundStyle(isExpiring ? Brand.danger : Brand.textPrimary)
@@ -48,10 +40,20 @@ struct AccountCard: View {
                     .animation(.default, value: code)
                     .accessibilityLabel(code.map(String.init).joined(separator: " "))
                 Spacer()
-                CountdownRing(remaining: remaining, period: account.period, isExpiring: isExpiring, size: 34)
+                Button(action: onCopy) {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 17, weight: .regular))
+                        .foregroundStyle(Brand.textSecondary)
+                        .frame(width: 40, height: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Copy code for \(account.displayTitle)")
             }
         }
-        .padding(Spacing.m)
+        .padding(.horizontal, Spacing.m)
+        .padding(.top, Spacing.m)
+        .padding(.bottom, Spacing.xs)
         .cardStyle()
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .onTapGesture(perform: onOpen)
@@ -81,7 +83,11 @@ struct ServiceIcon: View {
             .font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
             .foregroundStyle(Brand.textPrimary)
             .frame(width: size, height: size)
-            .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(Brand.surface, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                    .strokeBorder(Brand.separator, lineWidth: 1)
+            )
             .accessibilityHidden(true)
     }
 }
@@ -92,7 +98,7 @@ struct CountdownRing: View {
     let isExpiring: Bool
     var size: CGFloat = 52
 
-    private var tint: Color { isExpiring ? Brand.danger : Brand.textPrimary }
+    private var tint: Color { isExpiring ? Brand.danger : Brand.success }
 
     var body: some View {
         ZStack {
@@ -105,7 +111,7 @@ struct CountdownRing: View {
                 .animation(.linear(duration: 1), value: remaining)
             Text("\(remaining)")
                 .font(.system(size: size * 0.32, weight: .medium).monospacedDigit())
-                .foregroundStyle(isExpiring ? Brand.danger : Brand.textSecondary)
+                .foregroundStyle(isExpiring ? Brand.danger : Brand.successText)
         }
         .frame(width: size, height: size)
         .accessibilityLabel("\(remaining) seconds left")

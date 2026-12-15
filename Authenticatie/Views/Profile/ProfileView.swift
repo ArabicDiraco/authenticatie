@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Profile tab: account, verification status, security settings, security log, about, sign out.
-/// Only settings that really exist are shown; nothing is a decorative toggle.
+/// Profile tab, laid out as the design's "Profile & Verification": account header with the real
+/// identity status, verification documents, contact info, then links to security settings,
+/// trusted devices and the security log. Nothing is shown that the app or server can't back up:
+/// no phone number (none is collected), no "member since" (not known), no certificate download.
 struct ProfileView: View {
-    @Environment(AppLock.self) private var lock
     @Environment(AuthSession.self) private var session
     @State private var confirmingSignOut = false
     @State private var verification: IdentityVerification?
@@ -15,112 +16,86 @@ struct ProfileView: View {
         return "\(short) (\(build))"
     }
 
-    private var identitySubtitle: String {
-        guard let verification else { return "Passport or ID card check" }
-        return verification.document?.title ?? "Document check"
+    /// Status line under the name. Green "Identity Verified" only for a genuinely verified case.
+    private var identityStatus: (text: String, state: CheckCaption.Status) {
+        guard let verification else { return ("Identity not verified", .unavailable) }
+        if verification.isVerified { return ("Identity Verified", .done) }
+        if verification.isRejected { return ("Identity verification rejected", .failed) }
+        return (verification.status == "manual_review" ? "Identity verification in review" : "Identity verification pending", .pending)
     }
 
-    /// Shows "Verified" only when the server reports a verified case with every check passed.
-    private var identityPill: (text: String, kind: StatusPill.Kind) {
-        guard let verification else { return ("Not verified", .neutral) }
-        if verification.isVerified { return ("Verified", .secure) }
-        if verification.isRejected { return ("Rejected", .warning) }
-        return (verification.status == "manual_review" ? "In review" : "Pending", .neutral)
-    }
-
-    private var initials: String {
-        session.email?.first.map { String($0).uppercased() } ?? "?"
+    private var documentStatus: (text: String, state: CheckCaption.Status) {
+        guard let verification else { return ("Not started", .unavailable) }
+        if verification.isVerified { return ("Verified", .done) }
+        if verification.isRejected { return ("Rejected", .failed) }
+        return (verification.status == "manual_review" ? "In review" : "Pending review", .pending)
     }
 
     var body: some View {
-        @Bindable var lock = lock
-
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.xl) {
-                    // Account
-                    HStack(spacing: Spacing.m) {
-                        Text(initials)
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Brand.textPrimary)
-                            .frame(width: 60, height: 60)
-                            .background(Brand.surfaceMuted, in: Circle())
-                        VStack(alignment: .leading, spacing: Spacing.xxs) {
-                            Text(session.email ?? "–")
-                                .font(Typo.headline)
-                                .foregroundStyle(Brand.textPrimary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            StatusPill(text: "Email verified", kind: .secure)
-                        }
-                    }
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    header
 
-                    // Verification
-                    group("Verification") {
-                        InfoRow(systemImage: "envelope", tone: .success, title: "Email address",
-                                subtitle: "Verified with a one-time code") {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.success)
-                        }
-                        Divider().overlay(Brand.separator)
+                    GroupedSection("Verification Documents") {
                         NavigationLink {
                             IdentityVerificationView()
                         } label: {
-                            InfoRow(systemImage: "person.text.rectangle", tone: verification?.isVerified == true ? .success : .neutral,
-                                    title: "Identity document", subtitle: identitySubtitle) {
-                                HStack(spacing: Spacing.xs) {
-                                    StatusPill(text: identityPill.text, kind: identityPill.kind)
-                                    Image(systemName: "chevron.right")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Brand.textSecondary)
-                                }
-                            }
+                            SettingsRow(systemImage: "person.text.rectangle",
+                                        title: verification?.document?.title ?? "Identity Document",
+                                        caption: CheckCaption(text: documentStatus.text, state: documentStatus.state),
+                                        showsChevron: true)
                         }
                         .buttonStyle(.plain)
+                        RowDivider()
+                        SettingsRow(systemImage: "faceid", title: "Face Match & Biometrics",
+                                    caption: CheckCaption(text: "Not available yet", state: .unavailable))
                     }
 
-                    // Security
-                    group("Security") {
-                        InfoRow(systemImage: "faceid", title: "Face ID / passcode lock",
-                                subtitle: AppLock.canAuthenticate ? "Ask every time AUTHENTIC opens" : "Set a device passcode first") {
-                            Toggle("", isOn: $lock.isEnabled)
-                                .labelsHidden()
-                                .tint(Brand.success)
-                                .disabled(!AppLock.canAuthenticate)
+                    GroupedSection("Contact Info") {
+                        SettingsRow(systemImage: "envelope", title: "Email: \(maskedEmail)",
+                                    caption: CheckCaption(text: "Verified", state: .done))
+                    }
+
+                    GroupedSection("Security") {
+                        NavigationLink {
+                            SecuritySettingsView()
+                        } label: {
+                            SettingsRow(systemImage: "lock.shield", title: "Security Settings", showsChevron: true)
                         }
-                        Divider().overlay(Brand.separator)
+                        .buttonStyle(.plain)
+                        RowDivider()
+                        NavigationLink {
+                            DevicesView()
+                        } label: {
+                            SettingsRow(systemImage: "iphone", title: "Trusted Devices", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        RowDivider()
                         NavigationLink {
                             SecurityLogView()
                         } label: {
-                            InfoRow(systemImage: "list.bullet.rectangle", title: "Security log",
-                                    subtitle: "Sign-ins, removed devices and alerts") {
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Brand.textSecondary)
-                            }
+                            SettingsRow(systemImage: "list.bullet.rectangle", title: "Security Log", showsChevron: true)
                         }
                         .buttonStyle(.plain)
-                        Divider().overlay(Brand.separator)
-                        InfoRow(systemImage: "key", title: "Code storage",
-                                subtitle: "On this device only, in the iOS Keychain. Never synced.")
                     }
 
-                    // About
-                    group("About") {
-                        aboutRow("App", "AUTHENTIC")
-                        Divider().overlay(Brand.separator)
-                        aboutRow("Website", "authic.org")
-                        Divider().overlay(Brand.separator)
-                        aboutRow("Version", version)
+                    GroupedSection("About") {
+                        SettingsRow(systemImage: "globe", title: "Website", value: "authic.org")
+                        RowDivider()
+                        SettingsRow(systemImage: "info.circle", title: "Version", value: version)
                     }
 
-                    PillButton(title: "Sign out", style: .secondary) { confirmingSignOut = true }
+                    PillButton(title: "Sign Out", style: .outline) { confirmingSignOut = true }
                 }
                 .padding(.horizontal, Spacing.m)
+                .padding(.top, Spacing.m)
                 .padding(.bottom, Spacing.xxl)
             }
-            .background(Brand.background.ignoresSafeArea())
-            .navigationTitle("Profile")
+            .background(Brand.groupedBackground.ignoresSafeArea())
+            .navigationHeader("Profile & Verification")
             .task { verification = try? await AccountSecurityAPI(session: session).currentVerification() }
+            .refreshable { verification = try? await AccountSecurityAPI(session: session).currentVerification() }
             .confirmationDialog("Sign out of AUTHENTIC?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { session.signOut() }
             } message: {
@@ -129,22 +104,38 @@ struct ProfileView: View {
         }
     }
 
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.s) {
-            SectionHeader(title: title)
-            VStack(spacing: 0, content: content)
-                .padding(.horizontal, Spacing.m)
-                .cardStyle()
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            HStack(spacing: Spacing.s) {
+                AvatarInitial(email: session.email, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.email ?? "–")
+                        .font(Typo.headline)
+                        .foregroundStyle(Brand.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text("AUTHENTIC account")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.textSecondary)
+                }
+            }
+            CheckCaption(text: identityStatus.text, state: identityStatus.state)
+                .padding(.horizontal, Spacing.s)
+                .padding(.vertical, Spacing.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(identityStatus.state == .done ? Brand.successSoft : Brand.surfaceMuted,
+                            in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
         }
+        .padding(Spacing.m)
+        .cardStyle()
     }
 
-    private func aboutRow(_ label: String, _ value: String) -> some View {
-        HStack {
-            Text(label).foregroundStyle(Brand.textSecondary)
-            Spacer()
-            Text(value).foregroundStyle(Brand.textPrimary)
-        }
-        .font(Typo.callout)
-        .padding(.vertical, Spacing.s)
+    /// "alex.v****@company.com": the address is already on screen in the header; the row shows it
+    /// masked as in the design.
+    private var maskedEmail: String {
+        guard let email = session.email, let at = email.firstIndex(of: "@") else { return "–" }
+        let local = email[..<at]
+        let visible = local.prefix(min(6, max(1, local.count - 2)))
+        return String(visible) + "****" + String(email[at...])
     }
 }

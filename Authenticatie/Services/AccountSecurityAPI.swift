@@ -11,13 +11,24 @@ struct DeviceSession: Decodable, Identifiable, Hashable {
 
     /// "iPhone · iOS 17.2" for this app's own user agent, otherwise a generic name.
     var displayName: String {
+        userAgentParts.isEmpty ? "Unknown device" : userAgentParts.joined(separator: " · ")
+    }
+
+    /// "iPhone"
+    var model: String { userAgentParts.first ?? "Unknown device" }
+
+    /// "iOS 17.2", when the device reported it.
+    var system: String? { userAgentParts.count > 1 ? userAgentParts[1] : nil }
+
+    /// The parts between the brackets of "AUTHENTIC/1.0 (iPhone; iOS 17.2)".
+    private var userAgentParts: [String] {
         guard let userAgent, userAgent.hasPrefix("AUTHENTIC/"),
               let lower = userAgent.firstIndex(of: "("), let upper = userAgent.lastIndex(of: ")"), lower < upper
-        else { return "Unknown device" }
+        else { return [] }
         return userAgent[userAgent.index(after: lower)..<upper]
             .split(separator: ";")
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .joined(separator: " · ")
+            .filter { !$0.isEmpty }
     }
 
     var systemImage: String {
@@ -32,7 +43,7 @@ struct DeviceSession: Decodable, Identifiable, Hashable {
 /// One entry of the user's security log (`GET /v1/me/activity`).
 struct ActivityEvent: Decodable, Identifiable, Hashable {
     enum Category: String, CaseIterable, Identifiable {
-        case all = "All", signIns = "Sign-ins", devices = "Devices", alerts = "Alerts"
+        case all = "All", signIns = "Logins", devices = "Devices", alerts = "Alerts"
         var id: String { rawValue }
     }
 
@@ -41,6 +52,22 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
     let action: String
     let ip: String?
     let currentSession: Bool
+
+    /// Where it happened: this device, or the IP address the server saw.
+    var origin: String { currentSession ? "This device" : (ip ?? "Unknown device") }
+
+    /// One line for the Home card: "Signed in · This device".
+    var summary: String { "\(title) · \(origin)" }
+
+    /// Outcome tag in the security log.
+    var outcome: (text: String, tone: StatusTag.Tone) {
+        switch action {
+        case "session.created": ("Success", .success)
+        case "session.logout": ("Signed out", .neutral)
+        case "session.revoked": ("Removed", .neutral)
+        default: ("Blocked", .danger)
+        }
+    }
 
     var title: String {
         switch action {

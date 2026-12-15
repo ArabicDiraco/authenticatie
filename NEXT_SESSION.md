@@ -6,5 +6,5 @@
    Expect **67 passed**.
 3. iOS: there is still no compiled build. If a Mac is available, open `Authenticatie.xcodeproj`, pick a team, build, run Cmd+U. Expect some compile errors in code written without a compiler; fix them before adding features.
 4. Swift syntax check without Xcode: tree-sitter script (see `TEST_REPORT.md`); `#Preview` and one multi-line `|` expression in `TOTP.swift` are known grammar gaps, not errors.
-5. Then continue `TASK_QUEUE.md` "Next" item 2 (identity screens).
+5. The UI is a 1:1 copy of the three design sheets (see `docs/preview/`). Keep that style. Then continue `TASK_QUEUE.md` "Next" (item 2b: identity beyond the screens).
 6. Don't: deploy, buy services, rename the bundle ID, redraw the official logo symbol, or show "verified" without all server checks.

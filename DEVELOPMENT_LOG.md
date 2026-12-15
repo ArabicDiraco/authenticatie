@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — 1:1 copy of the three design sheets
+
+- Owner asked to keep the style of IMG_0840/0841/0842 1:1. Layouts copied screen by screen; data stays real. Where the design shows things that don't exist, the same layout says so instead of faking it: selfie & face match ("Not available yet", camera not opened), FIDO2 keys / push alerts ("Not available yet"), no phone number, no "member since", no certificate download, no "Level 2" or fixed "98%". The design's 6-box passcode on the lock screen is omitted (AUTHENTIC has no passcode of its own; the system sheet falls back to the device passcode).
+- Tabs 5 → 3 (Home, Authenticator, Profile); Trusted Devices, Security Log and new Security Settings sit under Profile and are linked from Home cards. The empty Approvals tab is gone; `ApprovalRequestView` (design's Push Approval, shows amount/currency/recipient for payments, expiry countdown) exists but nothing opens it.
+- New real setting: Auto-Lock (Immediately / 1 min / 5 min), timed on the monotonic clock so changing the device clock can't skip it; the app-switcher cover is unchanged.
+- Identity flow: Select Document now selects + Continue; scan has frame corners, tips, torch and a shutter that enables only once all MRZ check digits pass and takes one in-memory photo; Review Capture shows the photo and three computed checks; submission moved to the selfie step; processing screen shows the server's checks, ring = share of steps really done.
+- Verified: tree-sitter syntax check (only the known TOTP grammar gap); new unit tests for device model/OS, log outcomes, auto-lock options (not run: no Mac). Mockups re-rendered as three sheets mirroring the design: `docs/preview/AUTHENTIC-{app,security,identity}-preview.png`.
+
 ## 2026-12-15 — iOS 26 Liquid Glass
 
 - Tab bar: standard `TabView`, so building with the iOS 26 SDK gives the floating Liquid Glass bar; added `tabBarMinimizeBehavior(.onScrollDown)` (iOS 26 only). Copy toast and the scan hint panel use `glassEffect` on iOS 26, a material on iOS 17–18. Content stays solid (Apple: glass is for the control layer). Now requires Xcode 26 to build. Not compiled here.

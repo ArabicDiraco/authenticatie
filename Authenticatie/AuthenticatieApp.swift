@@ -50,9 +50,9 @@ struct AuthenticatieApp: App {
                 guard session.isSignedIn else { return }
                 switch phase {
                 case .background:
-                    lock.lockIfEnabled()
+                    lock.didEnterBackground()
                 case .active:
-                    lock.promptIfNeeded()
+                    lock.didBecomeActive()
                     Task { await session.revalidate() }
                 default:
                     break

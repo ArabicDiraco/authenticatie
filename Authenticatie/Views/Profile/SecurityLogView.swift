@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// The user's security log from the server, with filter chips.
+/// Security Log: the user's audit events from the server as a timeline (date and time on the
+/// left, a coloured dot, the event card with its outcome). The design's "Approvals" filter is left
+/// out until approvals exist; there are no approval events to show.
 struct SecurityLogView: View {
     @Environment(AuthSession.self) private var session
 
@@ -24,6 +26,7 @@ struct SecurityLogView: View {
                             }
                         }
                     }
+                    .padding(.vertical, 1)
                 }
 
                 if let errorMessage {
@@ -33,22 +36,19 @@ struct SecurityLogView: View {
                 } else if shown.isEmpty {
                     EmptyCardRow(systemImage: "clock", text: "Nothing to show.")
                 } else {
-                    VStack(spacing: 0) {
+                    VStack(spacing: Spacing.s) {
                         ForEach(shown) { event in
-                            ActivityRow(event: event)
-                            if event.id != shown.last?.id { Divider().overlay(Brand.separator) }
+                            TimelineEntry(event: event)
                         }
                     }
-                    .padding(.horizontal, Spacing.m)
-                    .cardStyle()
                 }
             }
             .padding(.horizontal, Spacing.m)
+            .padding(.top, Spacing.s)
             .padding(.bottom, Spacing.xxl)
         }
-        .background(Brand.background.ignoresSafeArea())
-        .navigationTitle("Security log")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(Brand.groupedBackground.ignoresSafeArea())
+        .navigationHeader("Security Log", subtitle: "All recent authentication events")
         .refreshable { await load() }
         .task { await load() }
     }
@@ -65,6 +65,61 @@ struct SecurityLogView: View {
     }
 }
 
+private struct TimelineEntry: View {
+    let event: ActivityEvent
+
+    private var day: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(event.occurredAt) { return "Today" }
+        if calendar.isDateInYesterday(event.occurredAt) { return "Yesterday" }
+        return event.occurredAt.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private var dotColor: Color {
+        switch event.outcome.tone {
+        case .success: Brand.success
+        case .danger: Brand.danger
+        case .neutral: Brand.textSecondary.opacity(0.6)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.s) {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(day)
+                    .font(Typo.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.textPrimary)
+                Text(event.occurredAt.formatted(date: .omitted, time: .shortened))
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.textSecondary)
+            }
+            .frame(width: 66, alignment: .trailing)
+            .padding(.top, Spacing.s)
+
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                HStack(spacing: Spacing.xs) {
+                    Circle().fill(dotColor).frame(width: 8, height: 8)
+                    Text(event.title)
+                        .font(Typo.callout.weight(.semibold))
+                        .foregroundStyle(Brand.textPrimary)
+                }
+                Text(event.origin)
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.textSecondary)
+                    .padding(.leading, 16)
+                StatusTag(text: event.outcome.text, tone: event.outcome.tone)
+                    .padding(.leading, 16)
+                    .padding(.top, 2)
+            }
+            .padding(Spacing.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardStyle(radius: Radius.field)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Outlined filter chip; the selected one gets a dark outline.
 struct FilterChip: View {
     let title: String
     let isSelected: Bool
@@ -73,11 +128,12 @@ struct FilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Typo.footnote.weight(.semibold))
-                .foregroundStyle(isSelected ? Brand.onPrimary : Brand.textPrimary)
+                .font(Typo.footnote.weight(.medium))
+                .foregroundStyle(Brand.textPrimary)
                 .padding(.horizontal, Spacing.m)
-                .frame(height: 34)
-                .background(isSelected ? Brand.primary : Brand.surfaceMuted, in: Capsule())
+                .frame(height: 32)
+                .background(Brand.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(isSelected ? Brand.primary : Brand.separator, lineWidth: isSelected ? 1.5 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

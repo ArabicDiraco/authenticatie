@@ -1,5 +1,6 @@
-// Renders a browser mockup of the AUTHENTIC iOS screens (white minimal redesign) from the app's
-// design tokens and layouts. It is a mockup, not a screenshot: the app has not been built in Xcode here.
+// Renders a browser mockup of the AUTHENTIC iOS screens, laid out 1:1 like the three design sheets
+// (home/authenticator, security & settings, identity flow), from the app's design tokens and layouts.
+// It is a mockup, not a screenshot: the app has not been built in Xcode here.
 // Usage: node build-preview.js <repo> <outdir>
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -8,21 +9,9 @@ const path = require('path');
 const repo = process.argv[2];
 const out = process.argv[3];
 
-// Tokens: Authenticatie/DesignSystem/DesignSystem.swift
-const L = {
-  bg: '#FFFFFF', surface: '#FFFFFF', muted: '#F4F5F7', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
-  primary: '#112E40', onPrimary: '#FFFFFF', accent: '#271F70', success: '#00C985', successText: '#00794F',
-  successSoft: '#E5F9F1', danger: '#D92D4A', dangerSoft: '#FCEBEE',
-};
-const D = {
-  bg: '#0B0D10', surface: '#16191D', muted: '#1F2328', sep: '#2A2F35', text: '#F4F5F7', text2: '#8F96A0',
-  primary: '#E9EEF2', onPrimary: '#112E40', accent: '#AFA8F5', success: '#00C985', successText: '#3BE0A6',
-  successSoft: '#0F2A21', danger: '#FF5C72', dangerSoft: '#3A1820',
-};
-
 const wordmark = (c, h) => {
   const svg = fs.readFileSync(path.join(repo, 'brand/wordmark/Wordmark-Indigo.svg'), 'utf8')
-    .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${c.text}"`)
+    .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${c.primary}"`)
     .replace(/width="[^"]+" height="[^"]+"/, `height="${h}" style="display:block"`);
   return `<div class="row" style="gap:${h * 0.25}px">${svg}${ic.seal(c.success, h * 1.05)}</div>`;
 };
@@ -56,262 +45,213 @@ const status = c => `<div class="status" style="color:${c.text}"><span>9:41</spa
   <svg width="18" height="11" viewBox="0 0 18 11" fill="${c.text}"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>
   <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" fill="none" stroke="${c.text}" opacity=".4"/><rect x="2" y="2" width="18" height="8" rx="2" fill="${c.text}"/></svg></span></div>`;
 
-// iOS 26 Liquid Glass tab bar: a floating capsule over the content, the selected tab in a soft pill.
-const tabs = (c, active) => {
-  const items = [['Home', ic.house], ['Authenticator', ic.shield], ['Approvals', ic.approve], ['Devices', ic.phone], ['Profile', ic.person]];
-  const dark = c.bg !== '#FFFFFF';
-  return `<div class="fade" style="background:linear-gradient(to bottom, transparent, ${c.bg} 70%)"></div>
-  <div class="glassbar" style="background:${dark ? 'rgba(38,41,46,.62)' : 'rgba(255,255,255,.62)'};border:1px solid ${dark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.9)'};box-shadow:0 8px 30px rgba(0,0,0,${dark ? .5 : .12}), inset 0 1px 0 ${dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.95)'}">${items.map(([n, f]) => {
-    const on = n === active, col = on ? c.text : c.text2;
-    return `<div class="gtab" style="color:${col};${on ? `background:${dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.06)'}` : ''}">${f(col).replace(/width="25" height="25"/, 'width="23" height="23"')}<span>${n}</span></div>`;
+// Extra symbols for the 1:1 design screens
+Object.assign(ic, {
+  lock: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>`,
+  bell: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`,
+  tri: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01" stroke-linecap="round"/></svg>`,
+  laptop: (c, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20" stroke-linecap="round"/></svg>`,
+  globe: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>`,
+  info: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01" stroke-linecap="round"/></svg>`,
+  clock: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  x: c => `<svg width="15" height="15" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2 2 14" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`,
+  torch: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M7 3h10v4l-2 3v11H9V10L7 7z"/><path d="M12 13v3" stroke-linecap="round"/></svg>`,
+  camera: c => `<svg width="24" height="24" viewBox="0 0 24 24" fill="${c}"><path d="M8.5 5 10 3h4l1.5 2H19a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><circle cx="12" cy="12.5" r="3.6" fill="#fff"/></svg>`,
+  keyboard: c => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10" stroke-linecap="round"/></svg>`,
+  passport: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="5" y="2.5" width="14" height="19" rx="2"/><circle cx="12" cy="10" r="3.2"/><path d="M9 17h6" stroke-linecap="round"/></svg>`,
+  car: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M4 16v-4l2-5h12l2 5v4z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/></svg>`,
+  dot: (c, s = 8) => `<span style="display:inline-block;width:${s}px;height:${s}px;border-radius:50%;background:${c};flex:none"></span>`,
+  houseFill: c => `<svg width="23" height="23" viewBox="0 0 24 24" fill="${c}"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>`,
+});
+
+const C = {
+  page: '#F5F6F8', bg: '#FFFFFF', surface: '#FFFFFF', muted: '#F4F5F7', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
+  primary: '#112E40', success: '#00C985', successText: '#00794F', successSoft: '#E5F9F1', danger: '#D92D4A',
+  dangerSoft: '#FCEBEE', warning: '#B86E00',
+};
+const c = C;
+
+const tabs = active => {
+  const items = [['Home', active === 'Home' ? ic.houseFill : ic.house], ['Authenticator', ic.shield], ['Profile', ic.person]];
+  return `<div class="fade"></div><div class="glassbar">${items.map(([n, f]) => {
+    const on = n === active, col = on ? c.primary : c.text2;
+    return `<div class="gtab" style="color:${col};${on ? 'background:rgba(0,0,0,.05)' : ''}">${f(col).replace(/width="25" height="25"/, 'width="23" height="23"')}<span>${n}</span></div>`;
   }).join('')}</div>`;
 };
 
-const phone = (label, c, inner, active) =>
-  `<figure><div class="phone" style="background:${c.bg}">${status(c)}<div class="scroll">${inner}</div>${active ? tabs(c, active) : ''}<div class="home" style="background:${c.text}"></div></div><figcaption>${label}</figcaption></figure>`;
+const phone = (label, inner, { tab, page = c.page, dark = false } = {}) =>
+  `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark ? '#fff' : c.text}"></div></div></figure>`;
 
-const card = (c, inner, pad = '0 16px') => `<div class="card" style="background:${c.surface};border:1px solid ${c.sep};padding:${pad}">${inner}</div>`;
-const tile = (c, svg, tone = 'neutral', s = 36) => {
-  const bg = { neutral: c.muted, success: c.successSoft, danger: c.dangerSoft }[tone];
-  return `<div class="tile" style="width:${s}px;height:${s}px;background:${bg}">${svg}</div>`;
-};
-const row = (c, t, title, sub, trailing = '', last = false) =>
-  `<div class="irow" style="${last ? '' : `border-bottom:1px solid ${c.sep}`}">${t}<div style="flex:1;min-width:0"><div class="it" style="color:${c.text}">${title}</div>${sub ? `<div class="is" style="color:${c.text2}">${sub}</div>` : ''}</div>${trailing}</div>`;
-const header = (c, title, action) => `<div class="shead"><span style="color:${c.text}">${title}</span>${action ? `<span style="color:${c.accent}">${action}</span>` : ''}</div>`;
-const pillTag = (c, text, kind = 'secure') => {
-  const [bg, fg] = kind === 'secure' ? [c.successSoft, c.successText] : [c.muted, c.text2];
-  return `<span class="tag" style="background:${bg};color:${fg}">${text}</span>`;
-};
-const mono = (c, ch, s = 44) => `<div class="mono" style="width:${s}px;height:${s}px;font-size:${s * 0.45}px;background:${c.muted};color:${c.text}">${ch}</div>`;
-const ring = (c, rem, period = 30, s = 34) => {
-  const r = s / 2 - 2, C = 2 * Math.PI * r, warn = rem <= 5;
-  return `<div class="ring" style="width:${s}px;height:${s}px"><svg width="${s}" height="${s}"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c.sep}" stroke-width="3"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${warn ? c.danger : c.text}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - rem / period)}" transform="rotate(-90 ${s / 2} ${s / 2})"/></svg><span style="font-size:${s * 0.32}px;color:${warn ? c.danger : c.text2}">${rem}</span></div>`;
-};
-const button = (c, text, style = 'primary') => {
-  const [bg, fg] = style === 'primary' ? [c.primary, c.onPrimary] : [c.muted, c.text];
-  return `<div class="btn" style="background:${bg};color:${fg}">${text}</div>`;
+const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl">${left === 'x' ? ic.x(c.text) : ic.back(c.text)}</div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
+const cardBox = (inner, pad = '14px 16px', extra = '') => `<div class="card" style="padding:${pad};${extra}">${inner}</div>`;
+const chev = ic.chevron('#B5BAC2');
+const sect = (title, rows) => `<div class="sect">${title}</div>${cardBox(rows.join('<div class="div"></div>'), '0 16px')}`;
+const srow = (icon, title, { cap, capColor = c.successText, value, chevron = false, toggle } = {}) =>
+  `<div class="srow">${icon}<div style="flex:1"><div style="font-size:15px">${title}</div>${cap ? `<div class="cap" style="color:${capColor}">${cap}</div>` : ''}</div>${value ? `<span style="color:${c.text2};font-size:12px;white-space:nowrap">${value}</span>` : ''}${toggle !== undefined ? `<div class="toggle ${toggle ? 'on' : ''}"><div></div></div>` : ''}${chevron ? chev : ''}</div>`;
+const btn = (t, style = 'primary') => `<div class="btn ${style}">${t}</div>`;
+const mono = (l, s = 30) => `<div class="mono" style="width:${s}px;height:${s}px;font-size:${s * .45}px">${l}</div>`;
+const capOk = t => `${ic.checkCircle(c.success, 13)} ${t}`;
+const ring = (pct, s, inner, col = c.primary, w = 5) => {
+  const r = (s - w) / 2, len = 2 * Math.PI * r;
+  return `<div style="position:relative;width:${s}px;height:${s}px;flex:none"><svg width="${s}" height="${s}" style="transform:rotate(-90deg)"><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${c.sep}" stroke-width="${w}"/><circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${len * pct} ${len}"/></svg><div class="ringin">${inner}</div></div>`;
 };
 
-// --- Screens --------------------------------------------------------------
+// ---------- Sheet 1: Home, Authenticator, Lock, Push approval ----------
+const home = phone('Home (Dashboard)', `<div style="padding:4px 16px 120px">
+  <div class="row" style="justify-content:space-between;margin:6px 0 14px">${wordmark(c, 17)}<div class="avatar" style="width:32px;height:32px">A</div></div>
+  <div style="font-size:21px;font-weight:600;margin-bottom:12px">Good morning</div>
+  ${cardBox(`<div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div>`)}
+  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Security Health</div>${chev}</div><div class="row" style="gap:16px;margin-top:10px">${ring(.75, 62, '<b style="font-size:15px">75%</b>')}<div class="bul">${[['Biometrics active', 1], ['Two-factor enabled', 1], ['Email verified', 1], ['Verify your identity', 0]].map(([t, d]) => `<div class="row" style="gap:7px">${ic.dot(d ? c.success : c.sep, 7)}<span style="color:${d ? c.text2 : c.text}">${t}</span></div>`).join('')}</div></div>`)}
+  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Connected Accounts</div>${chev}</div><div class="row" style="gap:7px;margin:10px 0 6px">${['G', 'G', 'S', 'F'].map(l => mono(l)).join('')}</div><div class="s">4 accounts linked</div>`)}
+  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Recent Activity</div>${chev}</div>${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
+  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Trusted Devices</div>${chev}</div>${[[ic.phone(c.text2, 16), 'iPhone (This device)'], [ic.laptop(c.text2), 'iPad']].map(([f, t]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f}<span>${t}</span></div>`).join('')}`)}
+</div>`, { tab: 'Home' });
 
-const homeScreen = c => phone('Home', c, `
-  <div class="pad">
-    <div style="margin-top:10px">${wordmark(c, 16)}</div>
-    <div class="lt" style="color:${c.text};margin-top:18px">Good morning</div>
-    <div style="color:${c.text2};font-size:15px;margin-top:3px">sam@example.com</div>
-    <div style="margin-top:20px">${card(c, `
-      <div class="row" style="gap:14px"><div class="ring" style="width:56px;height:56px"><svg width="56" height="56"><circle cx="28" cy="28" r="25" fill="none" stroke="${c.sep}" stroke-width="6"/><circle cx="28" cy="28" r="25" fill="none" stroke="${c.success}" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="${157 * (1 - 4 / 5)}" transform="rotate(-90 28 28)"/></svg><span style="font-size:13px;font-weight:600;color:${c.text}">4/5</span></div>
-      <div><div style="font-size:17px;font-weight:600;color:${c.text}">Security checklist</div><div style="font-size:13px;color:${c.text2}">1 step left</div></div></div>
-      <div style="margin-top:12px">${[['Email verified', 'sam@example.com', 1], ['Device passcode set', 'Required for Face ID and app lock', 1], ['App lock on', 'Face ID or passcode opens AUTHENTIC', 1], ['Two-step codes', '3 accounts, stored on this device only', 1], ['Identity verification', 'Not started · in Profile', 0]]
-        .map(([t, d, ok]) => `<div class="row" style="gap:10px;align-items:flex-start;margin-top:7px">${ok ? ic.checkCircle(c.success) : ic.circle(c.text2)}<div><div style="font-size:14px;font-weight:500;color:${c.text}">${t}</div><div style="font-size:12px;color:${c.text2}">${d}</div></div></div>`).join('')}</div>`, '16px')}</div>
-    ${header(c, 'Connected accounts', 'See all')}
-    <div class="row" style="gap:14px">${['Arabic Diraco', 'GitHub', 'Mail'].map(n => `<div style="width:66px;text-align:center">${mono(c, n[0], 52)}<div style="font-size:12px;font-weight:500;color:${c.text};margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n}</div></div>`).join('')}</div>
-    ${header(c, 'Recent activity', 'See all')}
-    ${card(c, row(c, tile(c, ic.key(c.text)), 'Signed in', '2 minutes ago · this device') + row(c, tile(c, ic.phone(c.text, 17)), 'Device removed', 'Yesterday · 203.0.113.20', '', true))}
-  </div>`, 'Home');
+const totp = (l, n, e, code, sec) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${mono(l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
+const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div style="font-size:30px;font-weight:700;margin:10px 0 12px">Authenticator</div>
+  <div class="search">${ic.search(c.text2)}<span>Search accounts…</span></div>
+  ${totp('G', 'GitHub', 'name@example.com', '482 915', 19)}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19)}${totp('S', 'Slack', 'name@example.com', '194 835', 19)}${totp('F', 'Figma', 'name@example.com', '602 489', 19)}
+  ${btn(`${ic.plus(c.text, 15)}&nbsp; Add account`, 'outline')}</div>`, { tab: 'Authenticator' });
 
-const codes = [['Arabic Diraco', 'sam@example.com', '482 913', 21], ['GitHub', 'sam-dev', '730 245', 21], ['Mail', 'sam@example.com', '096 117', 4]];
-const authScreen = (c, label) => phone(label, c, `
-  <div class="pad">
-    <div class="row" style="justify-content:space-between;height:44px"><span style="color:${c.accent};font-size:17px">Edit</span>${ic.plus(c.accent)}</div>
-    <div class="lt" style="color:${c.text}">Authenticator</div>
-    <div class="search" style="background:${c.muted};color:${c.text2}">${ic.search(c.text2)} Search accounts</div>
-    ${codes.map(([n, e, code, rem]) => `<div style="margin-top:12px">${card(c, `
-      <div class="row" style="gap:12px">${mono(c, n[0])}<div style="flex:1"><div style="font-size:17px;font-weight:600;color:${c.text}">${n}</div><div style="font-size:13px;color:${c.text2}">${e}</div></div><div class="round" style="background:${c.muted}">${ic.copy(c.text)}</div></div>
-      <div class="row" style="justify-content:space-between;margin-top:10px"><div class="code" style="color:${rem <= 5 ? c.danger : c.text}">${code}</div>${ring(c, rem)}</div>`, '16px')}</div>`).join('')}
-    <div style="margin-top:14px">${button(c, `${ic.plus(c.text, 16)} Add account`, 'secondary')}</div>
-  </div>`, 'Authenticator');
+const approval = phone('Push Approval — built, not wired yet', `${nav('Security Approval')}<div style="padding:14px 16px">
+  ${cardBox(`<div class="row" style="gap:10px">${mono('A', 30)}<span style="font-weight:500">Arabic Diraco sign-in attempt</span></div>`, '10px 12px')}
+  <div style="text-align:center;font-size:21px;font-weight:600;margin:18px 0 14px">Are you trying to log in?</div>
+  ${cardBox(['Device: MacBook Pro', 'Location: Amsterdam, NL', 'Time: now'].map(t => `<div style="margin:4px 0"><b>${t.split(':')[0]}:</b>${t.split(':').slice(1).join(':')}</div>`).join(''))}
+  <div style="display:flex;justify-content:center;margin:26px 0 52px">${ic.laptop('#B5BAC2', 110)}</div>
+  ${btn('Yes, Approve with Face ID')}${btn('No, Reject', 'outline')}<div class="s" style="text-align:center;margin-top:10px">Expires in 01:45</div>
+</div>`, { page: c.bg });
 
-const devicesScreen = c => phone('Devices', c, `
-  <div class="pad">
-    <div style="height:44px"></div>
-    <div class="lt" style="color:${c.text}">Devices</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:8px">These devices are signed in to your AUTHENTIC account. If you don't recognise one, remove it.</div>
-    ${[['iPhone · iOS 17.2', 'This device', true, '15 Dec 2026 at 09:12', 'now', '203.0.113.20'], ['iPad · iOS 17.1', 'Last active 3 days ago', false, '2 Dec 2026 at 18:40', '3 days ago', '198.51.100.7']]
-      .map(([n, s, cur, si, la, ip]) => `<div style="margin-top:14px">${card(c, `
-        ${row(c, tile(c, ic.phone(c.text, 17)), n, s, cur ? pillTag(c, 'Current') : '', true)}
-        ${[['Signed in', si], ['Last active', la], ['IP address', ip]].map(([k, v]) => `<div class="row" style="justify-content:space-between;font-size:13px;margin-top:4px"><span style="color:${c.text2}">${k}</span><span style="color:${c.text}">${v}</span></div>`).join('')}
-        <div style="margin-top:12px">${button(c, cur ? 'Sign out this device' : 'Remove device', 'secondary')}</div>`, '4px 16px 16px')}</div>`).join('')}
-  </div>`, 'Devices');
+const lock = phone('Security Verification (app lock)', `<div class="nav" style="border-bottom:1px solid ${c.sep}"><div class="navt">Security Verification</div></div>
+  <div style="display:flex;flex-direction:column;align-items:center;padding:150px 30px 0;text-align:center">${ic.faceid(c.primary).replace('width="17" height="17"', 'width="80" height="80"').replace('stroke-width="2"', 'stroke-width="1"')}
+  <div style="font-size:21px;font-weight:600;margin-top:22px">AUTHENTIC is locked</div><div class="s" style="margin-top:6px">Use Face ID, Touch ID or your device passcode to see your codes.</div></div>
+  <div style="position:absolute;left:16px;right:16px;bottom:40px">${btn('Confirm Verification')}</div>`, { page: c.bg });
 
-const profileScreen = c => phone('Profile', c, `
-  <div class="pad">
-    <div style="height:44px"></div>
-    <div class="lt" style="color:${c.text}">Profile</div>
-    <div class="row" style="gap:14px;margin-top:16px"><div class="mono" style="width:60px;height:60px;border-radius:30px;font-size:24px;background:${c.muted};color:${c.text}">S</div>
-      <div><div style="font-size:17px;font-weight:600;color:${c.text}">sam@example.com</div><div style="margin-top:4px">${pillTag(c, `${ic.check(c.successText, 11)} Email verified`)}</div></div></div>
-    ${header(c, 'Verification')}
-    ${card(c, row(c, tile(c, ic.mail(c.successText), 'success'), 'Email address', 'Verified with a one-time code', ic.checkCircle(c.success)) + row(c, tile(c, ic.idcard(c.text)), 'Identity document', 'Passport or ID card check', `<span class="row" style="gap:8px">${pillTag(c, 'Not verified', 'neutral')}${ic.chevron(c.text2)}</span>`, true))}
-    ${header(c, 'Security')}
-    ${card(c, row(c, tile(c, ic.faceid(c.text)), 'Face ID / passcode lock', 'Ask every time AUTHENTIC opens', `<div class="toggle" style="background:${c.success}"><i></i></div>`) + row(c, tile(c, ic.list(c.text)), 'Security log', 'Sign-ins, removed devices and alerts', ic.chevron(c.text2)) + row(c, tile(c, ic.key(c.text)), 'Code storage', 'On this device only, in the iOS Keychain', '', true))}
-    <div style="margin-top:20px">${button(c, 'Sign out', 'secondary')}</div>
-  </div>`, 'Profile');
+// ---------- Sheet 2: Devices, Security settings, Profile, Log, Scan QR ----------
+const devices = phone('Trusted Devices', `${nav('Trusted Devices', 'Manage your authenticated devices')}<div style="padding:12px 16px 120px">
+  <div style="font-weight:500;margin:4px 0 10px">2 Active Devices</div>
+  ${cardBox(`<div class="row" style="gap:12px;align-items:flex-start">${ic.phone(c.text, 24)}<div><div class="b">This iPhone</div><div class="s" style="color:${c.successText}">This device · Active now</div></div></div><div class="s" style="margin-top:10px">iOS 26.1<br>Last activity: Just now</div>`)}
+  ${cardBox(`<div class="row" style="gap:12px;align-items:flex-start">${ic.laptop(c.text, 24)}<div><div class="b">iPad</div><div class="s">Signed in 12 Dec 2026</div></div></div><div class="s" style="margin-top:10px">iPadOS 26.1<br>Last activity: 2 hours ago<br>IP: 203.0.113.20</div><div class="div" style="margin:12px 0"></div><div style="text-align:center;color:${c.danger};font-weight:500">Revoke Access</div>`)}
+  <div style="position:absolute;left:16px;right:16px;bottom:96px">${btn(`${ic.plus('#fff', 14)}&nbsp; Pair New Device`)}</div></div>`, { tab: 'Profile' });
 
-const logScreen = c => phone('Security log', c, `
-  <div class="navbar"><span class="row" style="gap:6px;color:${c.accent};font-size:17px">${ic.back(c.accent)} Profile</span><span style="font-size:17px;font-weight:600;color:${c.text}">Security log</span><span style="width:60px"></span></div>
-  <div class="pad">
-    <div class="row" style="gap:8px;margin-top:6px">${['All', 'Sign-ins', 'Devices', 'Alerts'].map((t, i) => `<span class="chip" style="background:${i ? c.muted : c.primary};color:${i ? c.text : c.onPrimary}">${t}</span>`).join('')}</div>
-    <div style="margin-top:16px">${card(c, [
-      [ic.key(c.text), 'n', 'Signed in', '2 minutes ago · this device'],
-      [ic.phone(c.text, 17), 'n', 'Device removed', 'Yesterday · 203.0.113.20'],
-      [ic.logout(c.text), 'n', 'Signed out', '3 days ago · 198.51.100.7'],
-      [ic.warn(c.danger), 'danger', 'Suspicious session ended', '5 days ago · 192.0.2.44'],
-      [ic.key(c.text), 'n', 'Signed in', '12 days ago · 203.0.113.20'],
-    ].map(([i, t, a, b], k, all) => row(c, tile(c, i, t === 'danger' ? 'danger' : 'neutral'), a, b, '', k === all.length - 1)).join(''))}</div>
-  </div>`, 'Profile');
+const settings = phone('Security Settings', `${nav('Security Settings')}<div style="padding:6px 16px 120px">
+  ${sect('Access &amp; Biometrics', [srow(ic.faceid(c.text), 'Face ID', { toggle: true }), srow(ic.lock(c.text), 'Auto-Lock', { value: 'After 1 Minute', chevron: true })])}
+  ${sect('Advanced Security', [srow(ic.key(c.text), 'Security Keys (FIDO2)', { cap: 'Not available yet', capColor: c.text2 }), srow(ic.phone(c.text, 18), 'Code storage', { cap: 'On this device only, in the iOS Keychain.', capColor: c.text2 })])}
+  ${sect('Notifications', [srow(ic.bell(c.text), 'Push Alerts for Approvals', { cap: 'Not available yet', capColor: c.text2 }), srow(ic.tri(c.text), 'Critical Login Warnings', { cap: 'Not available yet', capColor: c.text2 })])}
+  <div class="s" style="margin:6px 4px">Push alerts need the approval service, which isn't live yet.</div></div>`, { tab: 'Profile' });
 
-const approvalsScreen = c => phone('Approvals (no service yet)', c, `
-  <div class="pad col" style="height:100%;align-items:center;text-align:center">
-    <div style="height:44px"></div>
-    <div class="lt" style="color:${c.text};align-self:flex-start">Approvals</div>
-    <div style="flex:1"></div>
-    ${tile(c, ic.approve(c.text), 'neutral', 64)}
-    <div style="font-size:22px;font-weight:600;color:${c.text};margin-top:16px">No requests</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:10px;line-height:1.4">When you sign in to Arabic Diraco or approve a payment, the request will appear here. You'll see exactly what you approve — for payments the amount, currency and recipient — and confirm with Face ID.</div>
-    <div style="margin-top:14px">${pillTag(c, 'Not available yet', 'neutral')}</div>
-    <div style="flex:1.6"></div>
-  </div>`, 'Approvals');
+const profile = phone('Profile &amp; Verification', `${nav('Profile &amp; Verification', '', null)}<div style="padding:10px 16px 120px">
+  ${cardBox(`<div class="row" style="gap:12px"><div class="avatar" style="width:46px;height:46px;font-size:20px">A</div><div><div class="b">alex@example.com</div><div class="s">AUTHENTIC account</div></div></div><div class="chip" style="background:${c.muted};color:${c.text2}">${ic.clock(c.text2).replace('width="18" height="18"', 'width="13" height="13"')} Identity verification pending</div>`)}
+  ${sect('Verification Documents', [srow(ic.idcard(c.text), 'Passport', { cap: `${ic.clock(c.text2).replace('width="18" height="18"', 'width="12" height="12"')} Pending review`, capColor: c.text2, chevron: true }), srow(ic.faceid(c.text), 'Face Match &amp; Biometrics', { cap: 'Not available yet', capColor: c.text2 })])}
+  ${sect('Contact Info', [srow(ic.mail(c.text), 'Email: alex****@example.com', { cap: capOk('Verified') })])}
+  ${sect('Security', [srow(ic.shield(c.text).replace(/width="25" height="25"/, 'width="18" height="18"'), 'Security Settings', { chevron: true }), srow(ic.phone(c.text, 18), 'Trusted Devices', { chevron: true }), srow(ic.list(c.text), 'Security Log', { chevron: true })])}
+  ${btn('Sign Out', 'outline')}</div>`, { tab: 'Profile' });
 
-const emailScreen = c => phone('Sign in', c, `
-  <div class="pad col" style="height:100%">
-    <div style="margin-top:16px">${wordmark(c, 18)}</div>
-    <div class="lt" style="color:${c.text};margin-top:32px">Let’s verify your email</div>
-    <div style="margin-top:28px;font-size:13px;font-weight:500;color:${c.text2}">Your email</div>
-    <div class="field" style="background:${c.surface};border:1.5px solid ${c.accent};color:${c.text}">sam@example.com<span class="caret" style="background:${c.accent}"></span></div>
-    <div style="flex:1"></div>
-    ${button(c, 'Continue')}
-    <div style="height:40px"></div>
-  </div>`);
+const entry = (day, time, dot, title, origin, tag, tone) => `<div class="row" style="align-items:flex-start;gap:10px;margin-bottom:10px"><div style="width:62px;text-align:right;padding-top:10px;font-size:12px"><b>${day}</b><br><span class="s">${time}</span></div>
+  ${cardBox(`<div class="row" style="gap:8px">${ic.dot(dot)}<b style="font-size:14px">${title}</b></div><div class="s" style="margin:3px 0 6px 16px">${origin}</div><span class="tag" style="margin-left:16px;background:${tone === 'ok' ? c.successSoft : tone === 'bad' ? c.dangerSoft : c.muted};color:${tone === 'ok' ? c.successText : tone === 'bad' ? c.danger : c.text2}">${tag}</span>`, '10px 12px', 'flex:1;margin:0;border-radius:12px')}</div>`;
+const log = phone('Security Log', `${nav('Security Log', 'All recent authentication events')}<div style="padding:10px 16px 120px">
+  <div class="row" style="gap:8px;margin-bottom:14px">${['All', 'Logins', 'Devices', 'Alerts'].map((t, i) => `<span class="fchip" style="${i === 0 ? `border:1.5px solid ${c.primary}` : ''}">${t}</span>`).join('')}</div>
+  ${entry('Today', '10:42 AM', c.success, 'Signed in', 'This device', 'Success', 'ok')}
+  ${entry('Today', '10:24 AM', '#B5BAC2', 'Device removed', '203.0.113.20', 'Removed', 'n')}
+  ${entry('Yesterday', '4:15 PM', c.success, 'Signed in', '203.0.113.20', 'Success', 'ok')}
+  ${entry('Dec 12', '11:08 AM', c.danger, 'Blocked sign-in attempt', '198.51.100.7', 'Blocked', 'bad')}</div>`, { tab: 'Profile' });
 
-const notes = `<ul class="notes">
-<li><b>Mockup</b> drawn in a browser from the app's design tokens and layouts, not a screenshot: the app has not been built in Xcode here. SF Pro and SF Symbols are approximated.</li>
-<li>Names, codes, devices and log entries are sample data for the picture. In the app, Home, Devices and the Security log show real data from the AUTHENTIC server, and the checklist counts only checks that are really true.</li>
-<li>Tab bar: iOS 26 Liquid Glass — floating capsule that shrinks while scrolling (built with Xcode 26). iOS 17–18 show the classic bar.</li>
-<li>Approvals shows an empty state on purpose: approving needs the signed-approval service (push + Secure Enclave key, bound to amount, currency and recipient), which isn't built yet.</li></ul>`;
+const qr = phone('Add Account (Scan QR)', `${nav('Scan QR Code', 'Align authentication QR code inside the frame', 'x')}
+  <div style="background:#2B2F33;height:360px;position:relative;display:flex;align-items:center;justify-content:center">
+    <div style="position:relative;width:200px;height:200px;margin-top:-50px">${['tl', 'tr', 'bl', 'br'].map(k => `<div class="corner ${k}"></div>`).join('')}<div class="qr"></div><div class="scanline"></div></div>
+    <div class="qrinfo">${ic.info('#fff')}<span>Scanning will automatically configure your 2FA account</span></div></div>
+  <div style="padding:20px 16px;text-align:center"><div class="s" style="font-size:13px;margin-bottom:16px">Hold your camera up to the QR code provided by the service (GitHub, Google, etc.)</div>
+  <div class="row" style="gap:10px">${btn('Enter Setup Key Manually', 'outline" style="flex:1;margin:0')}<div class="btn outline" style="width:54px;margin:0">${ic.torch(c.text)}</div></div></div>`, { page: c.bg });
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Inter;src:local('Inter')}
-*{box-sizing:border-box;margin:0}
-body{font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#F4F5F7;padding:36px 40px;color:#171717}
-h1{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:600}h1 span{color:#858B95;font-weight:500}
-.notes{margin:14px 0 26px 18px;color:#5b616b;font-size:13.5px;line-height:1.5;max-width:1500px}
-.grid{display:grid;grid-template-columns:repeat(4,390px);gap:34px 30px}
-figure{display:flex;flex-direction:column;align-items:center;gap:12px}figcaption{font-size:14px;font-weight:600;color:#3a3f46}
-.phone{position:relative;width:390px;height:844px;border-radius:52px;overflow:hidden;box-shadow:0 0 0 10px #101214,0 20px 50px rgba(0,0,0,.18)}
-.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0;font-weight:600;font-size:16px}
-.scroll{position:absolute;top:50px;left:0;right:0;bottom:0;overflow:hidden}
-.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px}
-.fade{position:absolute;left:0;right:0;bottom:0;height:120px;pointer-events:none}
-.glassbar{position:absolute;left:14px;right:14px;bottom:24px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%)}
-.gtab{flex:1;height:54px;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600}
-.row{display:flex;align-items:center}.col{display:flex;flex-direction:column}.pad{padding:0 16px}
-.lt{font-size:30px;font-weight:700;letter-spacing:-.4px}
-.card{border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.03)}
-.tile{border-radius:30%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.mono{border-radius:30%;display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0}
-.irow{display:flex;align-items:center;gap:12px;padding:12px 0}.it{font-size:15px;font-weight:600}.is{font-size:13px;margin-top:2px}
-.shead{display:flex;justify-content:space-between;font-size:17px;font-weight:600;margin:24px 0 12px}.shead span+span{font-size:13px}
-.tag{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:500;padding:5px 10px;border-radius:20px;white-space:nowrap}
-.ring{position:relative;flex-shrink:0}.ring span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:500;font-variant-numeric:tabular-nums}
-.code{font-size:36px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.round{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center}
-.search{height:44px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:17px;margin-top:12px}
-.btn{height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;font-weight:600;width:100%}
-.chip{height:34px;padding:0 16px;border-radius:17px;display:inline-flex;align-items:center;font-size:13px;font-weight:600}
-.toggle{width:51px;height:31px;border-radius:16px;position:relative;flex-shrink:0}.toggle i{position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
-.navbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
-.field{margin-top:8px;height:56px;border-radius:14px;display:flex;align-items:center;padding:0 16px;font-size:17px}.caret{width:2px;height:22px;margin-left:1px}
-</style></head><body>
-<h1>${wordmark(L, 20)} <span>iOS app — white minimal redesign (mockup)</span></h1>
-${notes}
-<div class="grid">${homeScreen(L)}${authScreen(L, 'Authenticator')}${devicesScreen(L)}${profileScreen(L)}${logScreen(L)}${approvalsScreen(L)}${authScreen(D, 'Authenticator · dark mode')}${emailScreen(L)}</div>
-</body></html>`;
+// ---------- Sheet 3: identity flow ----------
+const docRow = (icon, t, s, sel) => `<div class="drow" style="${sel ? `border:1.5px solid ${c.primary}` : ''}"><div class="tile">${icon}</div><div style="flex:1"><div class="b">${t}</div><div class="s">${s}</div></div>${sel ? ic.checkCircle(c.success, 20) : chev}</div>`;
+const select = phone('1. Select Document', `${nav('Verify Your Identity', 'Choose an official document to verify your account', 'x')}<div style="padding:12px 16px">
+  <div class="infobox">${ic.clock(c.text2)}<span>Scanning takes about 2 minutes.<br>Have your physical document ready.</span></div>
+  ${docRow(ic.passport(c.text), 'Passport', 'Any country', true)}${docRow(ic.idcard(c.text), 'UAE Emirates ID', 'Card issued in the UAE')}${docRow(ic.idcard(c.text), 'European ID card', 'EU/EEA national ID card')}<div style="opacity:.5">${docRow(ic.car(c.text), 'Driving licence', 'Not supported yet')}</div>${docRow(ic.idcard(c.text), 'Residence permit', 'Card with machine-readable lines')}
+  <div style="position:absolute;left:0;right:0;bottom:30px;padding:0 16px;border-top:1px solid ${c.sep};padding-top:12px"><div class="row s" style="gap:8px;margin-bottom:12px;font-size:12px">${ic.lock(c.text2)}Read on this device. Images aren't stored or uploaded.</div>${btn('Continue')}</div></div>`, { page: c.bg });
 
-fs.writeFileSync(path.join(out, 'preview.html'), html);
+const specimen = `<div class="doc"><div class="dhead">UTOPIA · PASSPORT</div><div class="row" style="gap:10px;align-items:flex-start"><div class="dphoto"></div><div class="dlines">${'<i></i>'.repeat(6)}</div></div><div class="mrz">P&lt;UTOSPECIMEN&lt;&lt;TEST&lt;PERSON&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>X123456785UTO9001158F3412318&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div></div>`;
+const scan = phone('2. Scan Document', `${nav('Scan Passport', 'Align the photo page inside the frame')}
+  <div style="background:#3A3530;height:440px;position:relative;display:flex;justify-content:center;padding-top:50px">
+    <div style="position:relative;width:300px;height:212px">${['tl', 'tr', 'bl', 'br'].map(k => `<div class="corner ${k}" style="border-color:${c.success}"></div>`).join('')}<div style="position:absolute;inset:10px">${specimen}</div></div>
+    <div class="tipchip">Keep document flat · Ensure good lighting</div>
+    <div class="tooltip">All lines read correctly. Tap the shutter.</div></div>
+  <div style="background:#000;height:120px;display:flex;align-items:center;justify-content:space-between;padding:0 30px"><div class="cbtn">${ic.keyboard('#fff')}</div><div class="shutter"><div>${ic.camera(c.text)}</div></div><div class="cbtn">${ic.torch('#fff')}</div></div>`, { page: '#000', dark: true });
 
-// --- Identity verification flow ------------------------------------------
+const review = phone('3. Review Capture', `${nav('Review Scan', 'Check if all details are clearly legible')}<div style="padding:10px 16px">
+  ${cardBox(`<div style="padding:10px">${specimen}</div><div class="div"></div><div style="padding:12px 14px">${['All lines are sharp and read correctly', 'This is a passport', 'Valid until 18 December 2034'].map(t => `<div class="row" style="gap:8px;margin:7px 0;font-size:14px">${ic.checkCircle(c.success, 17)}${t}</div>`).join('')}</div>`, '0')}
+  <div class="sect">Details read from your document</div>${cardBox([['Surname', 'SPECIMEN'], ['Given names', 'TEST PERSON'], ['Document number', 'X12345678'], ['Expiry date', '18 December 2034']].map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:9px 0;font-size:13px;border-bottom:1px solid ${c.sep}"><span class="s">${k}</span><b>${v}</b></div>`).join(''), '2px 16px')}
+  <div style="position:absolute;left:16px;right:16px;bottom:30px">${btn('My ID is Readable')}${btn('Retake Photo', 'outline')}</div></div>`, { page: c.bg });
 
-const navTitle = (c, left, title) => `<div class="navbar"><span class="row" style="gap:6px;color:${c.accent};font-size:17px">${left}</span><span style="font-size:17px;font-weight:600;color:${c.text}">${title}</span><span style="width:60px"></span></div>`;
-const num = (c, n, on = true) => `<div class="mono" style="width:28px;height:28px;border-radius:14px;font-size:13px;background:${c.muted};color:${on ? c.text : c.text2}">${n}</div>`;
-const warnBox = (c, t) => `<div style="display:flex;gap:8px;padding:10px 12px;border-radius:14px;background:#FFF4E0;color:#B86E00;font-size:13px;margin-top:10px">⚠︎ <span>${t}</span></div>`;
+const selfie = phone('4. Selfie &amp; Face Match (not available)', `${nav('Take a Selfie', 'Confirm that you are the document owner')}
+  <div style="background:${c.muted};height:270px;position:relative;display:flex;align-items:center;justify-content:center"><div style="width:180px;height:240px;border:2px dashed #B5BAC2;border-radius:50%"></div><div class="tipchip" style="bottom:16px">The selfie check isn't available yet</div></div>
+  <div style="text-align:center;padding:20px 28px"><div style="font-size:21px;font-weight:600">Not available yet</div><div class="s" style="margin-top:6px">Liveness and face match need a certified provider. You can submit your document now; your identity stays unverified until these checks are done.</div></div>
+  <div style="position:absolute;left:16px;right:16px;bottom:30px"><div class="s" style="text-align:center;font-size:12px;margin-bottom:8px">Only the document type is sent. The details you scanned stay on this device.</div>${btn('Submit Document for Review')}</div>`, { page: c.bg });
 
-const idIntro = c => phone('1 · Intro (from Profile)', c, `
-  ${navTitle(c, `${ic.back(c.accent)} Profile`, 'Identity verification')}
-  <div class="pad">
-    <div style="font-size:28px;font-weight:700;color:${c.text};margin-top:10px">Verify your identity</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:6px">Arabic Diraco needs to know it's really you before some services can be used. It takes a few minutes.</div>
-    <div style="margin-top:18px">${card(c, [
-      ['1', 'Choose your document', 'Passport, ID card or residence permit', 1],
-      ['2', 'Scan the document', 'The machine-readable lines are read on this device', 1],
-      ['3', 'Check your details', 'You confirm what was read', 1],
-      ['4', 'Selfie and liveness check', 'Not available yet', 0],
-      ['5', 'Review by AUTHENTIC', "You'll see the result here", 1],
-    ].map(([n, t, d, on], i, a) => row(c, num(c, n, on), `<span style="color:${on ? c.text : c.text2}">${t}</span>`, d, '', i === a.length - 1)).join(''))}</div>
-    <div class="row" style="gap:8px;margin-top:16px;font-size:13px;color:${c.text2}">${ic.shield(c.text2).replace(/25/g, '16')} Camera images are processed on your device and are not stored or uploaded.</div>
-    <div style="margin-top:18px">${button(c, 'Start')}</div>
-  </div>`);
+const processing = phone('5. Processing Verification', `<div class="nav"><div class="navt">Processing Verification</div></div><div style="padding:30px 16px;display:flex;flex-direction:column;align-items:center">
+  ${ring(2 / 6, 120, ic.list(c.primary).replace('width="17" height="17"', 'width="40" height="40"').replace('stroke-width="2"', 'stroke-width="1.4"'), c.success, 6)}
+  <div style="font-size:21px;font-weight:600;margin:20px 0 16px">Waiting for Review</div>
+  ${cardBox([['Document scanned on this device', 1], ['Submitted for review', 1], ['Document is genuine · waiting', 0], ['Details are consistent · waiting', 0], ['Liveness check · not available yet', 2], ['Face matches the document · not available yet', 2]].map(([t, d]) => `<div class="row" style="gap:8px;margin:7px 0;font-size:13px;color:${d === 1 ? c.successText : c.text2}">${d === 1 ? ic.checkCircle(c.success, 15) : ic.clock(c.text2).replace('width="18" height="18"', 'width="15" height="15"')}${t}</div>`).join(''), '10px 14px', 'width:100%;box-sizing:border-box')}
+  <div style="position:absolute;left:16px;right:16px;bottom:30px"><div class="s" style="text-align:center;margin-bottom:10px">Your identity is not verified yet. You'll see the result in Profile.</div>${btn('Return to Dashboard')}</div></div>`, { page: c.bg });
 
-const idChoose = c => phone('2 · Choose document', c, `
-  ${navTitle(c, 'Cancel', '')}
-  <div class="pad">
-    <div style="font-size:28px;font-weight:700;color:${c.text};margin-top:6px">Choose your document</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:6px">Use a valid document in your own name.</div>
-    <div style="margin-top:16px">${card(c, [
-      ['Passport', 'Any country', 1], ['UAE Emirates ID', 'Card issued in the UAE', 1], ['European ID card', 'National ID card from an EU/EEA country', 1],
-      ['Driving licence', "Can't be read automatically yet", 0], ['Residence permit', 'Residence card with a machine-readable zone', 1],
-    ].map(([t, d, on], i, a) => `<div style="opacity:${on ? 1 : .6}">${row(c, tile(c, ic.idcard(c.text)), t, d, on ? ic.chevron(c.text2) : pillTag(c, 'Not supported yet', 'neutral'), i === a.length - 1)}</div>`).join(''))}</div>
-  </div>`);
+const css = `*{box-sizing:border-box}body{margin:0;background:#EEF0F3;font-family:-apple-system,"SF Pro Text",Inter,"Helvetica Neue",Arial,sans-serif;color:${c.text};padding:40px 30px 50px}
+h1{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 30px;font-size:15px;font-weight:400;color:#5b616b}
+.grid{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:center}
+.phone{width:310px;height:672px;border-radius:46px;border:9px solid #1d1f22;position:relative;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.18);font-size:14px}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-weight:600;font-size:14px}
+.scroll{position:absolute;top:44px;bottom:0;left:0;right:0;overflow:hidden}.home{position:absolute;bottom:7px;left:50%;width:110px;height:4px;border-radius:3px;transform:translateX(-50%)}
+.row{display:flex;align-items:center}.b{font-weight:600;font-size:14px}.s{color:${c.text2};font-size:12px;line-height:1.4}
+.card{background:#fff;border:1px solid ${c.sep};border-radius:14px;margin-bottom:10px}.div{height:1px;background:${c.sep}}
+.avatar{border-radius:50%;background:${c.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.mono{border:1px solid ${c.sep};border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#fff}
+.ringin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.bul{display:flex;flex-direction:column;gap:5px;font-size:12px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(to bottom,transparent,${c.page} 70%)}
+.glassbar{position:absolute;left:22px;right:22px;bottom:22px;height:60px;border-radius:30px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:rgba(255,255,255,.7);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.gtab{flex:1;height:50px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:500}
+.search{height:40px;border:1px solid ${c.sep};border-radius:10px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;color:${c.text2};margin-bottom:12px}
+.code{font-size:30px;font-weight:700;color:${c.primary};letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.btn{height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
+.btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid ${c.sep};color:${c.text}}
+.nav{text-align:center;padding:6px 40px 10px;position:relative;background:#fff;border-bottom:1px solid ${c.sep}}.navl{position:absolute;left:16px;top:10px}
+.navt{font-weight:600;font-size:16px}.navs{font-size:11px;color:${c.text2};margin-top:2px}
+.sect{font-size:11px;color:${c.text2};text-transform:uppercase;margin:16px 4px 6px;letter-spacing:.3px}
+.srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0}.cap{font-size:12px;display:flex;align-items:center;gap:4px;margin-top:2px}
+.toggle{width:46px;height:28px;border-radius:14px;background:${c.sep};position:relative}.toggle.on{background:${c.success}}.toggle div{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.toggle.on div{left:20px}
+.chip{margin-top:12px;border-radius:10px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:6px}
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px}.fchip{border:1px solid ${c.sep};border-radius:16px;padding:6px 13px;font-size:12px;background:#fff}
+.corner{position:absolute;width:30px;height:30px;border:3px solid ${c.success}}.tl{top:0;left:0;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.tr{top:0;right:0;border-left:0;border-bottom:0;border-radius:0 12px 0 0}.bl{bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 12px}.br{bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.qr{position:absolute;inset:26px;border-radius:8px;background:#fff repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/18px 18px;opacity:.85}
+.scanline{position:absolute;left:-10px;right:-10px;top:96px;height:2px;background:linear-gradient(90deg,transparent,${c.success},transparent);box-shadow:0 0 8px ${c.success}}
+.qrinfo{position:absolute;left:16px;right:16px;bottom:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;color:#fff;display:flex;gap:10px;font-size:12px}
+.infobox{background:${c.muted};border-radius:12px;padding:10px 12px;display:flex;gap:10px;font-size:12px;margin-bottom:12px}
+.drow{display:flex;align-items:center;gap:10px;border:1px solid ${c.sep};border-radius:12px;padding:7px 10px;margin-bottom:7px}.tile{width:34px;height:34px;border-radius:10px;background:${c.muted};display:flex;align-items:center;justify-content:center}
+.doc{background:linear-gradient(135deg,#F3EEDC,#E4EAD8);border-radius:8px;padding:10px;font-size:7px;color:#4a4a4a}.dhead{font-weight:700;letter-spacing:.5px;margin-bottom:6px}
+.dphoto{width:52px;height:64px;background:linear-gradient(#C9C2B6,#9C948A);border-radius:4px}.dlines{flex:1;display:flex;flex-direction:column;gap:5px}.dlines i{display:block;height:5px;background:rgba(0,0,0,.15);border-radius:2px}
+.mrz{font-family:"OCR B","Courier New",monospace;font-size:7.4px;margin-top:8px;letter-spacing:.2px;color:#222}
+.tipchip{position:absolute;bottom:110px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);color:#fff;font-size:12px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.tooltip{position:absolute;bottom:30px;left:30px;right:30px;background:rgba(255,255,255,.95);border-radius:12px;padding:12px;text-align:center;font-weight:500;font-size:14px}
+.shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center}.shutter div{width:60px;height:60px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+.cbtn{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center}
+.note{margin-top:14px;font-size:11px;color:${c.warning};text-align:center}`;
 
-const idScan = c => phone('3 · Scan (live, on device)', { ...c, bg: '#1b1d20', text: '#fff' }, `
-  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#3a3d42,#121315)"></div>
-  <div class="navbar" style="position:relative"><span class="row" style="gap:6px;color:#fff;font-size:17px">${ic.back('#fff')} Back</span><span style="font-size:17px;font-weight:600;color:#fff">Passport</span><span style="width:60px"></span></div>
-  <div style="position:absolute;left:34px;right:34px;top:170px;height:300px;border-radius:14px;background:#e9e4d6;box-shadow:0 10px 30px rgba(0,0,0,.4);transform:rotate(-1.5deg);padding:16px;font-family:'Courier New',monospace;color:#2b2b2b">
-    <div style="display:flex;gap:12px"><div style="width:84px;height:104px;background:#cfc7b3;border-radius:6px"></div><div style="font-size:11px;line-height:1.7;font-family:Inter">UTOPIA · PASSPORT<br>Surname: SPECIMEN<br>Given names: TEST PERSON<br>Date of birth: 15 JAN 1990</div></div>
-    <div style="position:absolute;bottom:18px;left:12px;right:12px;font-size:10.3px;letter-spacing:.2px;line-height:1.55">P&lt;UTOSPECIMEN&lt;&lt;TEST&lt;PERSON&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>X123456785UTO9001158F3412318&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;08</div>
-  </div>
-  <div style="position:absolute;left:24px;right:24px;top:405px;height:90px;border:2px dashed rgba(255,255,255,.9);border-radius:14px"></div>
-  <div style="position:absolute;left:16px;right:16px;bottom:40px;background:#fff;border-radius:20px;padding:16px;text-align:center">
-    <div style="font-size:15px;font-weight:500;color:${L.text}">Open the photo page and scan the two lines of letters and &lt;&lt;&lt; at the bottom.</div>
-    <div style="font-size:13px;color:${c.text2};margin-top:6px">Hold steady in good light, without glare.</div>
-    <div style="font-size:13px;font-weight:600;color:${c.accent};margin-top:8px">Type the lines instead</div>
-  </div>`);
+const sheet = (subtitle, screens) => `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><h1>${wordmark(c, 40)}<span>${subtitle}</span></h1><div class="grid">${screens.join('')}</div>
+<p style="text-align:center;color:#7a808a;font-size:12px;margin-top:26px">Mockup drawn from the app's tokens and layouts, not a device screenshot (the app has not been built in Xcode here). Names, e-mail, IP addresses and the "Utopia" passport are sample data.</p></body></html>`;
 
-const idReview = (c, expired) => phone(expired ? '4b · Review — problems block submitting' : '4 · Check your details', c, `
-  ${navTitle(c, `${ic.back(c.accent)} Back`, '')}
-  <div class="pad">
-    <div style="font-size:28px;font-weight:700;color:${c.text}">Check your details</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:6px">Compare these with your document. If anything is wrong, scan again.</div>
-    ${expired ? warnBox(c, 'This document expired on 15 April 2012. Use a valid document.') : ''}
-    <div style="margin-top:12px">${card(c, [['Surname', expired ? 'ERIKSSON' : 'SPECIMEN'], ['Given names', expired ? 'ANNA MARIA' : 'TEST PERSON'], ['Document number', expired ? 'L898902C3' : 'X12345678'], ['Nationality', 'UTO'], ['Date of birth', expired ? '12 August 1974' : '15 January 1990'], ['Sex', 'Female'], ['Expiry date', expired ? '15 April 2012' : '31 December 2034'], ['Issued by', 'UTO']]
-      .map(([k, v], i, a) => `<div class="row" style="justify-content:space-between;padding:9px 0;${i < a.length - 1 ? `border-bottom:1px solid ${c.sep}` : ''}"><span style="font-size:13px;color:${c.text2}">${k}</span><span style="font-size:15px;font-weight:500;color:${c.text}">${v}</span></div>`).join(''))}</div>
-    ${expired ? '' : `<div style="margin-top:12px;padding:12px;border-radius:14px;background:${c.muted};font-size:12px;color:${c.text2};line-height:1.45"><b style="color:${c.text}">What happens next</b><br>Submitting starts a review of your identity. It does not verify you yet. For now only the document type is sent; the details above stay on this device and are discarded.</div>`}
-    <div class="row" style="gap:12px;margin-top:12px;opacity:${expired ? .45 : 1}"><div class="cb" style="width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:${expired ? c.surface : c.accent};border:1.5px solid ${expired ? c.sep : c.accent}">${expired ? '' : ic.check('#fff', 12)}</div><span style="font-size:13px;color:${c.text}">These details match my document, and it's mine.</span></div>
-    <div style="margin-top:12px;opacity:${expired ? .4 : 1}">${button(c, 'Submit for review')}</div>
-    <div style="margin-top:8px">${button(c, 'Scan again', 'secondary')}</div>
-  </div>`);
-
-const idStatus = c => phone('5 · Submitted (status from server)', c, `
-  ${navTitle(c, `${ic.back(c.accent)} Profile`, 'Identity verification')}
-  <div class="pad"><div style="margin-top:10px">${card(c, `
-    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div style="font-size:22px;font-weight:600;color:${c.text}">Submitted</div><div style="font-size:13px;color:${c.text2}">Passport</div></div>${pillTag(c, 'Pending', 'neutral')}</div>
-    <div style="font-size:15px;color:${c.text2};margin-top:10px">Your verification is waiting for document processing. Your identity is not verified yet.</div>
-    <div style="margin-top:10px">${['Document is genuine', 'Details are consistent', 'Liveness check', 'Face matches the document'].map((t, i) => `<div class="row" style="gap:10px;padding:10px 0;${i < 3 ? `border-bottom:1px solid ${c.sep}` : ''}">${ic.circle(c.text2)}<span style="flex:1;font-size:15px;color:${c.text}">${t}</span><span style="font-size:13px;color:${c.text2}">Pending</span></div>`).join('')}</div>
-    <div style="font-size:12px;color:${c.text2};margin-top:8px">Started 15 Dec 2026 at 10:41</div>`, '16px')}</div></div>`);
-
-const idHtml = html.replace(/<h1>[\s\S]*<\/body>/, `<h1>${wordmark(L, 20)} <span>Identity verification flow (mockup)</span></h1>
-<ul class="notes"><li>Mockup from the app's tokens and layouts, not a screenshot (no Xcode build yet). Document data shown is the synthetic "Utopia" specimen used in the tests.</li>
-<li>Selfie/liveness is shown as "not available yet": it needs a licensed vendor. Nothing in the app can show "Verified" unless the server reports it with all four checks passed.</li></ul>
-<div class="grid">${idIntro(L)}${idChoose(L)}${idScan(L)}${idReview(L, false)}${idReview(L, true)}${idStatus(L)}</div></body>`);
-fs.writeFileSync(path.join(out, 'identity.html'), idHtml);
+const sheets = [
+  ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Push Approval &amp; Verification', [home, auth, approval, lock])],
+  ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
+  ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
+];
 
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1780, height: 1000 }, deviceScaleFactor: 2 });
-  await p.goto('file://' + path.join(out, 'preview.html'));
-  await p.waitForTimeout(300);
-  await p.screenshot({ path: path.join(out, 'AUTHENTIC-app-preview.png'), fullPage: true });
-  await p.goto('file://' + path.join(out, 'identity.html'));
-  await p.waitForTimeout(300);
-  await p.screenshot({ path: path.join(out, 'AUTHENTIC-identity-preview.png'), fullPage: true });
+  const p = await b.newPage({ viewport: { width: 1840, height: 1000 }, deviceScaleFactor: 2 });
+  for (const [file, html] of sheets) {
+    const f = path.join(out, file.replace('.png', '.html'));
+    fs.writeFileSync(f, html);
+    await p.goto('file://' + f);
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(out, file), fullPage: true });
+  }
   await b.close();
 })();

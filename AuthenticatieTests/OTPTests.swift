@@ -129,5 +129,33 @@ final class AccountSecurityDecodingTests: XCTestCase {
         XCTAssertEqual(devices[0].displayName, "iPhone · iOS 17.2")
         XCTAssertEqual(devices[0].systemImage, "iphone")
         XCTAssertEqual(devices[1].displayName, "Unknown device")
+        XCTAssertEqual(devices[0].model, "iPhone")
+        XCTAssertEqual(devices[0].system, "iOS 17.2")
+        XCTAssertEqual(devices[1].model, "Unknown device")
+        XCTAssertNil(devices[1].system)
+    }
+
+    func testSecurityLogOutcomes() throws {
+        let json = """
+        [{"id":1,"occurredAt":"2026-12-15T09:12:00+00:00","action":"session.created","ip":"203.0.113.20","currentSession":true},
+         {"id":2,"occurredAt":"2026-12-15T09:13:00+00:00","action":"auth.blocked_user_attempt","ip":"198.51.100.7","currentSession":false},
+         {"id":3,"occurredAt":"2026-12-15T09:14:00+00:00","action":"session.revoked","ip":null,"currentSession":false}]
+        """
+        let events = try AccountSecurityAPI.decoder.decode([ActivityEvent].self, from: Data(json.utf8))
+        XCTAssertEqual(events[0].outcome.text, "Success")
+        XCTAssertEqual(events[0].summary, "Signed in · This device")
+        XCTAssertEqual(events[0].category, .signIns)
+        XCTAssertEqual(events[1].outcome.text, "Blocked")
+        XCTAssertEqual(events[1].origin, "198.51.100.7")
+        XCTAssertEqual(events[1].category, .alerts)
+        XCTAssertEqual(events[2].outcome.text, "Removed")
+        XCTAssertEqual(events[2].origin, "Unknown device")
+    }
+
+    func testAutoLockOptions() {
+        XCTAssertEqual(AppLock.AutoLock.allCases.map(\.rawValue), [0, 60, 300])
+        XCTAssertEqual(AppLock.AutoLock(rawValue: 0), .immediately)
+        // An unknown stored value never weakens the lock: the app falls back to "Immediately".
+        XCTAssertNil(AppLock.AutoLock(rawValue: 3600))
     }
 }

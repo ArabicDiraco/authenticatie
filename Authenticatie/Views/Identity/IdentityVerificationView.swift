@@ -31,14 +31,13 @@ struct IdentityVerificationView: View {
             .padding(.horizontal, Spacing.m)
             .padding(.bottom, Spacing.xxl)
         }
-        .background(Brand.background.ignoresSafeArea())
-        .navigationTitle("Identity verification")
-        .navigationBarTitleDisplayMode(.inline)
+        .background(Brand.groupedBackground.ignoresSafeArea())
+        .navigationHeader("Identity Verification", subtitle: "Passport, ID card or residence permit")
         .refreshable { await load() }
         .task { await load() }
         .fullScreenCover(isPresented: $showingFlow) {
-            VerificationFlowView { started in
-                verification = started
+            VerificationFlowView { finished in
+                if let finished { verification = finished }
                 showingFlow = false
             }
         }
@@ -62,7 +61,7 @@ struct IdentityVerificationView: View {
                 Divider().overlay(Brand.separator)
                 step(3, "Check your details", "You confirm what was read")
                 Divider().overlay(Brand.separator)
-                step(4, "Selfie and liveness check", "Not available yet", available: false)
+                step(4, "Selfie & face match", "Not available yet", available: false)
                 Divider().overlay(Brand.separator)
                 step(5, "Review by AUTHENTIC", "You'll see the result here")
             }
@@ -74,7 +73,7 @@ struct IdentityVerificationView: View {
                 .font(Typo.footnote)
                 .foregroundStyle(Brand.textSecondary)
 
-            PillButton(title: "Start") { showingFlow = true }
+            PillButton(title: "Start Verification") { showingFlow = true }
         }
     }
 
