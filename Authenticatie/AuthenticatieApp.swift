@@ -5,30 +5,44 @@ struct AuthenticatieApp: App {
     @State private var session = AuthSession()
     @State private var store = AccountStore()
     @State private var lock = AppLock()
+    @State private var showingSplash = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if session.isSignedIn {
-                    ZStack {
-                        ContentView()
-                            .environment(store)
+            ZStack {
+                Group {
+                    if session.isSignedIn {
+                        ZStack {
+                            ContentView()
+                                .environment(store)
 
-                        if lock.isLocked || scenePhase != .active {
-                            LockView()
-                                .transition(.opacity)
+                            if lock.isLocked || scenePhase != .active {
+                                LockView()
+                                    .transition(.opacity)
+                            }
                         }
+                        .animation(Motion.standard, value: lock.isLocked)
+                    } else {
+                        OnboardingView()
+                            .transition(.opacity)
                     }
-                    .animation(.easeInOut(duration: 0.2), value: lock.isLocked)
-                } else {
-                    OnboardingView()
+                }
+                .animation(Motion.screen, value: session.isSignedIn)
+
+                if showingSplash {
+                    SplashView()
                         .transition(.opacity)
+                        .zIndex(1)
                 }
             }
-            .animation(.easeInOut(duration: 0.3), value: session.isSignedIn)
+            .tint(Brand.interactive)
             .environment(session)
             .environment(lock)
+            .task {
+                try? await Task.sleep(for: .seconds(1.2))
+                withAnimation(Motion.screen) { showingSplash = false }
+            }
             .onChange(of: session.isSignedIn) { _, signedIn in
                 if signedIn { lock.markUnlocked() }
             }

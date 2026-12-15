@@ -20,48 +20,39 @@ struct EmailEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Let’s verify your email")
-                .font(.system(size: 28, weight: .bold))
-                .padding(.top, 24)
+                .font(Typo.title)
+                .foregroundStyle(Brand.textPrimary)
+                .padding(.top, Spacing.xl)
 
-            Text("Your email")
-                .font(.subheadline)
-                .padding(.top, 28)
-                .padding(.bottom, 8)
-
-            TextField("", text: $email, prompt: Text("name@example.com"))
+            BrandTextField(label: "Your email", text: $email, prompt: "name@example.com",
+                           focus: $isFocused, hasError: errorMessage != nil)
                 .keyboardType(.emailAddress)
                 .textContentType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.continue)
-                .focused($isFocused)
                 .onSubmit(sendCode)
-                .padding(.horizontal, 16)
-                .frame(height: 56)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(isFocused ? Color.brand : Color.secondary.opacity(0.25),
-                                      lineWidth: isFocused ? 1.5 : 1)
-                )
+                .padding(.top, Spacing.xxl)
                 .onChange(of: email) { errorMessage = nil }
 
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .padding(.top, 10)
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.danger)
+                    .padding(.top, Spacing.s)
             }
 
             Spacer()
 
             CheckboxRow(isOn: $prefersEmailContact,
                         label: "I prefer email as my primary form of feedback and contact")
-                .padding(.bottom, 20)
+                .padding(.bottom, Spacing.l)
 
             PillButton(title: "Continue", isEnabled: isValid, isLoading: isSending, action: sendCode)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Spacing.screen)
+        .padding(.bottom, Spacing.s)
+        .background(Brand.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { isFocused = true }
     }

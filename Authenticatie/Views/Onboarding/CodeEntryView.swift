@@ -23,16 +23,18 @@ struct CodeEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Verify your email")
-                .font(.system(size: 28, weight: .bold))
+                .font(Typo.title)
+                .foregroundStyle(Brand.textPrimary)
                 .padding(.top, 8)
 
             Text("Please check your inbox and enter the \(AuthConfig.codeLength)-digit code we’ve just sent to:")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.top, 12)
+                .font(Typo.callout)
+                .foregroundStyle(Brand.textSecondary)
+                .padding(.top, Spacing.s)
 
             Text(email)
-                .font(.body.weight(.semibold))
+                .font(Typo.headline)
+                .foregroundStyle(Brand.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .padding(.top, 4)
@@ -53,10 +55,10 @@ struct CodeEntryView: View {
             Group {
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Brand.danger)
                 } else if resentNotice {
                     Label("A new code is on its way.", systemImage: "paperplane")
-                        .foregroundStyle(Color.brand)
+                        .foregroundStyle(Brand.interactive)
                 }
             }
             .font(.footnote)
@@ -67,7 +69,7 @@ struct CodeEntryView: View {
             VStack(spacing: 4) {
                 Text("Didn’t receive a code?")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.textSecondary)
                 resendButton
             }
             .frame(maxWidth: .infinity)
@@ -84,18 +86,17 @@ struct CodeEntryView: View {
 
             Spacer()
 
-            Button("Open email") {
+            LinkButton(title: "Open email") {
                 if let url = URL(string: "message://") { openURL(url) }
             }
-            .font(.headline)
-            .foregroundStyle(Color.brand)
             .frame(maxWidth: .infinity)
-            .padding(.bottom, 20)
+            .padding(.bottom, Spacing.l)
 
             PillButton(title: "Verify", isEnabled: isComplete, isLoading: isVerifying, action: verify)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Spacing.screen)
+        .padding(.bottom, Spacing.s)
+        .background(Brand.background.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .task { await refreshDebugCode() }
     }
@@ -107,14 +108,14 @@ struct CodeEntryView: View {
                 resend()
             } label: {
                 if isResending {
-                    ProgressView().tint(Color.brand)
+                    ProgressView().tint(Brand.interactive)
                 } else if remaining > 0 {
                     Text("Resend a new code in \(remaining)s")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.textSecondary)
                         .monospacedDigit()
                 } else {
                     Text("Resend a new code")
-                        .foregroundStyle(Color.brand)
+                        .foregroundStyle(Brand.interactive)
                 }
             }
             .font(.subheadline.weight(.semibold))

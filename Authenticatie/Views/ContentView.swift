@@ -18,6 +18,7 @@ struct ContentView: View {
                     accountList
                 }
             }
+            .background(Brand.background.ignoresSafeArea())
             .navigationTitle("Authenticatié")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -54,16 +55,19 @@ struct ContentView: View {
             }
             .overlay(alignment: .bottom) {
                 if let copiedMessage {
-                    Text(copiedMessage)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(.thinMaterial, in: Capsule())
-                        .padding(.bottom, 24)
+                    Label(copiedMessage, systemImage: "checkmark.circle.fill")
+                        .font(Typo.callout.weight(.semibold))
+                        .foregroundStyle(Brand.pureWhite)
+                        .symbolRenderingMode(.palette)
+                        .padding(.horizontal, Spacing.m)
+                        .padding(.vertical, Spacing.s)
+                        .background(Brand.deepIndigo, in: Capsule())
+                        .shadow(.raised)
+                        .padding(.bottom, Spacing.xl)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.spring(duration: 0.3), value: copiedMessage)
+            .animation(Motion.pop, value: copiedMessage)
         }
     }
 

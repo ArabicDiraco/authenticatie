@@ -13,6 +13,11 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 - Lock with Face ID, Touch ID or the device passcode
 - Dutch interface
 
+## Documentation
+
+- [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md): audit, architecture, data model, security design, API contracts and roadmap
+- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md): house style, design tokens and components
+
 ## Getting started
 
 1. Open `Authenticatie.xcodeproj` in Xcode 16 or later.
@@ -44,7 +49,8 @@ While `apiBaseURL` is `nil`:
 
 ```
 Authenticatie/
-├── AuthenticatieApp.swift      App entry point and lock handling
+├── AuthenticatieApp.swift      App entry point: splash, sign-in, lock
+├── DesignSystem/               House-style tokens, components and logo
 ├── Auth/                       Email sign-in: API client, dev stand-in, session
 ├── Models/Account.swift        Account model and otpauth:// parsing
 ├── Services/                   TOTP, Base32, Keychain, AccountStore, AppLock

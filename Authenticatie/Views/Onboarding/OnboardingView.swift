@@ -28,7 +28,7 @@ struct OnboardingView: View {
                 }
             }
         }
-        .tint(.brand)
+        .tint(Brand.interactive)
     }
 }
 
