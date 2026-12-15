@@ -24,13 +24,13 @@ struct BrandLogo: View {
                     .accessibilityHidden(true)
             }
             if showsWordmark {
-                Text("Authenticatié")
+                Text("AUTHENTIC")
                     .font(.system(size: Self.hasLogoAsset ? 28 : 34, weight: .bold))
-                    .tracking(0.5)
+                    .tracking(3)
                     .foregroundStyle(wordmarkColor)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Authenticatié")
+        .accessibilityLabel("AUTHENTIC")
     }
 }

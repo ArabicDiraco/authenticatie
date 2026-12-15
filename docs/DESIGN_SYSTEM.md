@@ -1,4 +1,4 @@
-# Authenticatié design system
+# AUTHENTIC design system
 
 The house style in code. All tokens live in `Authenticatie/DesignSystem/DesignSystem.swift` and the shared components in `Authenticatie/DesignSystem/Components.swift`. New screens use these instead of raw colours, fonts or numbers.
 
@@ -7,7 +7,7 @@ The house style in code. All tokens live in `Authenticatie/DesignSystem/DesignSy
 The official double-checkmark logo is the source of truth and is **never redrawn in code**.
 
 - Add the official file as an image set named **`BrandLogo`** in `Authenticatie/Assets.xcassets` (a PDF or SVG with "Preserve Vector Data" turned on, or PNGs at @1x, @2x and @3x).
-- `BrandLogo` (the view) shows it with clear space around it, above the "Authenticatié" wordmark. Until the file is added, only the wordmark is shown.
+- `BrandLogo` (the view) shows it with clear space around it, above the "AUTHENTIC" wordmark. Until the file is added, only the wordmark is shown.
 - The app icon (`AppIcon.appiconset/AppIcon.png`) is still the placeholder and should be replaced with the official mark on Deep Indigo.
 
 ## Colour

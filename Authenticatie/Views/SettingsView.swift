@@ -35,7 +35,7 @@ struct SettingsView: View {
                 }
 
                 Section("Over") {
-                    LabeledContent("App", value: "Authenticatié")
+                    LabeledContent("App", value: "AUTHENTIC")
                     LabeledContent("Uitgever", value: "Verificatie.nl")
                     LabeledContent("Versie", value: version)
                 }

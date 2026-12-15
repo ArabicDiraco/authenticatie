@@ -1,4 +1,4 @@
-# Authenticatié
+# AUTHENTIC
 
 An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (TOTP, RFC 6238) for two-factor authentication.
 
@@ -26,7 +26,8 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 
 | | |
 |---|---|
-| Display name | Authenticatié |
+| Display name | AUTHENTIC |
+| Xcode project / target | `Authenticatie` (internal name only) |
 | Bundle ID | `nl.verificatie.authenticatie` |
 | Minimum iOS | 17.0 |
 

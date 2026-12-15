@@ -33,7 +33,7 @@ struct ScannerSheet: View {
                     ContentUnavailableView {
                         Label("Camera niet beschikbaar", systemImage: "camera.slash")
                     } description: {
-                        Text("Geef Authenticatié toegang tot de camera in Instellingen, of voer de sleutel handmatig in.")
+                        Text("Geef AUTHENTIC toegang tot de camera in Instellingen, of voer de sleutel handmatig in.")
                     } actions: {
                         Button("Handmatig invoeren") { showingManualEntry = true }
                             .buttonStyle(.borderedProminent)

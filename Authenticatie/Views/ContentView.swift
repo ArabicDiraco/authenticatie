@@ -19,7 +19,7 @@ struct ContentView: View {
                 }
             }
             .background(Brand.background.ignoresSafeArea())
-            .navigationTitle("Authenticatié")
+            .navigationTitle("AUTHENTIC")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

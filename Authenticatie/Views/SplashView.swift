@@ -10,9 +10,15 @@ struct SplashView: View {
             Brand.deepIndigo.ignoresSafeArea()
 
             VStack(spacing: Spacing.xxl) {
-                BrandLogo()
-                    .scaleEffect(appeared ? 1 : 0.92)
-                    .opacity(appeared ? 1 : 0)
+                VStack(spacing: Spacing.s) {
+                    BrandLogo()
+                    Text("Verify. Trust. Secure.")
+                        .font(Typo.footnote.weight(.medium))
+                        .tracking(1)
+                        .foregroundStyle(Brand.electricGreen)
+                }
+                .scaleEffect(appeared ? 1 : 0.92)
+                .opacity(appeared ? 1 : 0)
 
                 // Three dots that brighten in turn.
                 HStack(spacing: Spacing.xs) {

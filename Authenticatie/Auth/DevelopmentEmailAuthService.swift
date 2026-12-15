@@ -19,7 +19,7 @@ actor DevelopmentEmailAuthService: EmailAuthService {
         let digits = String(Int.random(in: 0...999_999))
         let code = String(repeating: "0", count: 6 - digits.count) + digits
         pending[email.lowercased()] = PendingCode(code: code, expiresAt: .now.addingTimeInterval(600))
-        print("[Authenticatié DEV] Verification code for \(email): \(code)")
+        print("[AUTHENTIC DEV] Verification code for \(email): \(code)")
     }
 
     func verify(email: String, code: String) async throws -> AuthTokens {
