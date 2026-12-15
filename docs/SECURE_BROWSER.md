@@ -10,26 +10,26 @@ Only `https://` pages on these domains and their subdomains, on the default port
 
 | Country | Sites (allowed domain) |
 |---|---|
-| 🇳🇱 Netherlands | DigiD (digid.nl), MijnOverheid (overheid.nl), Belastingdienst, UWV, DUO, SVB, Rijksoverheid, eHerkenning |
-| 🇧🇪 Belgium | My Belgium / CSAM (belgium.be) |
-| 🇩🇪 Germany | BundID (id.bund.de only), ELSTER (elster.de) |
-| 🇫🇷 France | FranceConnect (franceconnect.gouv.fr), impots.gouv.fr |
-| 🇱🇺 Luxembourg | MyGuichet.lu (public.lu) |
-| 🇦🇹 Austria | oesterreich.gv.at (ID Austria) |
-| 🇪🇸 Spain | Cl@ve (clave.gob.es) |
-| 🇮🇹 Italy | Agenzia Entrate (agenziaentrate.gov.it), INPS (inps.it) |
-| 🇵🇹 Portugal | Autenticação.gov, ePortugal |
-| 🇮🇪 Ireland | MyGovID (mygovid.ie) |
-| 🇩🇰 Denmark | MitID (mitid.dk), borger.dk |
-| 🇸🇪 Sweden | Skatteverket |
-| 🇫🇮 Finland | Suomi.fi |
-| 🇪🇪 Estonia | eesti.ee |
-| 🇵🇱 Poland | gov.pl (incl. login.gov.pl) |
-| 🇨🇿 Czechia | Identita občana (identitaobcana.cz), Portál občana (gov.cz) |
-| 🇬🇷 Greece | gov.gr |
-| 🇪🇺 EU | EU Login (europa.eu) |
+| Netherlands | DigiD (digid.nl), MijnOverheid (overheid.nl), Belastingdienst, UWV, DUO, SVB, Rijksoverheid, eHerkenning |
+| Belgium | My Belgium / CSAM (belgium.be) |
+| Germany | BundID (id.bund.de only), ELSTER (elster.de) |
+| France | FranceConnect (franceconnect.gouv.fr), impots.gouv.fr |
+| Luxembourg | MyGuichet.lu (public.lu) |
+| Austria | oesterreich.gv.at (ID Austria) |
+| Spain | Cl@ve (clave.gob.es) |
+| Italy | Agenzia Entrate (agenziaentrate.gov.it), INPS (inps.it) |
+| Portugal | Autenticação.gov, ePortugal |
+| Ireland | MyGovID (mygovid.ie) |
+| Denmark | MitID (mitid.dk), borger.dk |
+| Sweden | Skatteverket |
+| Finland | Suomi.fi |
+| Estonia | eesti.ee |
+| Poland | gov.pl (incl. login.gov.pl) |
+| Czechia | Identita občana (identitaobcana.cz), Portál občana (gov.cz) |
+| Greece | gov.gr |
+| EU | EU Login (europa.eu) |
 
-The start page shows a country picker (the iPhone's region first, otherwise the Netherlands) and each site as a row with its logo (logo.dev, same as the rest of the app), name, short address and a "Log in" button. The address bar shows the site's logo, name and country while a page is open.
+The start page shows a country picker with drawn SVG flags (`brand/flags/`, no emoji) (the iPhone's region first, otherwise the Netherlands) and each site as a row with its logo (logo.dev, same as the rest of the app), name, short address and a "Log in" button. The address bar shows the site's logo, name and country while a page is open.
 
 **Sign-in apps:** when a government page hands sign-in to an app through an app link (a custom scheme, e.g. an ID app), the browser asks "Open the sign-in app?" first. Only links from an allowed page count; `http(s)`, `javascript:`, `file:`, `data:`, `tel:`, `mailto:` never do. If the app isn't installed, a message says so.
 

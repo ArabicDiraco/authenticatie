@@ -78,7 +78,7 @@ final class GovBrowserPolicyTests: XCTestCase {
 
     func testCountryNamesAreSearchable() {
         XCTAssertTrue(GovBrowserPolicy.matchingSites("germany").contains { $0.name == "BundID" })
-        XCTAssertEqual(GovBrowserPolicy.countries.first { $0.code == "NL" }?.flag, "\u{1F1F3}\u{1F1F1}")
+        XCTAssertEqual(GovBrowserPolicy.countries.first { $0.code == "NL" }?.flagAsset, "Flag-NL")
     }
 
     func testAddressBarFindsTheMostSpecificSite() {
