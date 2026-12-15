@@ -34,6 +34,70 @@ A single SwiftUI target with observable stores (`AuthSession`, `AccountStore`, `
 
 ---
 
+## 2a. Position in the Arabic Diraco ecosystem
+
+**Decision (owner):** AUTHENTIC stays a **separate iOS app**, but it is **exclusively part of the Arabic Diraco ecosystem**. It is Arabic Diraco's own security layer, in the same way banks have their own authentication apps, rather than a general-purpose authenticator for any website.
+
+```
+┌──────────────────────────────────────────┐
+│  ARABIC DIRACO                           │
+│  Banking & Financial Platform            │
+│  (accounts, payments, cards, web + app)  │
+└────────────────────┬─────────────────────┘
+                     │  OIDC (PKCE) for sign-in
+                     │  Approval API for payments & sensitive actions
+┌────────────────────▼─────────────────────┐
+│  AUTHENTIC                               │
+│  Identity & Authentication               │
+│  (iOS app + AUTHENTIC Platform backend)  │
+└────────────────────┬─────────────────────┘
+                     │  Signed with the device's Secure Enclave key,
+                     │  after Face ID / Touch ID
+┌────────────────────▼─────────────────────┐
+│  SECURE VERIFICATION                     │
+│  Face ID · OTP · Push · Transaction      │
+│  Approval                                │
+└──────────────────────────────────────────┘
+```
+
+### What this means
+
+| Topic | Consequence |
+|---|---|
+| **Who can use the app** | Only Arabic Diraco customers and employees. Activation requires an existing Arabic Diraco account (§2a.1), not just an email address |
+| **Relying parties** | Arabic Diraco's own apps and websites. The "developer cloud" (Phase 4) becomes **AUTHENTIC Connect for Arabic Diraco services**: first-party OIDC clients only, managed by Arabic Diraco. Opening it to third parties is a later, separate decision |
+| **Most important feature** | **Transaction approval** (§2a.2). It moves forward from "later" into Phase 3 |
+| **Third-party TOTP codes** | The existing authenticator for other services (Amazon, Slack, …) can stay as a convenience feature, but it is not the core. To be confirmed by the owner |
+| **Enterprise (Phase 5)** | Becomes Arabic Diraco's own back office: employee sign-in, roles, Control Center. Multi-tenant features for outside organisations are deferred |
+| **Billing (Phase 6)** | AUTHENTIC is free for Arabic Diraco customers; the FREE / PRO / BUSINESS / ENTERPRISE plans apply only if the platform is later offered to others |
+| **Regulation** | If Arabic Diraco offers payment accounts in the EU, PSD2 *strong customer authentication* (SCA) with *dynamic linking* applies, plus the EBA guidelines and DORA. The design below is built to meet those requirements; legal and compliance must confirm before launch. No compliance is claimed until then |
+
+### 2a.1 Activation (binding the app to a Diraco customer)
+
+1. The customer signs in to the Arabic Diraco app or website with their existing credentials.
+2. They choose "Activate AUTHENTIC". Diraco shows an **activation QR code**: a one-time, 5-minute token, bound to the customer ID.
+3. In AUTHENTIC, the customer verifies email (already built) and **phone (SMS code)**, then scans the QR code.
+4. The app creates a **Secure Enclave key pair** (Face ID required to use it) and sends the public key, App Attest assertion and APNs token to `POST /v1/devices/activate` along with the activation token.
+5. The server links the device to the Diraco customer ID. From now on, only this device can approve for this customer. Every other activated device is listed in Devices and can be removed.
+6. Reactivation on a new phone always goes through steps 1–5 again (or a bank-grade recovery: ID check in branch or video). A lost phone can be blocked from the Diraco app and by customer support.
+
+### 2a.2 Transaction approval (dynamic linking)
+
+When a customer makes a payment or another sensitive change (new payee, higher limit, new device) in Arabic Diraco:
+
+1. Diraco's backend calls `POST /v1/approvals` with the **exact details**: amount, currency, payee name and IBAN, and a description. It authenticates with its client credentials (mTLS).
+2. AUTHENTIC sends a push to the customer's activated device. The app fetches the request over its authenticated connection.
+3. The app shows **what the customer is approving**: "Pay €1,250.00 to J. de Vries, NL91 ABNA ••• 4300", plus the time and the device and location the payment was started from.
+4. **Approve** requires Face ID / Touch ID. The Secure Enclave key signs a canonical payload: `{approval_id, amount, currency, payee_iban, payee_name, nonce, timestamp, decision}`.
+5. The server verifies the signature and checks that the signed amount and payee **match the original request exactly** (dynamic linking). Any change to the payment invalidates the approval.
+6. Diraco receives the result through a signed webhook or by polling, and only then executes the payment.
+7. Requests expire after **5 minutes** for payments (60 seconds for sign-in). Number matching and the MFA-fatigue limits from §6 also apply.
+8. Every step is written to the hash-chained audit log, so a disputed payment can be traced back to the signed approval.
+
+**Fallback without push** (no network on the phone, or a desktop-only customer): the Diraco website shows a QR code containing the transaction details. AUTHENTIC scans it, shows the details, and after Face ID displays an **8-digit response code** derived from the signature and the transaction details. The customer types that code into the website. This also satisfies dynamic linking.
+
+---
+
 ## 2. Scope and principles
 
 The master prompt describes a multi-year platform: consumer app, authentication service, developer cloud, enterprise IAM, operations centre and billing. It is delivered in phases (§9); each phase ships working, tested software rather than mock-ups.
@@ -317,10 +381,11 @@ Full OpenAPI 3.1 is generated by the server at `/openapi/v1.json`. Summary:
 |---|---|---|
 | **1 — Architecture** (this document) | Audit, architecture, data model, threat model, API contracts, design system | Owner approves the blueprint and the tab navigation |
 | **2 — Core authentication** | ASP.NET Core solution; Identity + Authentication modules; email OTP live; token refresh/rotation; passkeys; recovery codes; iOS test target; app talks to the real server | Release build signs in against staging; all flows covered by tests |
-| **3 — Ecosystem** | Device registration (Secure Enclave), APNs, push approvals with number matching, sessions and revocation, activity history, SMS OTP; iOS tabs Home, Approvals, Devices | Push approval end-to-end on a real device |
-| **4 — Developer cloud** | OpenIddict OAuth 2.1 / OIDC, developer portal, applications, clients, API keys, webhooks, sandbox environment, Swift and JS SDKs | A sample web app signs in with "Sign in with AUTHENTIC" |
-| **5 — Enterprise** | Organisations, RBAC/ABAC, SAML 2.0, SCIM, org MFA policies, Control Center | Pilot organisation onboarded |
-| **6 — Commercial launch** | Billing provider integration, plans and entitlements, usage metering, invoices, monitoring, penetration test, production deployment | External pen-test findings resolved |
+| **3 — Arabic Diraco integration** | Activation with a Diraco account (§2a.1), SMS OTP, Secure Enclave device key, APNs, **sign-in push approval** and **transaction approval with dynamic linking** (§2a.2), QR fallback with response code, sessions and revocation, activity history; iOS tabs Home, Approvals, Devices | A test payment in Diraco staging is approved end-to-end on a real device, and tampering with the amount is rejected |
+| **4 — AUTHENTIC Connect (first-party)** | OpenIddict OAuth 2.1 / OIDC for Arabic Diraco's own apps and websites, client management for Diraco teams, webhooks, Swift and JS SDKs, sandbox | The Diraco app and website sign in through AUTHENTIC |
+| **5 — Diraco back office** | Employee sign-in, RBAC/ABAC, Control Center, fraud and incident management, audit reporting | Diraco operations team works in the Control Center |
+| **6 — Launch** | Compliance review (PSD2 SCA, DORA, GDPR), monitoring, external penetration test, production deployment | Compliance sign-off and pen-test findings resolved |
+| *Later (optional)* | Opening AUTHENTIC to third parties: developer portal, plans and billing, multi-tenant enterprise | Separate owner decision |
 
 ### Immediately next (start of Phase 2)
 
@@ -341,4 +406,7 @@ Full OpenAPI 3.1 is generated by the server at `/openapi/v1.json`. Summary:
 | Apple Developer team, APNs key (.p8), App Attest | Device signing and push |
 | Domain and hosting choice (EU region) | Staging and production API |
 | Email provider and SMS provider accounts | Sending codes |
-| Billing provider (for example Stripe or Mollie) | Phase 6 |
+| Arabic Diraco backend contact and staging environment | Activation and transaction approval (Phase 3) |
+| Whether third-party TOTP codes stay in the app | Scope of the Authenticator tab |
+| Publisher name in the App Store and app: Verificatie.nl or Arabic Diraco | Settings, lock screen, App Store listing, bundle ID |
+| Compliance / legal contact for PSD2 SCA and DORA | Launch (Phase 6) |
