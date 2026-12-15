@@ -2,6 +2,12 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Secure Browser: EU countries, logos, sign-in apps
+
+- 31 government sign-in sites in 17 EU countries + EU Login, picked by country; rows show logo, name, short URL and "Log in"; address bar shows the site's logo, name and country. Start page restyled like Home.
+- App links from an allowed government page (ID apps) open after the user confirms; the app-missing case shows a message.
+- `GovBrowserPolicyTests` extended to 9 tests and run with real Swift 6.0 (Docker on Linux): all pass. View and WebKit model not compiled (no Xcode). Third-party identity providers (itsme, BankID, SPID, banks) remain blocked until reviewed.
+
 ## 2026-12-15 — User identity platform, first increment (backend)
 
 - Own AUTHENTIC backend per the owner's direction (ASP.NET Core + PostgreSQL; OpenIddict planned for the protocols). New schema `profile`: field-encrypted profile (AES-256-GCM, user + field bound), append-only consents (DB trigger), deletion requests (one pending per user).

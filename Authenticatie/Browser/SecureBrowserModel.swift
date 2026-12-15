@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import WebKit
 
 /// One private browsing session for the Secure Browser.
@@ -23,6 +24,8 @@ final class SecureBrowserModel: NSObject {
     /// Shown as a banner when something was blocked.
     var notice: String?
     private(set) var setupFailed = false
+    /// An app link from a government page (e.g. "open the DigiD app"); the view asks before opening it.
+    var pendingAppLink: URL?
 
     private var observations: [NSKeyValueObservation] = []
     private var pending: URL?
@@ -95,6 +98,16 @@ final class SecureBrowserModel: NSObject {
         webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
+    /// Opens the confirmed app link with iOS. Nothing is passed besides the link the page created.
+    func openPendingAppLink() {
+        guard let url = pendingAppLink else { return }
+        pendingAppLink = nil
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            guard !opened else { return }
+            Task { @MainActor in self?.notice = "The app for this sign-in isn't installed on this iPhone." }
+        }
+    }
+
     func goBack() { webView?.goBack() }
     func goForward() { webView?.goForward() }
     func reload() { webView?.reload() }
@@ -129,6 +142,12 @@ extension SecureBrowserModel: WKNavigationDelegate, WKUIDelegate {
         if GovBrowserPolicy.isAllowed(url) {
             if action.shouldPerformDownload { notice = "Downloads are blocked in the Secure Browser."; return (.cancel, preferences) }
             return (.allow, preferences)
+        }
+        // A government page handing sign-in to an ID app: only from an allowed page, and the user confirms.
+        if GovBrowserPolicy.isAppLink(url), let source = action.sourceFrame.request.url ?? webView.url,
+           GovBrowserPolicy.isAllowed(source) {
+            pendingAppLink = url
+            return (.cancel, preferences)
         }
         if action.targetFrame?.isMainFrame ?? true {
             notice = "Blocked: \(url.host ?? url.scheme ?? "this link") is not a government sign-in site."

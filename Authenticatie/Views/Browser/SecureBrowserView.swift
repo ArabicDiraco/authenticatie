@@ -8,8 +8,7 @@ struct SecureBrowserView: View {
     @State private var model = SecureBrowserModel()
     @State private var query = ""
     @FocusState private var searchFocused: Bool
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.s), count: 4)
+    @State private var country = GovBrowserPolicy.defaultCountry
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,6 +36,12 @@ struct SecureBrowserView: View {
         .onDisappear { model.close() }
         .animation(Motion.screen, value: model.isOnStartPage)
         .animation(Motion.screen, value: model.notice)
+        .confirmationDialog("Open the sign-in app?", isPresented: appLinkBinding, titleVisibility: .visible) {
+            Button("Open app") { model.openPendingAppLink() }
+            Button("Cancel", role: .cancel) { model.pendingAppLink = nil }
+        } message: {
+            Text("\(model.currentURL?.host ?? "This government site") wants to open another app to finish signing in. Only continue if you started this sign-in.")
+        }
     }
 
     // MARK: - Start page
@@ -126,38 +131,89 @@ struct SecureBrowserView: View {
     }
 
     private var siteGrid: some View {
-        let sites = GovBrowserPolicy.matchingSites(query)
+        let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
+        let sites = searching ? GovBrowserPolicy.matchingSites(query) : GovBrowserPolicy.sites(in: country)
         return VStack(alignment: .leading, spacing: Spacing.s) {
-            SectionHeader(title: "Government sign-in")
+            SectionHeader(title: searching ? "Results" : "Government sign-in")
+            if !searching { countryPicker }
             if sites.isEmpty {
-                Text("No government site matches “\(query)”. Only the sites below can be opened here.")
+                Text("No government site matches “\(query)”. Only official government sign-in sites can be opened here.")
                     .font(Typo.footnote)
                     .foregroundStyle(Brand.textSecondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(sites.enumerated()), id: \.element.id) { index, site in
+                        if index > 0 { RowDivider(inset: 56) }
+                        siteRow(site, showCountry: searching)
+                    }
+                }
+                .padding(.horizontal, Spacing.m)
+                .background(Brand.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             }
-            LazyVGrid(columns: columns, alignment: .center, spacing: Spacing.m) {
-                ForEach(sites.isEmpty ? GovBrowserPolicy.sites : sites) { site in
-                    Button {
-                        searchFocused = false
-                        model.open(site.start)
-                    } label: {
-                        VStack(spacing: 6) {
-                            ServiceIcon(name: site.name, domain: site.domain, size: 54)
-                            Text(site.name)
-                                .font(Typo.caption.weight(.regular))
-                                .foregroundStyle(Brand.textPrimary)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.75)
-                                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var countryPicker: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.xs) {
+                ForEach(GovBrowserPolicy.countries) { c in
+                    let selected = c.code == country
+                    Button { country = c.code } label: {
+                        HStack(spacing: 6) {
+                            Text(c.flag)
+                            Text(c.name).font(Typo.footnote.weight(selected ? .semibold : .regular))
                         }
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, Spacing.s)
+                        .frame(height: 34)
+                        .foregroundStyle(selected ? Brand.onPrimary : Brand.textPrimary)
+                        .background(selected ? Brand.primary : Brand.card, in: Capsule())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint(site.detail)
-                    .disabled(model.setupFailed)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
+        .scrollClipDisabled()
+    }
+
+    private func siteRow(_ site: GovBrowserPolicy.Site, showCountry: Bool) -> some View {
+        Button {
+            searchFocused = false
+            model.open(site.start)
+        } label: {
+            HStack(spacing: Spacing.s) {
+                ServiceIcon(name: site.name, domain: site.domain, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(site.name)
+                        .font(Typo.callout.weight(.semibold))
+                        .foregroundStyle(Brand.textPrimary)
+                    HStack(spacing: 4) {
+                        Image(systemName: "lock.fill").font(.system(size: 9, weight: .semibold))
+                        Text(site.shortURL)
+                    }
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.successText)
+                    Text(showCountry ? "\(GovBrowserPolicy.countryNames[site.country] ?? site.country) · \(site.detail)" : site.detail)
+                        .font(Typo.caption.weight(.regular))
+                        .foregroundStyle(Brand.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: Spacing.xs)
+                Text("Log in")
+                    .font(Typo.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.onTonal)
+                    .padding(.horizontal, Spacing.s)
+                    .frame(height: 30)
+                    .background(Brand.tonal, in: Capsule())
+            }
+            .padding(.vertical, Spacing.s)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(site.name), \(site.shortURL)")
+        .accessibilityHint(site.detail)
+        .disabled(model.setupFailed)
     }
 
     private var protections: some View {
@@ -189,21 +245,34 @@ struct SecureBrowserView: View {
         }
     }
 
+    private var appLinkBinding: Binding<Bool> {
+        Binding(get: { model.pendingAppLink != nil }, set: { if !$0 { model.pendingAppLink = nil } })
+    }
+
     // MARK: - Page view
 
     private var addressBar: some View {
-        HStack(spacing: Spacing.s) {
-            Image(systemName: "lock.fill")
-                .font(.footnote)
-                .foregroundStyle(Brand.success)
+        let site = GovBrowserPolicy.site(forHost: model.currentURL?.host)
+        return HStack(spacing: Spacing.s) {
+            if let site {
+                ServiceIcon(name: site.name, domain: site.domain, size: 34)
+            }
             VStack(alignment: .leading, spacing: 0) {
-                Text(model.currentURL?.host ?? "")
-                    .font(Typo.footnote.weight(.semibold))
-                    .foregroundStyle(Brand.textPrimary)
-                    .lineLimit(1)
-                Text("Government site · private")
+                HStack(spacing: 4) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Brand.success)
+                    Text(model.currentURL?.host ?? "")
+                        .font(Typo.footnote.weight(.semibold))
+                        .foregroundStyle(Brand.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                }
+                Text(site.map { "\($0.name) · \(GovBrowserPolicy.countryNames[$0.country] ?? $0.country) · private" }
+                     ?? "Government site · private")
                     .font(.caption2)
                     .foregroundStyle(Brand.textSecondary)
+                    .lineLimit(1)
             }
             Spacer()
             Button { dismiss() } label: {

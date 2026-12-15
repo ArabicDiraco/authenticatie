@@ -27,6 +27,10 @@ Vulnerability scan: `dotnet list package --vulnerable --include-transitive` → 
 
 Manual smoke test (session 1): health, start 202, verify → tokens (ES256), `/v1/me`, reused code 410 — passed.
 
+## iOS — Secure Browser rules compiled and run on Linux
+
+`GovBrowserPolicy.swift` + `GovBrowserPolicyTests.swift` built as a Swift package in the official `swift:6.0-noble` Docker image: **9 passed, 0 failed** (2026-12-15). The rest of the iOS code (SwiftUI, WebKit, UIKit) needs Xcode and is still not compiled.
+
 ## iOS — **not run**
 
 There is no Mac/Xcode in this environment, so the app has **never been compiled** and `AuthenticatieTests` have **never run**.

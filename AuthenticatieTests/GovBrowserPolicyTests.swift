@@ -53,4 +53,49 @@ final class GovBrowserPolicyTests: XCTestCase {
         XCTAssertFalse(matches("https://evil.com/?u=https://digid.nl/"))
         XCTAssertFalse(matches("http://digid.nl/"))
     }
+
+    func testEUCountriesAreListedWithTheirOwnDomains() {
+        XCTAssertEqual(GovBrowserPolicy.countries.first?.code, "NL")
+        XCTAssertTrue(GovBrowserPolicy.countries.contains { $0.code == "DE" })
+        XCTAssertEqual(GovBrowserPolicy.countries.last?.code, "EU")
+        for country in GovBrowserPolicy.countries {
+            XCTAssertNotNil(GovBrowserPolicy.countryNames[country.code], country.code)
+            XCTAssertFalse(GovBrowserPolicy.sites(in: country.code).isEmpty, country.code)
+        }
+        for site in GovBrowserPolicy.sites {
+            // Every start page is itself allowed, so tapping a row always opens.
+            XCTAssertTrue(GovBrowserPolicy.isAllowed(site.start), site.name)
+            XCTAssertFalse(site.shortURL.hasPrefix("www."), site.name)
+        }
+        XCTAssertTrue(allowed("https://id.bund.de/de"))
+        XCTAssertTrue(allowed("https://franceconnect.gouv.fr/"))
+        XCTAssertTrue(allowed("https://login.gov.pl/"))
+        XCTAssertFalse(allowed("https://bund.de.example.com/"))
+        XCTAssertFalse(allowed("https://www.bund.de/"))  // only id.bund.de is listed
+        XCTAssertEqual(GovBrowserPolicy.sites(in: "NL").first?.shortURL, "digid.nl")
+        XCTAssertEqual(Set(GovBrowserPolicy.allowedDomains).count, GovBrowserPolicy.allowedDomains.count)
+    }
+
+    func testCountryNamesAreSearchable() {
+        XCTAssertTrue(GovBrowserPolicy.matchingSites("germany").contains { $0.name == "BundID" })
+        XCTAssertEqual(GovBrowserPolicy.countries.first { $0.code == "NL" }?.flag, "\u{1F1F3}\u{1F1F1}")
+    }
+
+    func testAddressBarFindsTheMostSpecificSite() {
+        XCTAssertEqual(GovBrowserPolicy.site(forHost: "www.digid.nl")?.name, "DigiD")
+        XCTAssertEqual(GovBrowserPolicy.site(forHost: "mijn.overheid.nl")?.name, "MijnOverheid")
+        XCTAssertEqual(GovBrowserPolicy.site(forHost: "eid.oesterreich.gv.at")?.country, "AT")
+        XCTAssertNil(GovBrowserPolicy.site(forHost: "evil.com"))
+        XCTAssertNil(GovBrowserPolicy.site(forHost: nil))
+    }
+
+    func testOnlyCustomSchemesCountAsAppLinks() {
+        XCTAssertTrue(GovBrowserPolicy.isAppLink(URL(string: "digid-app://login?code=1")!))
+        XCTAssertTrue(GovBrowserPolicy.isAppLink(URL(string: "mitid://auth")!))
+        XCTAssertFalse(GovBrowserPolicy.isAppLink(URL(string: "https://evil.com")!))
+        XCTAssertFalse(GovBrowserPolicy.isAppLink(URL(string: "http://digid.nl")!))
+        XCTAssertFalse(GovBrowserPolicy.isAppLink(URL(string: "javascript:alert(1)")!))
+        XCTAssertFalse(GovBrowserPolicy.isAppLink(URL(string: "file:///etc/passwd")!))
+        XCTAssertFalse(GovBrowserPolicy.isAppLink(URL(string: "tel:+31600000000")!))
+    }
 }
