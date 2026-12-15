@@ -64,12 +64,24 @@ final class LoginApprovalTests: XCTestCase {
     }
 
     func testServiceLogoDomains() {
+        // Every mapped domain was checked live against logo.dev (tools/check_logos.py).
         XCTAssertEqual(ServiceLogos.domain(for: "GitHub"), "github.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "GitHub, Inc."), "github.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Microsoft account"), "microsoft.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Amazon Web Services"), "aws.amazon.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Nintendo Account"), "nintendo.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Adobe ID"), "adobe.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Battle.net"), "battle.net")
         XCTAssertEqual(ServiceLogos.domain(for: "Arabic Diraco"), "diraco.com")
-        XCTAssertEqual(ServiceLogos.domain(for: "mail.example.org"), "mail.example.org")
-        XCTAssertEqual(ServiceLogos.domain(for: "Acme Corp"), "acmecorp.com")
-        XCTAssertNil(ServiceLogos.domain(for: "me@example.com"))
+        XCTAssertEqual(ServiceLogos.domain(for: "https://www.github.com/login"), "github.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "accounts.google.com"), "accounts.google.com")
+        XCTAssertEqual(ServiceLogos.domain(for: "Acme Corp"), "acme.com")
+        // Only the account e-mail: the company's domain, never a mail provider.
+        XCTAssertEqual(ServiceLogos.domain(for: "jan@acme-corp.nl"), "acme-corp.nl")
+        XCTAssertNil(ServiceLogos.domain(for: "me@gmail.com"))
         XCTAssertNil(ServiceLogos.domain(for: " "))
+        XCTAssertGreaterThan(ServiceLogos.known.count, 150, "ServiceDomains.json must be in the app bundle")
+        XCTAssertEqual(ServiceLogos.bundledLogos["authic.org"], "BrandAuthentic")
     }
 
     private func decode(transaction: String) throws -> LoginRequestDetails {

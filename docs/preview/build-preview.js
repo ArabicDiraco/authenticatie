@@ -90,6 +90,12 @@ const sect = (title, rows) => `<div class="sect">${title}</div>${cardBox(rows.jo
 const srow = (icon, title, { cap, capColor = c.successText, value, chevron = false, toggle } = {}) =>
   `<div class="srow">${icon}<div style="flex:1"><div style="font-size:15px">${title}</div>${cap ? `<div class="cap" style="color:${capColor}">${cap}</div>` : ''}</div>${value ? `<span style="color:${c.text2};font-size:12px;white-space:nowrap">${value}</span>` : ''}${toggle !== undefined ? `<div class="toggle ${toggle ? 'on' : ''}"><div></div></div>` : ''}${chevron ? chev : ''}</div>`;
 const btn = (t, style = 'primary') => `<div class="btn ${style}">${t}</div>`;
+// Service logo from logo.dev (fetch-logos.js), on a white tile as in the app; letter tile if not fetched.
+const logoCache = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '.logo-cache.json'), 'utf8')); } catch { return {}; } })();
+const brandIcon = (() => { try { return 'data:image/png;base64,' + fs.readFileSync(path.join(repo, 'Authenticatie/Assets.xcassets/BrandAuthentic.imageset/BrandAuthentic.png')).toString('base64'); } catch { return null; } })();
+const logo = (domain, l, s = 30) => logoCache[domain]
+  ? `<div class="mono" style="width:${s}px;height:${s}px;background:#fff;overflow:hidden"><img src="${logoCache[domain]}" style="width:${Math.round(s * .72)}px;height:${Math.round(s * .72)}px;object-fit:contain"></div>`
+  : mono(l, s);
 const mono = (l, s = 30) => `<div class="mono" style="width:${s}px;height:${s}px;font-size:${s * .45}px">${l}</div>`;
 const capOk = t => `${ic.checkCircle(c.success, 13)} ${t}`;
 const ring = (pct, s, inner, col = c.primary, w = 5) => {
@@ -103,15 +109,15 @@ const home = phone('Home (Dashboard)', `<div style="padding:4px 16px 120px">
   <div style="font-size:21px;font-weight:600;margin-bottom:12px">Good morning</div>
   ${cardBox(`<div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div>`)}
   ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Security Health</div>${chev}</div><div class="row" style="gap:16px;margin-top:10px">${ring(.75, 62, '<b style="font-size:15px">75%</b>')}<div class="bul">${[['Biometrics active', 1], ['Two-factor enabled', 1], ['Email verified', 1], ['Verify your identity', 0]].map(([t, d]) => `<div class="row" style="gap:7px">${ic.dot(d ? c.success : c.sep, 7)}<span style="color:${d ? c.text2 : c.text}">${t}</span></div>`).join('')}</div></div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Connected Accounts</div>${chev}</div><div class="row" style="gap:7px;margin:10px 0 6px">${['G', 'G', 'S', 'F'].map(l => mono(l)).join('')}</div><div class="s">4 accounts linked</div>`)}
+  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Connected Accounts</div>${chev}</div><div class="row" style="gap:7px;margin:10px 0 6px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div><div class="s">4 accounts linked</div>`)}
   ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Recent Activity</div>${chev}</div>${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
   ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Trusted Devices</div>${chev}</div>${[[ic.phone(c.text2, 16), 'iPhone (This device)'], [ic.laptop(c.text2), 'iPad']].map(([f, t]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f}<span>${t}</span></div>`).join('')}`)}
 </div>`, { tab: 'Home' });
 
-const totp = (l, n, e, code, sec) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${mono(l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
+const totp = (l, n, e, code, sec, d) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${logo(d, l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
 const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div style="font-size:30px;font-weight:700;margin:10px 0 12px">Authenticator</div>
   <div class="search">${ic.search(c.text2)}<span>Search accounts…</span></div>
-  ${totp('G', 'GitHub', 'name@example.com', '482 915', 19)}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19)}${totp('S', 'Slack', 'name@example.com', '194 835', 19)}${totp('F', 'Figma', 'name@example.com', '602 489', 19)}
+  ${totp('G', 'GitHub', 'name@example.com', '482 915', 19, 'github.com')}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19, 'google.com')}${totp('S', 'Slack', 'name@example.com', '194 835', 19, 'slack.com')}${totp('F', 'Figma', 'name@example.com', '602 489', 19, 'figma.com')}
   ${btn(`${ic.plus(c.text, 15)}&nbsp; Add account`, 'outline')}</div>`, { tab: 'Authenticator' });
 
 const approvalScreen = `${nav('Security Approval')}<div style="padding:14px 16px">

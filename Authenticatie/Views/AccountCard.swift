@@ -99,7 +99,9 @@ struct ServiceIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .background(Brand.surface, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        // Logos sit on white in light AND dark mode: many are black (GitHub, X, Apple) and would vanish on dark.
+        .background(logo != nil && logosEnabled ? Color.white : Brand.surface,
+                    in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                 .strokeBorder(Brand.separator, lineWidth: 1)

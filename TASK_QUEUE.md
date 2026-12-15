@@ -27,6 +27,10 @@
 - [x] iOS: jailbreak/hooking heuristics (payments blocked), codes hidden during screen recording, scam warning on payments.
 - [x] `docs/BANK_GRADE_SECURITY.md`: PSD2 RTS, MASVS L2+R, DORA mapping and the owner's list. 88 backend tests.
 
+## Done (session 5: logos)
+
+- [x] Logos: 200+ issuer names in `Resources/ServiceDomains.json`, every domain checked live against logo.dev (179/181; diraco.com and authic.org have none → bundled `BrandAuthentic`, slot `BrandDiraco`). Smarter name matching ("GitHub, Inc.", "Microsoft account", URLs, company e-mail). White logo tile in dark mode. Network errors no longer hide a logo until restart. `tools/check_logos.py`.
+
 ## Next (in order)
 
 1. [ ] **Compile the iOS app in Xcode 26** and run `AuthenticatieTests` (blocked here: no Mac).
