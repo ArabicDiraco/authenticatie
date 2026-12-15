@@ -4,7 +4,7 @@ import UIKit
 /// Screen 2: "Verify your email" — enter the 6-digit code that was emailed.
 struct CodeEntryView: View {
     let email: String
-    var onVerified: (AuthTokens) -> Void
+    var onVerified: (EmailVerification) -> Void
 
     @Environment(AuthSession.self) private var session
     @Environment(\.openURL) private var openURL
@@ -129,9 +129,9 @@ struct CodeEntryView: View {
         Task {
             defer { isVerifying = false }
             do {
-                let tokens = try await session.service.verify(email: email, code: code)
+                let result = try await session.service.verify(email: email, code: code)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                onVerified(tokens)
+                onVerified(result)
             } catch {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
                 errorMessage = (error as? EmailAuthError)?.errorDescription ?? EmailAuthError.server.errorDescription

@@ -1,3 +1,5 @@
+using Authentic.Api.Passkeys;
+using System.Text.Json;
 using System.Data;
 using System.Security.Claims;
 using Authentic.Api.Audit;
@@ -12,7 +14,10 @@ namespace Authentic.Api.Auth;
 public sealed record EmailStartRequest(string? Email, bool PreferEmailContact);
 public sealed record EmailVerifyRequest(string? Email, string? Code);
 public sealed record RefreshRequest(string? RefreshToken);
-public sealed record TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn, string TokenType = "Bearer");
+public sealed record TokenResponse(string AccessToken, string RefreshToken, int ExpiresIn, string TokenType = "Bearer",
+    bool PasskeySetupRequired = false);
+/// <summary>The email code was right and the account has a passkey: sign-in finishes at /v1/auth/passkey.</summary>
+public sealed record PasskeyRequiredResponse(Guid Ticket, System.Text.Json.JsonElement Options, string Status = "passkey_required");
 public sealed record MeResponse(Guid UserId, string? Email, Guid SessionId);
 
 /// <summary>
@@ -105,7 +110,8 @@ public static class AuthEndpoints
     // POST /v1/auth/email/verify
     private static async Task<IResult> VerifyEmail(
         EmailVerifyRequest request, HttpContext http, AuthenticDbContext db, AuthKeys keys,
-        IOptions<AuthOptions> options, TokenService tokens, AuditLog audit, TimeProvider time, CancellationToken ct)
+        IOptions<AuthOptions> options, TokenService tokens, AuditLog audit, PasskeyService passkeys, TimeProvider time,
+        CancellationToken ct)
     {
         var o = options.Value;
         var normalized = AuthCrypto.NormalizeEmail(request.Email);
@@ -185,22 +191,41 @@ public static class AuthEndpoints
             return Problems.Of(403, "account_blocked", "This account is blocked. Contact support.");
         }
 
-        var session = new Session
+        // Second factor: an account with a passkey only gets a session after the passkey answers.
+        if (!isNewUser && await db.Passkeys.AnyAsync(p => p.UserId == emailRow.UserId && p.RevokedAt == null, ct))
         {
-            Id = Guid.NewGuid(), UserId = emailRow.UserId, CreatedAt = now, LastSeenAt = now,
-            Ip = ip, UserAgent = Truncate(http.Request.Headers.UserAgent.ToString(), 512),
-        };
-        db.Sessions.Add(session);
-        var refresh = NewRefreshToken(session.Id, Guid.NewGuid(), parentId: null, now, o);
-        db.RefreshTokens.Add(refresh.Entity);
+            var ticket = await passkeys.CreateSignInCeremonyAsync(emailRow.UserId, ip, now, ct);
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("auth.email.verified", emailRow.UserId, ip: ip,
+                details: new { next = "passkey" }, ct: ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(new PasskeyRequiredResponse(ticket.Id, JsonSerializer.Deserialize<JsonElement>(ticket.OptionsJson)));
+        }
+
+        var (session, response) = CreateSession(db, tokens, emailRow.UserId, http, now, o, passkeySetupRequired: true);
         await db.SaveChangesAsync(ct);
 
         await audit.AppendAsync(isNewUser ? "user.created" : "auth.email.verified", emailRow.UserId, session.Id, ip, ct: ct);
         await audit.AppendAsync("session.created", emailRow.UserId, session.Id, ip, ct: ct);
         await tx.CommitAsync(ct);
 
-        return Results.Ok(new TokenResponse(tokens.CreateAccessToken(emailRow.UserId, session.Id), refresh.Token,
-            (int)o.AccessTokenLifetime.TotalSeconds));
+        return Results.Ok(response);
+    }
+
+    /// <summary>A new session with its first refresh token. The caller saves, audits and commits.</summary>
+    internal static (Session Session, TokenResponse Response) CreateSession(AuthenticDbContext db, TokenService tokens,
+        Guid userId, HttpContext http, DateTimeOffset now, AuthOptions o, bool passkeySetupRequired)
+    {
+        var session = new Session
+        {
+            Id = Guid.NewGuid(), UserId = userId, CreatedAt = now, LastSeenAt = now,
+            Ip = ClientIp(http), UserAgent = Truncate(http.Request.Headers.UserAgent.ToString(), 512),
+        };
+        db.Sessions.Add(session);
+        var refresh = NewRefreshToken(session.Id, Guid.NewGuid(), parentId: null, now, o);
+        db.RefreshTokens.Add(refresh.Entity);
+        return (session, new TokenResponse(tokens.CreateAccessToken(userId, session.Id), refresh.Token,
+            (int)o.AccessTokenLifetime.TotalSeconds, PasskeySetupRequired: passkeySetupRequired));
     }
 
     // POST /v1/auth/token/refresh

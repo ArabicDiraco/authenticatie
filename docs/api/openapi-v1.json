@@ -122,6 +122,29 @@
                 }
             }
         },
+        "/v1/auth/passkey": {
+            "post": {
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Second sign-in step: answer the passkey challenge from /v1/auth/email/verify",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasskeySignInRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
         "/v1/auth/email/start": {
             "post": {
                 "tags": [
@@ -832,6 +855,79 @@
                 }
             }
         },
+        "/v1/passkeys/register/options": {
+            "post": {
+                "tags": [
+                    "Passkeys"
+                ],
+                "summary": "Start creating a passkey for this account",
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/v1/passkeys/register": {
+            "post": {
+                "tags": [
+                    "Passkeys"
+                ],
+                "summary": "Store the new passkey",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PasskeyRegisterRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/v1/passkeys": {
+            "get": {
+                "tags": [
+                    "Passkeys"
+                ],
+                "summary": "This account's passkeys",
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
+        "/v1/passkeys/{id}": {
+            "delete": {
+                "tags": [
+                    "Passkeys"
+                ],
+                "summary": "Remove a passkey (never the last one)",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    }
+                }
+            }
+        },
         "/health": {
             "get": {
                 "tags": [
@@ -875,6 +971,231 @@
                     }
                 },
                 "additionalProperties": false
+            },
+            "AssertionResponse": {
+                "required": [
+                    "authenticatorData",
+                    "clientDataJSON",
+                    "signature"
+                ],
+                "type": "object",
+                "properties": {
+                    "authenticatorData": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "signature": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "clientDataJSON": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "userHandle": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AttestationResponse": {
+                "required": [
+                    "attestationObject",
+                    "clientDataJSON",
+                    "transports"
+                ],
+                "type": "object",
+                "properties": {
+                    "attestationObject": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "clientDataJSON": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "transports": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AuthenticatorTransport"
+                        }
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticationExtensionsClientOutputs": {
+                "type": "object",
+                "properties": {
+                    "example.extension.bool": {
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "appid": {
+                        "type": "boolean"
+                    },
+                    "exts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "nullable": true
+                    },
+                    "uvm": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "format": "int64"
+                            }
+                        },
+                        "nullable": true
+                    },
+                    "credProps": {
+                        "$ref": "#/components/schemas/CredentialPropertiesOutput"
+                    },
+                    "prf": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsPRFOutputs"
+                    },
+                    "largeBlob": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsLargeBlobOutputs"
+                    },
+                    "credProtect": {
+                        "$ref": "#/components/schemas/CredentialProtectionPolicy"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticationExtensionsLargeBlobOutputs": {
+                "type": "object",
+                "properties": {
+                    "supported": {
+                        "type": "boolean"
+                    },
+                    "blob": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "written": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticationExtensionsPRFOutputs": {
+                "type": "object",
+                "properties": {
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "results": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsPRFValues"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticationExtensionsPRFValues": {
+                "required": [
+                    "first"
+                ],
+                "type": "object",
+                "properties": {
+                    "first": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    },
+                    "second": {
+                        "type": "string",
+                        "format": "byte",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticatorAssertionRawResponse": {
+                "required": [
+                    "clientExtensionResults",
+                    "id",
+                    "rawId",
+                    "type"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "minLength": 1,
+                        "type": "string"
+                    },
+                    "rawId": {
+                        "type": "string",
+                        "format": "byte"
+                    },
+                    "response": {
+                        "$ref": "#/components/schemas/AssertionResponse"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/PublicKeyCredentialType"
+                    },
+                    "extensions": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsClientOutputs"
+                    },
+                    "clientExtensionResults": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsClientOutputs"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticatorAttestationRawResponse": {
+                "required": [
+                    "clientExtensionResults",
+                    "id",
+                    "rawId",
+                    "response",
+                    "type"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "minLength": 1,
+                        "type": "string"
+                    },
+                    "rawId": {
+                        "type": "string",
+                        "format": "byte"
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/PublicKeyCredentialType"
+                    },
+                    "response": {
+                        "$ref": "#/components/schemas/AttestationResponse"
+                    },
+                    "extensions": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsClientOutputs"
+                    },
+                    "clientExtensionResults": {
+                        "$ref": "#/components/schemas/AuthenticationExtensionsClientOutputs"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AuthenticatorTransport": {
+                "enum": [
+                    "usb",
+                    "nfc",
+                    "ble",
+                    "smart-card",
+                    "hybrid",
+                    "internal"
+                ],
+                "type": "string"
             },
             "ClaimBody": {
                 "type": "object",
@@ -939,6 +1260,27 @@
                     }
                 },
                 "additionalProperties": false
+            },
+            "CredentialPropertiesOutput": {
+                "type": "object",
+                "properties": {
+                    "rk": {
+                        "type": "boolean"
+                    },
+                    "authenticatorDisplayName": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "CredentialProtectionPolicy": {
+                "enum": [
+                    "userVerificationOptional",
+                    "userVerificationOptionalWithCredentialIDList",
+                    "userVerificationRequired"
+                ],
+                "type": "string"
             },
             "DecisionBody": {
                 "type": "object",
@@ -1166,6 +1508,36 @@
                 },
                 "additionalProperties": false
             },
+            "PasskeyRegisterRequest": {
+                "type": "object",
+                "properties": {
+                    "ceremonyId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "credential": {
+                        "$ref": "#/components/schemas/AuthenticatorAttestationRawResponse"
+                    },
+                    "name": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "PasskeySignInRequest": {
+                "type": "object",
+                "properties": {
+                    "ticket": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "credential": {
+                        "$ref": "#/components/schemas/AuthenticatorAssertionRawResponse"
+                    }
+                },
+                "additionalProperties": false
+            },
             "ProblemDetails": {
                 "type": "object",
                 "properties": {
@@ -1192,6 +1564,13 @@
                     }
                 },
                 "additionalProperties": {}
+            },
+            "PublicKeyCredentialType": {
+                "enum": [
+                    "public-key",
+                    "invalid"
+                ],
+                "type": "string"
             },
             "RefreshRequest": {
                 "type": "object",
@@ -1296,6 +1675,9 @@
                     "tokenType": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "passkeySetupRequired": {
+                        "type": "boolean"
                     }
                 },
                 "additionalProperties": false

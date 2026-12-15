@@ -269,10 +269,28 @@ const share = phone('Share data (OpenID4VP)', `${nav('Share data', 'EU Digital I
   <div class="sect">Driving licence (mDL)</div>${cardBox([['Family name', 'Required'], ['Driving privileges', 'Required'], ['Portrait', 1], ['Age over 21', 0]].map(([t, r]) => `<div class="row" style="justify-content:space-between;min-height:42px"><span>${t}</span>${typeof r === 'string' ? `<span class="s">${r}</span>` : tg(r)}</div>`).join('<div class="div"></div>'), '2px 16px')}
   <div style="position:absolute;left:16px;right:16px;bottom:30px">${btn('Share with Face ID')}${btn("Don't share", 'outline')}</div></div>`, { page: c.bg });
 
+// Sign-in: welcome → email → code → passkey (Views/Onboarding). The app shows only the wordmark until
+// the official symbol file is supplied, so the mockup does too.
+const wordOnly = h => fs.readFileSync(path.join(repo, 'brand/wordmark/Wordmark-Indigo.svg'), 'utf8')
+  .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${c.primary}"`)
+  .replace(/width="[^"]+" height="[^"]+"/, `height="${h}" style="display:block;margin:0 auto"`);
+const bottom = inner => `<div style="position:absolute;left:20px;right:20px;bottom:30px">${inner}</div>`;
+const welcome = phone('Welcome', `<div style="height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:80px">${wordOnly(30)}<div class="s" style="margin-top:12px">Your secure sign-in for Diraco</div></div>
+  ${bottom(`${btn('Sign in')}<div class="s" style="text-align:center;font-size:11px;margin-top:14px;padding:0 14px">By signing in, you accept our <b style="color:${c.text}">Terms of Use</b> and <b style="color:${c.text}">Privacy Policy</b>.</div>`)}`);
+const field = (t, ph) => `<div class="card" style="padding:14px 16px;margin-top:16px"><span style="${ph ? `color:${c.text2}` : ''}">${t}</span></div>`;
+const emailStep = phone('Email', `${nav('')}<div style="padding:6px 20px">${wordOnly(16).replace('margin:0 auto', 'margin:0')}<div style="font-size:26px;font-weight:700;margin-top:22px">Let’s verify your email</div><div class="s" style="margin-top:22px">Your email</div>${field('sam@example.com').replace('margin-top:16px', 'margin-top:6px')}</div>${bottom(btn('Continue'))}`);
+const box = d => `<div style="width:42px;height:52px;border-radius:12px;background:${c.card};display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600">${d}</div>`;
+const codeStep = phone('Email code', `${nav('')}<div style="padding:6px 20px"><div style="font-size:26px;font-weight:700">Verify your email</div><div class="s" style="margin-top:6px">Please check your inbox and enter the 6-digit code we’ve just sent to:</div><div class="b" style="margin-top:4px">sam@example.com</div><div class="row" style="gap:8px;margin-top:22px">${['4', '8', '2', '9', '1', '3'].map(box).join('')}</div><div style="color:${c.text2};font-size:13px;font-weight:600;margin-top:18px">Resend a new code in 42s</div></div>`);
+const keyIcon = `<div style="width:104px;height:104px;border-radius:50%;background:${c.tonal};display:flex;align-items:center;justify-content:center;margin:0 auto"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="${c.primary}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 9-5.2"/><circle cx="17" cy="15" r="2.5"/><path d="M17 17.5V22M17 20h2"/></svg></div>`;
+const keyStep = (label, t, m, b) => phone(label, `<div style="height:600px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:0 28px">${keyIcon}<div style="font-size:22px;font-weight:600;margin-top:28px">${t}</div><div class="s" style="margin-top:6px">${m}</div><div class="b" style="margin-top:12px">sam@example.com</div></div>${bottom(btn(b))}`);
+const passkeyCreate = keyStep('Passkey: first sign-in', 'Create your passkey', 'From now on you sign in with your email code and this passkey. It stays on your device, protected by Face ID.', 'Create passkey');
+const passkeyUse = keyStep('Passkey: every sign-in after', 'Confirm with your passkey', 'Your email code is correct. Use your passkey to finish signing in.', 'Use passkey');
+
 const sheets = [
   ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Log in with AUTHENTIC &amp; Verification', [home, auth, approval, lock])],
   ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
   ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
+  ['AUTHENTIC-signin-preview.png', sheet('Sign in: email, email code, passkey', [welcome, emailStep, codeStep, passkeyCreate, passkeyUse])],
   ['AUTHENTIC-wallet-preview.png', sheet('EU Digital Identity Wallet', [euWallet, share])],
 ];
 

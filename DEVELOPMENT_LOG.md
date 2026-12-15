@@ -2,6 +2,13 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Welcome screen and passkey sign-in
+
+- New first screen: clean white, AUTHENTIC logo, "Sign in", Terms of Use / Privacy Policy footer (own branding, not the GitHub concept's).
+- Sign-in is now email → email code → passkey. The first sign-in creates a passkey; after that the email code alone gives no session.
+- Server: Fido2NetLib 4.3.3 (MIT), tables `auth.passkeys` and `auth.passkey_ceremonies`, `POST /v1/auth/passkey`, `/v1/passkeys` (create, list, remove; last one can't be removed). 8 new tests with a software authenticator; 2 mutation checks (one gap found and closed). Full suite 96 passed. OpenAPI regenerated, SBOM updated, no vulnerable packages.
+- iOS: `PasskeyAuthenticator` (AuthenticationServices), `WelcomeView`, `PasskeyStepView`, new onboarding path, `PasskeyChallengeTests`. Syntax-checked only; needs the paid team's associated domain and the AASA file (templates in `docs/templates/`).
+
 ## 2026-12-15 — Diro style and EU Digital Identity Wallet
 
 - Restyled to match the Diro app: Diro palette, capsule buttons, borderless grey cards, large left titles, Diro-style Home (blue gradient header, security score, quick actions).

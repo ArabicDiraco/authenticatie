@@ -27,5 +27,6 @@ Nothing below may be done without the owner's explicit approval where it costs m
 - [ ] Apple team, bundle ID decision, publisher name
 - [ ] Official logo symbol and final app icon
 - [ ] Privacy policy and nutrition labels (email, device info, IP in security log)
-- [ ] Associated domains file on authic.org (when passkeys ship)
+- [ ] Passkeys (docs/PASSKEYS.md): Associated Domains `webcredentials:authic.org` on the paid team; AASA file live on authic.org; create + sign in tested on a real iPhone; recovery flow decided
+- [ ] Terms of Use and Privacy Policy published at authic.org/terms and authic.org/privacy (linked from the welcome screen)
 - [ ] DPIA before any identity-document or biometric processing

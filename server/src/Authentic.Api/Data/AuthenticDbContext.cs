@@ -1,4 +1,5 @@
 using Authentic.Api.Approvals;
+using Authentic.Api.Passkeys;
 using Authentic.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,8 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<VerificationCheck> VerificationChecks => Set<VerificationCheck>();
     public DbSet<DeviceKey> DeviceKeys => Set<DeviceKey>();
     public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
+    public DbSet<Passkey> Passkeys => Set<Passkey>();
+    public DbSet<PasskeyCeremony> PasskeyCeremonies => Set<PasskeyCeremony>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -105,6 +108,25 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.HasIndex(x => x.PublicKey).IsUnique();
             e.HasIndex(x => x.SessionId);
             e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<Passkey>(e =>
+        {
+            e.ToTable("passkeys", "auth");
+            e.Property(x => x.CredentialId).HasMaxLength(1023);
+            e.Property(x => x.PublicKey).HasMaxLength(1024);
+            e.Property(x => x.Transports).HasMaxLength(100);
+            e.Property(x => x.Name).HasMaxLength(64);
+            e.HasIndex(x => x.CredentialId).IsUnique();
+            e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<PasskeyCeremony>(e =>
+        {
+            e.ToTable("passkey_ceremonies", "auth");
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
 
         b.Entity<LoginRequest>(e =>

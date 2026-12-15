@@ -49,7 +49,35 @@ Rules: codes are valid 10 minutes; a new code invalidates the previous one; code
 | 410 | `code_expired` | No live code: expired, already used, replaced or locked |
 | 429 | `too_many_attempts` | 5th wrong attempt; the code is now invalid |
 
-Creates the account on first verification. Each verification creates a new session.
+Creates the account on first verification.
+
+- **No passkey yet** (new account or never set up): **200** with tokens and `"passkeySetupRequired": true`. The app must create a passkey now.
+- **Account has a passkey:** **200** without a session:
+
+```json
+{ "status": "passkey_required", "ticket": "3f2c…", "options": { "challenge": "…", "rpId": "authic.org", "allowCredentials": [ … ], "userVerification": "required" } }
+```
+
+### `POST /v1/auth/passkey`
+
+Second factor. `{ "ticket": "3f2c…", "credential": { WebAuthn assertion JSON } }` → **200** tokens.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 401 | `passkey_failed` | Wrong passkey, no user verification, or replayed counter (counts as an attempt) |
+| 410 | `passkey_ticket_expired` | Ticket used, expired (5 min) or burned |
+| 429 | `too_many_attempts` | 3rd wrong answer; the ticket is burned, start again with the email |
+
+## Passkeys (Bearer token)
+
+| Endpoint | Result |
+|---|---|
+| `POST /v1/passkeys/register/options` | `{ ceremonyId, options }` (WebAuthn creation options). 409 `too_many_passkeys` at 10 |
+| `POST /v1/passkeys/register` `{ ceremonyId, credential, name }` | 201 passkey. 410 `passkey_ceremony_expired` (other session or expired), 400 `passkey_invalid` |
+| `GET /v1/passkeys` | `[{ id, name, createdAt, lastUsedAt, isSynced }]` |
+| `DELETE /v1/passkeys/{id}` | 204. 409 `last_passkey` |
+
+See `docs/PASSKEYS.md`.
 
 ## Tokens
 

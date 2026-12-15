@@ -66,14 +66,19 @@ Direct dependencies:
 | Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | PostgreSQL |
 | Swashbuckle.AspNetCore | 6.9.0 | MIT |
 | QRCoder (QR code SVG for login requests) | 1.6.0 | MIT |
+| Fido2 (passkeys / WebAuthn, fido2-net-lib) | 4.3.3 | MIT |
 | Microsoft.EntityFrameworkCore.Design (build-time only, PrivateAssets) | 8.0.11 | MIT |
 
-Transitive dependencies (resolved):
+Transitive dependencies (resolved; Fido2 4.3.3 raised Microsoft.Extensions.* to 9.0.0 and Microsoft.IdentityModel.* to 8.2.0 on 2026-12-15):
 
 | Package | Version | Licence |
 |---|---|---|
+| Fido2.Models | 4.3.3 | MIT |
 | Humanizer.Core | 2.14.1 | MIT |
+| libsodium (native, via NSec) | 1.0.20.1 | ISC |
 | Microsoft.Bcl.AsyncInterfaces | 6.0.0 | MIT |
+| Microsoft.Bcl.Memory | 9.0.14 | MIT |
+| Microsoft.Bcl.TimeProvider | 8.0.1 | MIT |
 | Microsoft.CodeAnalysis.Analyzers | 3.3.3 | MIT |
 | Microsoft.CodeAnalysis.Common | 4.5.0 | MIT |
 | Microsoft.CodeAnalysis.CSharp | 4.5.0 | MIT |
@@ -86,23 +91,30 @@ Transitive dependencies (resolved):
 | Microsoft.Extensions.ApiDescription.Server | 6.0.5 | MIT |
 | Microsoft.Extensions.Caching.Abstractions | 8.0.0 | MIT |
 | Microsoft.Extensions.Caching.Memory | 8.0.1 | MIT |
-| Microsoft.Extensions.Configuration.Abstractions | 8.0.0 | MIT |
-| Microsoft.Extensions.DependencyInjection | 8.0.1 | MIT |
-| Microsoft.Extensions.DependencyInjection.Abstractions | 8.0.2 | MIT |
+| Microsoft.Extensions.Configuration | 9.0.0 | MIT |
+| Microsoft.Extensions.Configuration.Abstractions | 9.0.0 | MIT |
+| Microsoft.Extensions.Configuration.Binder | 9.0.0 | MIT |
+| Microsoft.Extensions.DependencyInjection | 9.0.0 | MIT |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 9.0.0 | MIT |
 | Microsoft.Extensions.DependencyModel | 8.0.2 | MIT |
-| Microsoft.Extensions.Logging | 8.0.1 | MIT |
-| Microsoft.Extensions.Logging.Abstractions | 8.0.2 | MIT |
-| Microsoft.Extensions.Options | 8.0.2 | MIT |
-| Microsoft.Extensions.Primitives | 8.0.0 | MIT |
-| Microsoft.IdentityModel.Abstractions | 7.1.2 | MIT |
-| Microsoft.IdentityModel.JsonWebTokens | 7.1.2 | MIT |
-| Microsoft.IdentityModel.Logging | 7.1.2 | MIT |
+| Microsoft.Extensions.Diagnostics | 9.0.0 | MIT |
+| Microsoft.Extensions.Diagnostics.Abstractions | 9.0.0 | MIT |
+| Microsoft.Extensions.Http | 9.0.0 | MIT |
+| Microsoft.Extensions.Logging | 9.0.0 | MIT |
+| Microsoft.Extensions.Logging.Abstractions | 9.0.0 | MIT |
+| Microsoft.Extensions.Options | 9.0.0 | MIT |
+| Microsoft.Extensions.Options.ConfigurationExtensions | 9.0.0 | MIT |
+| Microsoft.Extensions.Primitives | 9.0.0 | MIT |
+| Microsoft.IdentityModel.Abstractions | 8.2.0 | MIT |
+| Microsoft.IdentityModel.JsonWebTokens | 8.2.0 | MIT |
+| Microsoft.IdentityModel.Logging | 8.2.0 | MIT |
 | Microsoft.IdentityModel.Protocols | 7.1.2 | MIT |
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 7.1.2 | MIT |
-| Microsoft.IdentityModel.Tokens | 7.1.2 | MIT |
+| Microsoft.IdentityModel.Tokens | 8.2.0 | MIT |
 | Microsoft.OpenApi | 1.6.14 | MIT |
 | Mono.TextTemplating | 2.2.1 | MIT |
 | Npgsql | 8.0.6 | PostgreSQL |
+| NSec.Cryptography | 25.4.0 | MIT |
 | Swashbuckle.AspNetCore.Swagger | 6.9.0 | MIT |
 | Swashbuckle.AspNetCore.SwaggerGen | 6.9.0 | MIT |
 | Swashbuckle.AspNetCore.SwaggerUI | 6.9.0 | MIT |
@@ -114,6 +126,8 @@ Transitive dependencies (resolved):
 | System.Composition.Hosting | 6.0.0 | MIT |
 | System.Composition.Runtime | 6.0.0 | MIT |
 | System.Composition.TypedParts | 6.0.0 | MIT |
+| System.Diagnostics.DiagnosticSource | 9.0.0 | MIT |
+| System.Formats.Cbor | 9.0.24 | MIT |
 | System.IdentityModel.Tokens.Jwt | 7.1.2 | MIT |
 | System.IO.Pipelines | 6.0.3 | MIT |
 | System.Reflection.Metadata | 6.0.1 | MIT |

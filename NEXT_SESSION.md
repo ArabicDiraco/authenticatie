@@ -3,10 +3,11 @@
 1. Read `PROJECT_MASTER.md` and `TASK_QUEUE.md`.
 2. Backend: `cd server && dotnet test` needs PostgreSQL. In the cloud container: start the test cluster
    `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/authentic-test -o '-p 55432 -k /tmp' -l /tmp/pg.log start"` (role `authentic_test`).
-   Expect **88 passed**. SDK: `cd sdk/node && npm test` (4 offline; e2e needs a running API, see `docs/LOGIN_WITH_AUTHENTIC.md`).
+   Expect **96 passed**. SDK: `cd sdk/node && npm test` (4 offline; e2e needs a running API, see `docs/LOGIN_WITH_AUTHENTIC.md`).
 3. iOS: there is still no compiled build. If a Mac is available, open `Authenticatie.xcodeproj`, pick a team, build, run Cmd+U. Expect some compile errors in code written without a compiler; fix them before adding features.
 4. Swift syntax check without Xcode: tree-sitter script (see `TEST_REPORT.md`); `#Preview` and one multi-line `|` expression in `TOTP.swift` are known grammar gaps, not errors.
 5. The UI is a 1:1 copy of the three design sheets (see `docs/preview/`). Keep that style. Then continue `TASK_QUEUE.md` "Next" (item 2b: identity beyond the screens).
 6. Login with AUTHENTIC is complete on the server and SDK side; the iOS side is written but needs a real-iPhone test (Secure Enclave doesn't exist in the Simulator).
 7. EU Digital Identity Wallet (EUDI Wallet Kit 1.3.2, Apache-2.0) is written but not compiled: follow `docs/EU_WALLET.md` "Not verified yet". Never copy code from the EUPL `eudi-app-ios-wallet-ui`.
-8. Don't: use the logo.dev **secret** key (only `pk_…` in Info.plist), deploy, buy services, rename the bundle ID, redraw the official logo symbol, or show "verified" without all server checks.
+8. Sign-in is welcome → email → code → passkey (`docs/PASSKEYS.md`). Server done and tested; iOS written, not compiled, and needs the associated domain + AASA file before passkeys work on a phone.
+9. Don't: use the logo.dev **secret** key (only `pk_…` in Info.plist), deploy, buy services, rename the bundle ID, redraw the official logo symbol, or show "verified" without all server checks.

@@ -4,6 +4,8 @@ using Authentic.Api.Audit;
 using Authentic.Api.Auth;
 using Authentic.Api.Data;
 using Authentic.Api.Email;
+using Authentic.Api.Passkeys;
+using Fido2NetLib;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -25,12 +27,24 @@ if (!isDevelopment)
         throw new InvalidOperationException("Approvals:RequestLifetime may be at most 5 minutes (PSD2 RTS).");
 }
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
+builder.Services.Configure<PasskeyOptions>(builder.Configuration.GetSection(PasskeyOptions.Section));
 
 // Core services
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AuthKeys>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<AuditLog>();
+
+// Passkeys (WebAuthn): the second sign-in factor after the email code.
+var passkeyConfig = builder.Configuration.GetSection(PasskeyOptions.Section).Get<PasskeyOptions>() ?? new PasskeyOptions();
+builder.Services.AddSingleton<IFido2>(new Fido2(new Fido2Configuration
+{
+    ServerDomain = passkeyConfig.RpId,
+    ServerName = passkeyConfig.RpName,
+    Origins = new HashSet<string>(passkeyConfig.Origins),
+    TimestampDriftTolerance = 300_000,
+}));
+builder.Services.AddScoped<PasskeyService>();
 builder.Services.AddDbContext<AuthenticDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Authentic")
                 ?? throw new InvalidOperationException("ConnectionStrings:Authentic is not configured.")));
@@ -104,6 +118,7 @@ app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
+app.MapPasskeyEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

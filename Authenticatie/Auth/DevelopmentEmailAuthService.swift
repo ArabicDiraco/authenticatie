@@ -22,7 +22,24 @@ actor DevelopmentEmailAuthService: EmailAuthService {
         print("[AUTHENTIC DEV] Verification code for \(email): \(code)")
     }
 
-    func verify(email: String, code: String) async throws -> AuthTokens {
+    /// The stand-in has no server, so it can't check passkeys: it signs in without one and says so.
+    func verify(email: String, code: String) async throws -> EmailVerification {
+        .signedIn(try await verifyCode(email: email, code: code), passkeySetupRequired: false)
+    }
+
+    func signIn(with passkey: PasskeyAssertion, ticket: String) async throws -> AuthTokens {
+        throw EmailAuthError.notConfigured
+    }
+
+    func passkeyRegistrationOptions(accessToken: String) async throws -> PasskeyRegistrationChallenge {
+        throw EmailAuthError.notConfigured
+    }
+
+    func registerPasskey(_ passkey: PasskeyRegistration, ceremonyId: String, accessToken: String) async throws {
+        throw EmailAuthError.notConfigured
+    }
+
+    private func verifyCode(email: String, code: String) async throws -> AuthTokens {
         try await Task.sleep(for: .milliseconds(500))
         let key = email.lowercased()
         guard var entry = pending[key] else { throw EmailAuthError.codeExpired }
