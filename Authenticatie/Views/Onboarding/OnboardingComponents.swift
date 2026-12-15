@@ -122,21 +122,26 @@ struct OneTimeCodeField: View {
     private func box(at index: Int) -> some View {
         let characters = Array(code)
         let character = index < characters.count ? String(characters[index]) : ""
-        let isCurrent = isFocused && index == min(characters.count, length - 1)
+        let isFilled = !character.isEmpty
+        let isCurrent = isFocused && index == characters.count && index < length
 
         return Text(character)
-            .font(.system(size: 26, weight: .semibold, design: .rounded))
+            .font(.system(size: 26, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(height: 60)
             .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(borderColor(isCurrent: isCurrent), lineWidth: isCurrent || hasError ? 2 : 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isFilled ? (hasError ? Color.red : Color.brand) : Color(.systemGray6))
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.brand, lineWidth: isCurrent ? 2 : 0)
+            )
+            .shadow(color: isFilled ? (hasError ? Color.red : Color.brand).opacity(0.3) : .clear,
+                    radius: 8, y: 4)
+            .scaleEffect(isFilled ? 1 : 0.96)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: isFilled)
             .animation(.easeOut(duration: 0.15), value: isCurrent)
-    }
-
-    private func borderColor(isCurrent: Bool) -> Color {
-        if hasError { return .red }
-        return isCurrent ? .brand : Color.secondary.opacity(0.3)
     }
 }

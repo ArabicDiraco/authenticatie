@@ -16,6 +16,7 @@ struct CodeEntryView: View {
     @State private var isResending = false
     @State private var resentNotice = false
     @State private var debugCode: String?
+    @State private var shakes = 0
 
     private var isComplete: Bool { code.count == AuthConfig.codeLength }
 
@@ -30,18 +31,16 @@ struct CodeEntryView: View {
                 .foregroundStyle(.secondary)
                 .padding(.top, 12)
 
-            HStack {
-                Text(email)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: 12)
-                resendButton
-            }
-            .padding(.top, 20)
+            Text(email)
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.top, 4)
 
             OneTimeCodeField(code: $code, hasError: errorMessage != nil)
-                .padding(.top, 32)
+                .modifier(Shake(trigger: shakes))
+                .animation(.linear(duration: 0.4), value: shakes)
+                .padding(.top, 40)
                 .disabled(isVerifying)
                 .onChange(of: code) { _, newValue in
                     if !newValue.isEmpty {
@@ -61,7 +60,18 @@ struct CodeEntryView: View {
                 }
             }
             .font(.footnote)
-            .padding(.top, 12)
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+            .padding(.top, 16)
+
+            VStack(spacing: 4) {
+                Text("Didn’t receive a code?")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                resendButton
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 28)
 
             #if DEBUG
             if let debugCode {
@@ -99,11 +109,11 @@ struct CodeEntryView: View {
                 if isResending {
                     ProgressView().tint(Color.brand)
                 } else if remaining > 0 {
-                    Text("Resend in \(remaining)s")
+                    Text("Resend a new code in \(remaining)s")
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 } else {
-                    Text("Resend it")
+                    Text("Resend a new code")
                         .foregroundStyle(Color.brand)
                 }
             }
@@ -124,6 +134,9 @@ struct CodeEntryView: View {
             } catch {
                 UINotificationFeedbackGenerator().notificationOccurred(.error)
                 errorMessage = (error as? EmailAuthError)?.errorDescription ?? EmailAuthError.server.errorDescription
+                shakes += 1
+                // Leave the red boxes visible for a moment, then clear for a new attempt.
+                try? await Task.sleep(for: .milliseconds(700))
                 code = ""
             }
         }
@@ -148,5 +161,18 @@ struct CodeEntryView: View {
 
     private func refreshDebugCode() async {
         debugCode = await session.service.debugCode(for: email)
+    }
+}
+
+/// Horizontal shake used when a code is wrong.
+private struct Shake: GeometryEffect {
+    var animatableData: CGFloat
+
+    init(trigger: Int) {
+        animatableData = CGFloat(trigger)
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 10 * sin(animatableData * .pi * 4), y: 0))
     }
 }
