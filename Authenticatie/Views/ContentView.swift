@@ -20,7 +20,11 @@ struct ContentView: View {
             }
             .background(Brand.background.ignoresSafeArea())
             .navigationTitle("AUTHENTIC")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Wordmark(height: 18)
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         showingSettings = true

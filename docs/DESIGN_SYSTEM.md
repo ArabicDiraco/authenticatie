@@ -4,11 +4,27 @@ The house style in code. All tokens live in `Authenticatie/DesignSystem/DesignSy
 
 ## Logo
 
-The official double-checkmark logo is the source of truth and is **never redrawn in code**.
+### Wordmark (text logo)
 
-- Add the official file as an image set named **`BrandLogo`** in `Authenticatie/Assets.xcassets` (a PDF or SVG with "Preserve Vector Data" turned on, or PNGs at @1x, @2x and @3x).
-- `BrandLogo` (the view) shows it with clear space around it, above the "AUTHENTIC" wordmark. Until the file is added, only the wordmark is shown.
-- The app icon (`AppIcon.appiconset/AppIcon.png`) is still the placeholder and should be replaced with the official mark on Deep Indigo.
+**AUTHENTIC** in Inter Display ExtraBold, letter-spacing +6 %, converted to outlines, with the **I** in Electric Green.
+
+| File | Use |
+|---|---|
+| `brand/wordmark/Wordmark-Indigo.svg` / `.png` | On white and light backgrounds |
+| `brand/wordmark/Wordmark-White.svg` / `.png` | On Deep Indigo and dark backgrounds |
+| `brand/tools/make_wordmark.py` | Regenerates both SVGs from the Inter font (`python3 make_wordmark.py InterDisplay-ExtraBold.ttf out/`) |
+
+In the app, use the `Wordmark` view: `.adaptive` (indigo in light mode, white in dark mode) on content screens, `.onBrand` (white) on Deep Indigo screens. It is a vector asset, so it stays sharp at every size.
+
+Rules: don't retype the wordmark in a font, stretch it, recolour the letters or move the green accent. Keep clear space of at least the cap height on every side, and don't use it smaller than 12 pt high (about 100 pt wide). Inter is licensed under the SIL Open Font License 1.1 (`brand/tools/Inter-LICENSE.txt`), which permits this use.
+
+### Symbol
+
+The official double-checkmark symbol is **never redrawn in code**.
+
+- Add the official file as an image set named **`BrandLogo`** in `Authenticatie/Assets.xcassets` (PDF or SVG with "Preserve Vector Data" on).
+- `BrandLogo` (the view) then shows the symbol above the wordmark. Until the file is added, only the wordmark is shown.
+- The app icon (`AppIcon.appiconset/AppIcon.png`) is still a placeholder and should be replaced with the official symbol on Deep Indigo.
 
 ## Colour
 
@@ -78,7 +94,8 @@ Haptics: a light impact on button press, selection feedback on checkboxes and co
 | `OneTimeCodeField` | Code boxes with autofill from Mail and Messages |
 | `VerifiedBadge` | Green success disc |
 | `StatusPill` | Small status label: `.secure` (green), `.neutral`, `.warning` (red) |
-| `BrandLogo` | Official logo and wordmark |
+| `Wordmark` | AUTHENTIC text logo |
+| `BrandLogo` | Official symbol (when supplied) above the wordmark |
 | `.cardStyle()` | Standard content card |
 
 ## Screen rules

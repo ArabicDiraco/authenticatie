@@ -19,10 +19,13 @@ struct EmailEntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Wordmark(height: 20)
+                .padding(.top, Spacing.m)
+
             Text("Let’s verify your email")
                 .font(Typo.title)
                 .foregroundStyle(Brand.textPrimary)
-                .padding(.top, Spacing.xl)
+                .padding(.top, Spacing.xxl)
 
             BrandTextField(label: "Your email", text: $email, prompt: "name@example.com",
                            focus: $isFocused, hasError: errorMessage != nil)

@@ -1,21 +1,52 @@
 import SwiftUI
 import UIKit
 
-/// The official double-checkmark logo, drawn from the `BrandLogo` image in the asset catalog.
+/// The AUTHENTIC text logo: Inter Display ExtraBold outlines with an Electric Green "I".
+/// Source files and the generator script are in `brand/`.
+struct Wordmark: View {
+    enum Variant {
+        /// Indigo in light mode, white in dark mode. For normal content screens.
+        case adaptive
+        /// Always white. For Deep Indigo brand surfaces (splash, lock, verified).
+        case onBrand
+    }
+
+    var variant: Variant = .adaptive
+    /// Cap height in points; the width follows the logo's proportions.
+    var height: CGFloat = 24
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var assetName: String {
+        switch variant {
+        case .onBrand: "WordmarkWhite"
+        case .adaptive: colorScheme == .dark ? "WordmarkWhite" : "WordmarkIndigo"
+        }
+    }
+
+    var body: some View {
+        Image(assetName)
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("AUTHENTIC")
+    }
+}
+
+/// Brand block: the official double-checkmark symbol (when its file is supplied) above the wordmark.
 ///
-/// The logo must not be redrawn in code. Until the official file is added to
+/// The symbol must not be redrawn in code. Until the official file is added to
 /// `Assets.xcassets/BrandLogo.imageset`, only the wordmark is shown.
 struct BrandLogo: View {
     var size: CGFloat = 96
     var showsWordmark = true
-    /// Wordmark colour: white on Deep Indigo, indigo on light backgrounds.
-    var wordmarkColor: Color = Brand.pureWhite
+    var variant: Wordmark.Variant = .onBrand
 
-    private static let hasLogoAsset = UIImage(named: "BrandLogo") != nil
+    private static let hasSymbolAsset = UIImage(named: "BrandLogo") != nil
 
     var body: some View {
-        VStack(spacing: Spacing.m) {
-            if Self.hasLogoAsset {
+        VStack(spacing: Spacing.l) {
+            if Self.hasSymbolAsset {
                 Image("BrandLogo")
                     .resizable()
                     .scaledToFit()
@@ -24,13 +55,19 @@ struct BrandLogo: View {
                     .accessibilityHidden(true)
             }
             if showsWordmark {
-                Text("AUTHENTIC")
-                    .font(.system(size: Self.hasLogoAsset ? 28 : 34, weight: .bold))
-                    .tracking(3)
-                    .foregroundStyle(wordmarkColor)
+                Wordmark(variant: variant, height: Self.hasSymbolAsset ? 24 : 32)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("AUTHENTIC")
+    }
+}
+
+#Preview {
+    VStack(spacing: 40) {
+        BrandLogo()
+            .padding(40)
+            .background(Brand.deepIndigo)
+        Wordmark()
     }
 }
