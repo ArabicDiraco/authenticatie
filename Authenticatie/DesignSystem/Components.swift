@@ -8,11 +8,11 @@ struct PillButton: View {
     enum Style {
         /// Navy fill, white label.
         case primary
-        /// Light grey fill, for a second action next to a primary one.
+        /// Light-blue capsule with a navy label ("Withdraw" in Diro): the second action next to a primary one.
         case secondary
         /// Red: destructive actions and denials only.
         case destructive
-        /// White with a hairline border: the second button under a primary one ("Retake Photo").
+        /// White capsule with a grey border ("Send abroad" in Diro).
         case outline
     }
 
@@ -42,15 +42,14 @@ struct PillButton: View {
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: Size.buttonHeight)
-            .background(background, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .background(background, in: Capsule())
             .overlay {
                 if style == .outline {
-                    RoundedRectangle(cornerRadius: Radius.button, style: .continuous)
-                        .strokeBorder(Brand.separator, lineWidth: 1)
+                    Capsule().strokeBorder(Color(light: 0xD5DADD, dark: 0x2F353C), lineWidth: 1)
                 }
             }
             .opacity(isEnabled ? 1 : 0.4)
-            .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
         .disabled(!isEnabled || isLoading)
@@ -60,7 +59,8 @@ struct PillButton: View {
     private var foreground: Color {
         switch style {
         case .primary: Brand.onPrimary
-        case .secondary, .outline: Brand.textPrimary
+        case .secondary: Brand.onTonal
+        case .outline: Brand.primary
         case .destructive: Brand.pureWhite
         }
     }
@@ -68,7 +68,7 @@ struct PillButton: View {
     private var background: Color {
         switch style {
         case .primary: Brand.primary
-        case .secondary: Brand.surfaceMuted
+        case .secondary: Brand.tonal
         case .destructive: Brand.danger
         case .outline: Brand.surface
         }
@@ -596,9 +596,10 @@ struct AvatarInitial: View {
     var body: some View {
         Text(email?.first.map { String($0).uppercased() } ?? "?")
             .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
-            .foregroundStyle(Brand.onPrimary)
+            .foregroundStyle(Brand.navy)
             .frame(width: size, height: size)
-            .background(Brand.primary, in: Circle())
+            .background(Color.white, in: Circle())
+            .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }

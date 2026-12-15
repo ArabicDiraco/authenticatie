@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Home (dashboard), laid out as in the design: identity status, security health, connected
-/// accounts, recent activity and trusted devices, each a white card with a chevron.
+/// Home, laid out like the Diro app's home screen: a blue gradient header with the greeting, the
+/// security score in place of the balance and two capsule actions; then a white rounded sheet with
+/// round quick actions and the identity, accounts, activity and device sections.
 /// Everything shown is real: local state from this device, or data from the AUTHENTIC server.
 struct HomeView: View {
     @Binding var selection: RootTabView.Tab
@@ -15,25 +16,57 @@ struct HomeView: View {
     @State private var verification: IdentityVerification?
     @State private var loadError: String?
     @State private var showingScanner = false
+    @State private var route: Route?
+
+    private enum Route: Hashable { case devices, activity, security, identity }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    header
-                    identityCard
-                    securityHealthCard
-                    connectedAccountsCard
-                    recentActivityCard
-                    trustedDevicesCard
+                VStack(spacing: 0) {
+                    hero
+                    VStack(alignment: .leading, spacing: Spacing.l) {
+                        quickActions
+                        identityCard
+                        section("Your accounts", action: "See all", perform: { selection = .authenticator }) {
+                            connectedAccountsCard
+                        }
+                        section("Security checklist") { securityHealthCard }
+                        section("Recent activity", action: "See all", perform: { route = .activity }) {
+                            recentActivityCard
+                        }
+                        section("Trusted devices", action: "Manage", perform: { route = .devices }) {
+                            trustedDevicesCard
+                        }
+                    }
+                    .padding(.horizontal, Spacing.m)
+                    .padding(.top, Spacing.l)
+                    .padding(.bottom, Spacing.xxl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Brand.groupedBackground,
+                                in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 }
-                .padding(.horizontal, Spacing.m)
-                .padding(.bottom, Spacing.xxl)
             }
-            .background(Brand.groupedBackground.ignoresSafeArea())
+            // The gradient sits behind the hero and also fills the overscroll area above it.
+            .background(alignment: .top) {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: Brand.heroGradient, startPoint: .top, endPoint: .bottom)
+                        .frame(height: 520)
+                    Brand.groupedBackground
+                }
+                .ignoresSafeArea()
+            }
             .refreshable { await load() }
             .task { await load() }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $route) { route in
+                switch route {
+                case .devices: DevicesView()
+                case .activity: SecurityLogView()
+                case .security: SecuritySettingsView()
+                case .identity: IdentityVerificationView()
+                }
+            }
             .sheet(isPresented: $showingScanner) {
                 // Login QR codes open the approval screen; 2FA setup codes are added as accounts.
                 ScannerSheet { account in
@@ -44,46 +77,122 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Header (Diro hero)
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack {
-                Wordmark(height: 19)
-                Spacer()
-                Button {
-                    showingScanner = true
-                } label: {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 18, weight: .regular))
-                        .foregroundStyle(Brand.textPrimary)
-                        .frame(width: 34, height: 34)
-                        .background(Brand.surface, in: Circle())
-                        .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
-                }
-                .accessibilityLabel("Scan QR code to log in or add an account")
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: Spacing.l) {
+            HStack(spacing: Spacing.s) {
                 Button {
                     selection = .profile
                 } label: {
-                    AvatarInitial(email: session.email, size: 34)
+                    AvatarInitial(email: session.email, size: 40)
                 }
                 .accessibilityLabel("Profile")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(greeting)
+                        .font(Typo.footnote)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text("Welcome")
+                        .font(Typo.headline)
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+                Wordmark(variant: .onBrand, height: 14)
+                    .accessibilityHidden(true)
             }
-            .padding(.top, Spacing.xs)
-            Text(greeting)
-                .font(Typo.title2)
-                .foregroundStyle(Brand.textPrimary)
+
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text("Security score")
+                    .font(Typo.footnote)
+                    .foregroundStyle(.white.opacity(0.85))
+                Text("\(Int((healthFraction * 100).rounded()))%")
+                    .font(.system(size: 44, weight: .bold, design: .default).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                Text(heroChip)
+                    .font(Typo.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.2), in: Capsule())
+            }
+            .accessibilityElement(children: .combine)
+
+            HStack(spacing: Spacing.s) {
+                heroPill("Scan QR", systemImage: "qrcode.viewfinder", fill: Brand.navy, text: .white) {
+                    showingScanner = true
+                }
+                .accessibilityLabel("Scan QR code to log in or add an account")
+                heroPill("Add account", systemImage: "plus", fill: Color(hex: 0xCAE3FD), text: Brand.navy) {
+                    selection = .authenticator
+                }
+                Button {
+                    route = .security
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Brand.navy)
+                        .frame(width: 48, height: 48)
+                        .background(Color.white, in: Circle())
+                }
+                .accessibilityLabel("Security settings")
+            }
         }
-        .padding(.bottom, Spacing.xs)
+        .padding(.horizontal, Spacing.m)
+        .padding(.top, Spacing.s)
+        .padding(.bottom, Spacing.xl + Spacing.s)
+    }
+
+    private func heroPill(_ title: String, systemImage: String, fill: Color, text: Color,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(Typo.callout.weight(.semibold))
+                .foregroundStyle(text)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(fill, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var heroChip: String {
+        let count = store.accounts.count
+        return count == 0 ? "No accounts protected yet" : "\(count) account\(count == 1 ? "" : "s") protected"
+    }
+
+    // MARK: - Quick actions (Diro round buttons)
+
+    private var quickActions: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text("Quick actions")
+                .font(Typo.headline)
+                .foregroundStyle(Brand.textPrimary)
+            HStack(alignment: .top, spacing: 0) {
+                QuickAction(title: "Scan to\nlog in", systemImage: "qrcode.viewfinder") { showingScanner = true }
+                QuickAction(title: "Codes", systemImage: "key") { selection = .authenticator }
+                QuickAction(title: "Devices", systemImage: "iphone") { route = .devices }
+                QuickAction(title: "Activity", systemImage: "clock.arrow.circlepath") { route = .activity }
+                QuickAction(title: "Identity", systemImage: "person.text.rectangle") { route = .identity }
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, action: String? = nil, perform: (() -> Void)? = nil,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            SectionHeader(title: title, actionTitle: action, action: perform)
+            content()
+        }
     }
 
     // MARK: - Cards
 
     private var identityCard: some View {
-        NavigationLink {
-            IdentityVerificationView()
+        Button {
+            route = .identity
         } label: {
-            HomeCard {
+            HomeCard(highlighted: true) {
                 HStack(alignment: .top, spacing: Spacing.s) {
                     Circle()
                         .fill(identity.color)
@@ -104,12 +213,12 @@ struct HomeView: View {
     }
 
     private var securityHealthCard: some View {
-        NavigationLink {
-            SecuritySettingsView()
+        Button {
+            route = .security
         } label: {
-            HomeCard(title: "Security Health") {
+            HomeCard {
                 HStack(spacing: Spacing.m) {
-                    HealthRing(fraction: healthFraction)
+                    HealthRing(fraction: healthFraction, size: 56)
                     VStack(alignment: .leading, spacing: 5) {
                         ForEach(checklist) { item in
                             HStack(spacing: Spacing.xs) {
@@ -134,7 +243,7 @@ struct HomeView: View {
         Button {
             selection = .authenticator
         } label: {
-            HomeCard(title: "Connected Accounts") {
+            HomeCard {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     if store.accounts.isEmpty {
                         Text("No accounts yet. Add one in Authenticator.")
@@ -157,10 +266,10 @@ struct HomeView: View {
     }
 
     private var recentActivityCard: some View {
-        NavigationLink {
-            SecurityLogView()
+        Button {
+            route = .activity
         } label: {
-            HomeCard(title: "Recent Activity") {
+            HomeCard {
                 VStack(spacing: Spacing.s) {
                     if activity.isEmpty {
                         placeholder(loadError ?? "No activity yet.")
@@ -190,10 +299,10 @@ struct HomeView: View {
     }
 
     private var trustedDevicesCard: some View {
-        NavigationLink {
-            DevicesView()
+        Button {
+            route = .devices
         } label: {
-            HomeCard(title: "Trusted Devices") {
+            HomeCard {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     if devices.isEmpty {
                         placeholder(loadError ?? "Only this device.")
@@ -288,9 +397,11 @@ private struct HealthItem: Identifiable {
     var id: String { title }
 }
 
-/// White dashboard card: optional title, content, and a chevron at the top right.
+/// Dashboard card in the Diro style: light-grey (or pale-blue highlight) fill, no border,
+/// optional title, content, and a chevron at the top right.
 struct HomeCard<Content: View>: View {
     var title: String?
+    var highlighted = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -312,7 +423,8 @@ struct HomeCard<Content: View>: View {
         }
         .padding(Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
+        .background(highlighted ? Brand.highlight : Brand.card,
+                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
 }
@@ -327,7 +439,7 @@ struct HealthRing: View {
             Circle().stroke(Brand.separator, lineWidth: 5)
             Circle()
                 .trim(from: 0, to: fraction)
-                .stroke(Brand.primary, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(Brand.interactive, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text("\(Int((fraction * 100).rounded()))%")
                 .font(Typo.callout.weight(.semibold).monospacedDigit())
@@ -336,6 +448,34 @@ struct HealthRing: View {
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Security health \(Int((fraction * 100).rounded())) percent")
+    }
+}
+
+/// Round quick-action button with a caption underneath, as in Diro's "Quick actions" row.
+struct QuickAction: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundStyle(Brand.primary)
+                    .frame(width: 54, height: 54)
+                    .background(Brand.card, in: Circle())
+                Text(title)
+                    .font(Typo.caption.weight(.regular))
+                    .foregroundStyle(Brand.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title.replacingOccurrences(of: "\n", with: " "))
     }
 }
 

@@ -31,7 +31,7 @@ struct RootTabView: View {
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }
                 .tag(Tab.profile)
         }
-        .tint(Brand.primary)
+        .tint(Brand.interactive)
         .minimizesTabBarOnScroll()
         .sheet(item: approval) { link in
             LoginApprovalFlow(link: link) { router.pending = nil }

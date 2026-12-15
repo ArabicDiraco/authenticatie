@@ -66,8 +66,8 @@ Object.assign(ic, {
 });
 
 const C = {
-  page: '#F5F6F8', bg: '#FFFFFF', surface: '#FFFFFF', muted: '#F4F5F7', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
-  primary: '#112E40', success: '#00C985', successText: '#00794F', successSoft: '#E5F9F1', danger: '#D92D4A',
+  page: '#FFFFFF', bg: '#FFFFFF', surface: '#FFFFFF', card: '#F4F5F7', muted: '#EBEDF0', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
+  primary: '#0E2A3F', blue: '#2B57A0', tonal: '#CAE3FD', highlight: '#EAF0F9', success: '#00C985', successText: '#00794F', successSoft: '#E5F9F1', danger: '#D92D4A',
   dangerSoft: '#FCEBEE', warning: '#B86E00',
 };
 const c = C;
@@ -75,15 +75,16 @@ const c = C;
 const tabs = active => {
   const items = [['Home', active === 'Home' ? ic.houseFill : ic.house], ['Authenticator', ic.shield], ['Profile', ic.person]];
   return `<div class="fade"></div><div class="glassbar">${items.map(([n, f]) => {
-    const on = n === active, col = on ? c.primary : c.text2;
+    const on = n === active, col = on ? c.blue : c.text2;
     return `<div class="gtab" style="color:${col};${on ? 'background:rgba(0,0,0,.05)' : ''}">${f(col).replace(/width="25" height="25"/, 'width="23" height="23"')}<span>${n}</span></div>`;
   }).join('')}</div>`;
 };
 
 const phone = (label, inner, { tab, page = c.page, dark = false } = {}) =>
-  `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark ? '#fff' : c.text}"></div></div></figure>`;
+  `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark && tab !== 'Home' ? '#fff' : c.text}"></div></div></figure>`;
 
-const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl">${left === 'x' ? ic.x(c.text) : ic.back(c.text)}</div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
+// Diro-style header: small back link, then a large bold left-aligned title and a grey subtitle.
+const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl">${left === 'x' ? ic.x(c.text) : `${ic.back(c.primary)}<span>Back</span>`}</div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
 const cardBox = (inner, pad = '14px 16px', extra = '') => `<div class="card" style="padding:${pad};${extra}">${inner}</div>`;
 const chev = ic.chevron('#B5BAC2');
 const sect = (title, rows) => `<div class="sect">${title}</div>${cardBox(rows.join('<div class="div"></div>'), '0 16px')}`;
@@ -104,15 +105,22 @@ const ring = (pct, s, inner, col = c.primary, w = 5) => {
 };
 
 // ---------- Sheet 1: Home, Authenticator, Lock, Push approval ----------
-const home = phone('Home (Dashboard)', `<div style="padding:4px 16px 120px">
-  <div class="row" style="justify-content:space-between;margin:6px 0 14px">${wordmark(c, 17)}<div class="row" style="gap:8px"><div class="mono" style="width:32px;height:32px;border-radius:50%">${ic.qrscan(c.text)}</div><div class="avatar" style="width:32px;height:32px">A</div></div></div>
-  <div style="font-size:21px;font-weight:600;margin-bottom:12px">Good morning</div>
-  ${cardBox(`<div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Security Health</div>${chev}</div><div class="row" style="gap:16px;margin-top:10px">${ring(.75, 62, '<b style="font-size:15px">75%</b>')}<div class="bul">${[['Biometrics active', 1], ['Two-factor enabled', 1], ['Email verified', 1], ['Verify your identity', 0]].map(([t, d]) => `<div class="row" style="gap:7px">${ic.dot(d ? c.success : c.sep, 7)}<span style="color:${d ? c.text2 : c.text}">${t}</span></div>`).join('')}</div></div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Connected Accounts</div>${chev}</div><div class="row" style="gap:7px;margin:10px 0 6px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div><div class="s">4 accounts linked</div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Recent Activity</div>${chev}</div>${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Trusted Devices</div>${chev}</div>${[[ic.phone(c.text2, 16), 'iPhone (This device)'], [ic.laptop(c.text2), 'iPad']].map(([f, t]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f}<span>${t}</span></div>`).join('')}`)}
-</div>`, { tab: 'Home' });
+const qa = (icon, t) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:48px;height:48px;border-radius:50%;background:${c.card};display:flex;align-items:center;justify-content:center">${icon}</div><div style="font-size:10.5px;text-align:center;line-height:1.2">${t}</div></div>`;
+const sh = (t, a) => `<div class="row" style="justify-content:space-between;margin:18px 0 8px"><div style="font-weight:600;font-size:16px">${t}</div>${a ? `<span style="color:${c.blue};font-size:12px;font-weight:600">${a}</span>` : ''}</div>`;
+const sm = (f, col = c.primary) => f(col).replace(/width="\d+" height="\d+"/, 'width="20" height="20"');
+const home = phone('Home (Diro style)', `<div style="position:relative;padding:4px 16px 0;color:#fff">
+  <div class="row" style="gap:10px;margin:6px 0 18px"><div class="avatar" style="width:36px;height:36px">A</div><div style="flex:1"><div style="font-size:11px;opacity:.85">Good morning</div><div style="font-weight:600;font-size:15px">Welcome</div></div>${wordmark({ ...c, primary: '#FFFFFF' }, 11)}</div>
+  <div style="font-size:12px;opacity:.85">Security score</div><div style="font-size:38px;font-weight:700;letter-spacing:-.5px;margin:2px 0 6px">75%</div>
+  <span style="font-size:11px;font-weight:600;background:rgba(255,255,255,.22);padding:4px 9px;border-radius:12px">4 accounts protected</span>
+  <div class="row" style="gap:8px;margin:18px 0 26px"><div class="pill" style="background:${c.primary};color:#fff">${ic.qrscan('#fff').replace(/width="\d+" height="\d+"/, 'width="16" height="16"')} Scan QR</div><div class="pill" style="background:${c.tonal};color:${c.primary}">${ic.plus(c.primary, 13)} Add account</div><div style="width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:${c.primary};font-weight:700;flex:none">···</div></div>
+</div>
+<div style="position:relative;background:#fff;border-radius:24px 24px 0 0;padding:16px 16px 120px">
+  <div style="font-weight:600;font-size:16px;margin-bottom:10px">Quick actions</div>
+  <div class="row" style="align-items:flex-start">${qa(sm(ic.qrscan), 'Scan to<br>log in')}${qa(sm(ic.shield), 'Codes')}${qa(ic.phone(c.primary, 20), 'Devices')}${qa(sm(ic.clock), 'Activity')}${qa(sm(ic.person), 'Identity')}</div>
+  <div class="card" style="background:${c.highlight};padding:14px 16px;margin-top:16px"><div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b" style="color:${c.blue}">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div></div>
+  ${sh('Your accounts', 'See all')}${cardBox(`<div class="row" style="justify-content:space-between"><div class="row" style="gap:7px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div>${chev}</div><div class="s" style="margin-top:8px">4 accounts linked</div>`)}
+  ${sh('Recent activity', 'See all')}${cardBox(`${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w], i) => `<div class="row" style="gap:10px;${i ? 'margin-top:10px;' : ''}font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
+</div>`, { tab: 'Home', page: 'linear-gradient(180deg,#2D69B4,#5F92CC 32%,#B4D3EF 62%,#fff 62%)', dark: true });
 
 const totp = (l, n, e, code, sec, d) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${logo(d, l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
 const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div style="font-size:30px;font-weight:700;margin:10px 0 12px">Authenticator</div>
@@ -122,15 +130,15 @@ const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div styl
 
 const approvalScreen = `${nav('Security Approval')}<div style="padding:14px 16px">
   ${cardBox(`<div class="row" style="gap:10px">${mono('D', 30)}<span style="font-weight:500">Diro sign-in attempt</span></div>`, '10px 12px')}
-  <div style="text-align:center;font-size:21px;font-weight:600;margin:18px 0 14px">Are you trying to log in?</div>
+  <div style="text-align:center;font-size:21px;font-weight:600;margin:12px 0 10px">Are you trying to log in?</div>
   ${cardBox(['Code: K7Q-4M2', 'Device: Safari on Mac', 'Location: Amsterdam, NL', 'IP: 203.0.113.24', 'Time: now'].map(t => `<div style="margin:4px 0"><b>${t.split(':')[0]}:</b>${t.split(':').slice(1).join(':')}</div>`).join(''))}
   <div class="s" style="text-align:center;margin:10px 6px 0">Only approve if you started this yourself and the code matches the one on the other screen.</div>
-  <div style="display:flex;justify-content:center;margin:22px 0 26px">${ic.laptop('#B5BAC2', 96)}</div>
+  <div style="display:flex;justify-content:center;margin:6px 0 4px">${ic.laptop('#B5BAC2', 64)}</div>
   ${btn('Yes, Approve with Face ID')}${btn('No, Reject', 'outline')}<div class="s" style="text-align:center;margin-top:10px">Expires in 01:45</div>
 </div>`;
 const approval = phone('Log in with AUTHENTIC (approval)', approvalScreen, { page: c.bg });
 
-const lock = phone('Security Verification (app lock)', `<div class="nav" style="border-bottom:1px solid ${c.sep}"><div class="navt">Security Verification</div></div>
+const lock = phone('Security Verification (app lock)', `<div class="nav"><div class="navt">Security Verification</div></div>
   <div style="display:flex;flex-direction:column;align-items:center;padding:150px 30px 0;text-align:center">${ic.faceid(c.primary).replace('width="17" height="17"', 'width="80" height="80"').replace('stroke-width="2"', 'stroke-width="1"')}
   <div style="font-size:21px;font-weight:600;margin-top:22px">AUTHENTIC is locked</div><div class="s" style="margin-top:6px">Use Face ID, Touch ID or your device passcode to see your codes.</div></div>
   <div style="position:absolute;left:16px;right:16px;bottom:40px">${btn('Confirm Verification')}</div>`, { page: c.bg });
@@ -210,30 +218,31 @@ figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:
 .status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-weight:600;font-size:14px}
 .scroll{position:absolute;top:44px;bottom:0;left:0;right:0;overflow:hidden}.home{position:absolute;bottom:7px;left:50%;width:110px;height:4px;border-radius:3px;transform:translateX(-50%)}
 .row{display:flex;align-items:center}.b{font-weight:600;font-size:14px}.s{color:${c.text2};font-size:12px;line-height:1.4}
-.card{background:#fff;border:1px solid ${c.sep};border-radius:14px;margin-bottom:10px}.div{height:1px;background:${c.sep}}
-.avatar{border-radius:50%;background:${c.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.card{background:${c.card};border-radius:14px;margin-bottom:10px}.div{height:1px;background:#E4E7EB}
+.pill{flex:1;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px}
+.avatar{border-radius:50%;background:#fff;color:${c.primary};border:1px solid ${c.sep};display:flex;align-items:center;justify-content:center;font-weight:600}
 .mono{border:1px solid ${c.sep};border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#fff}
 .ringin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.bul{display:flex;flex-direction:column;gap:5px;font-size:12px}
 .fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(to bottom,transparent,${c.page} 70%)}
 .glassbar{position:absolute;left:22px;right:22px;bottom:22px;height:60px;border-radius:30px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:rgba(255,255,255,.7);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 30px rgba(0,0,0,.12)}
 .gtab{flex:1;height:50px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:500}
-.search{height:40px;border:1px solid ${c.sep};border-radius:10px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;color:${c.text2};margin-bottom:12px}
+.search{height:40px;border-radius:12px;background:${c.card};display:flex;align-items:center;gap:8px;padding:0 10px;color:${c.text2};margin-bottom:12px}
 .code{font-size:30px;font-weight:700;color:${c.primary};letter-spacing:.5px;font-variant-numeric:tabular-nums}
-.btn{height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
-.btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid ${c.sep};color:${c.text}}
-.nav{text-align:center;padding:6px 40px 10px;position:relative;background:#fff;border-bottom:1px solid ${c.sep}}.navl{position:absolute;left:16px;top:10px}
-.navt{font-weight:600;font-size:16px}.navs{font-size:11px;color:${c.text2};margin-top:2px}
+.btn{height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
+.btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid #D5DADD;color:${c.primary}}.btn.secondary{background:${c.tonal};color:${c.primary}}
+.nav{padding:4px 16px 8px;position:relative;background:#fff}.navl{display:flex;align-items:center;gap:2px;color:${c.primary};font-size:14px;margin-bottom:6px;height:22px}
+.navt{font-weight:700;font-size:26px;letter-spacing:-.3px}.navs{font-size:12px;color:${c.text2};margin-top:2px}
 .sect{font-size:11px;color:${c.text2};text-transform:uppercase;margin:16px 4px 6px;letter-spacing:.3px}
 .srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0}.cap{font-size:12px;display:flex;align-items:center;gap:4px;margin-top:2px}
 .toggle{width:46px;height:28px;border-radius:14px;background:${c.sep};position:relative}.toggle.on{background:${c.success}}.toggle div{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.toggle.on div{left:20px}
 .chip{margin-top:12px;border-radius:10px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:6px}
-.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px}.fchip{border:1px solid ${c.sep};border-radius:16px;padding:6px 13px;font-size:12px;background:#fff}
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px}.fchip{border-radius:16px;padding:6px 13px;font-size:12px;background:${c.card}}
 .corner{position:absolute;width:30px;height:30px;border:3px solid ${c.success}}.tl{top:0;left:0;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.tr{top:0;right:0;border-left:0;border-bottom:0;border-radius:0 12px 0 0}.bl{bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 12px}.br{bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 12px 0}
 .qr{position:absolute;inset:26px;border-radius:8px;background:#fff repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/18px 18px;opacity:.85}
 .scanline{position:absolute;left:-10px;right:-10px;top:96px;height:2px;background:linear-gradient(90deg,transparent,${c.success},transparent);box-shadow:0 0 8px ${c.success}}
 .qrinfo{position:absolute;left:16px;right:16px;bottom:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;color:#fff;display:flex;gap:10px;font-size:12px}
 .infobox{background:${c.muted};border-radius:12px;padding:10px 12px;display:flex;gap:10px;font-size:12px;margin-bottom:12px}
-.drow{display:flex;align-items:center;gap:10px;border:1px solid ${c.sep};border-radius:12px;padding:7px 10px;margin-bottom:7px}.tile{width:34px;height:34px;border-radius:10px;background:${c.muted};display:flex;align-items:center;justify-content:center}
+.drow{display:flex;align-items:center;gap:10px;background:${c.card};border-radius:12px;padding:7px 10px;margin-bottom:7px}.tile{width:34px;height:34px;border-radius:10px;background:${c.muted};display:flex;align-items:center;justify-content:center}
 .doc{background:linear-gradient(135deg,#F3EEDC,#E4EAD8);border-radius:8px;padding:10px;font-size:7px;color:#4a4a4a}.dhead{font-weight:700;letter-spacing:.5px;margin-bottom:6px}
 .dphoto{width:52px;height:64px;background:linear-gradient(#C9C2B6,#9C948A);border-radius:4px}.dlines{flex:1;display:flex;flex-direction:column;gap:5px}.dlines i{display:block;height:5px;background:rgba(0,0,0,.15);border-radius:2px}
 .mrz{font-family:"OCR B","Courier New",monospace;font-size:7.4px;margin-top:8px;letter-spacing:.2px;color:#222}
@@ -255,7 +264,7 @@ const sheets = [
 // App Store / landing screenshots: 1320 x 2868 (iPhone 6.9"), headline above a phone that
 // runs off the bottom edge. Same mockup screens; sample data only.
 const shot = (headline, sub, screen, dark = false) => {
-  const bg = dark ? 'linear-gradient(160deg,#112E40,#271F70)' : '#F5F6F8';
+  const bg = dark ? 'linear-gradient(180deg,#2D69B4,#5F92CC 60%,#B4D3EF)' : '#F4F5F7';
   const fg = dark ? '#FFFFFF' : c.text;
   const mark = wordmark(dark ? { ...c, primary: '#FFFFFF' } : c, 15);
   return `<!doctype html><html><head><meta charset="utf-8"><style>${css}
