@@ -210,11 +210,13 @@ struct OneTimeCodeField: View {
             .frame(height: Size.codeBoxHeight)
             .background(
                 RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-                    .fill(isFilled ? fill : Brand.surfaceMuted)
+                    .fill(isFilled ? fill : Brand.surface)
             )
             .overlay(
+                // Empty boxes are white with a hairline so they stand out on the light background.
                 RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-                    .strokeBorder(Brand.interactive, lineWidth: isCurrent ? 2 : 0)
+                    .strokeBorder(isCurrent ? Brand.interactive : Brand.separator,
+                                  lineWidth: isCurrent ? 2 : (isFilled ? 0 : 1))
             )
             .shadow(color: isFilled ? fill.opacity(0.25) : .clear, radius: 8, y: 4)
             .scaleEffect(isFilled ? 1 : 0.96)
