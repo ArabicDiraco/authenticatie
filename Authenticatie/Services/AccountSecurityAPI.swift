@@ -52,11 +52,16 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
     let action: String
     let ip: String?
     let currentSession: Bool
+    /// The service a login approval was for ("Diro"), when there is one.
+    var service: String? = nil
 
-    /// Where it happened: this device, or the IP address the server saw.
-    var origin: String { currentSession ? "This device" : (ip ?? "Unknown device") }
+    /// Where it happened: the service, this device, or the IP address the server saw.
+    var origin: String {
+        if let service, !service.isEmpty { return service }
+        return currentSession ? "This device" : (ip ?? "Unknown device")
+    }
 
-    /// One line for the Home card: "Signed in · This device".
+    /// One line for the Home card: "Signed in · This device", "Approved sign-in · Diro".
     var summary: String { "\(title) · \(origin)" }
 
     /// Outcome tag in the security log.
@@ -65,6 +70,10 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "session.created": ("Success", .success)
         case "session.logout": ("Signed out", .neutral)
         case "session.revoked": ("Removed", .neutral)
+        case "login.approved": ("Approved", .success)
+        case "login.rejected": ("Denied", .danger)
+        case "device_key.registered": ("Added", .success)
+        case "device_key.revoked": ("Removed", .neutral)
         default: ("Blocked", .danger)
         }
     }
@@ -76,22 +85,32 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "session.revoked": "Device removed"
         case "security.refresh_token_reuse": "Suspicious session ended"
         case "auth.blocked_user_attempt": "Blocked sign-in attempt"
+        case "login.approved": "Approved sign-in"
+        case "login.rejected": "Denied sign-in"
+        case "device_key.registered": "Approval key added"
+        case "device_key.revoked": "Approval key removed"
         default: action
         }
     }
 
     var systemImage: String {
         switch category {
-        case .signIns: action == "session.logout" ? "rectangle.portrait.and.arrow.right" : "person.badge.key"
-        case .devices: "iphone.slash"
+        case .signIns:
+            switch action {
+            case "session.logout": "rectangle.portrait.and.arrow.right"
+            case "login.approved": "qrcode"
+            case "login.rejected": "hand.raised"
+            default: "person.badge.key"
+            }
+        case .devices: action == "device_key.registered" ? "key" : "iphone.slash"
         case .alerts, .all: "exclamationmark.shield"
         }
     }
 
     var category: Category {
         switch action {
-        case "session.created", "session.logout": .signIns
-        case "session.revoked": .devices
+        case "session.created", "session.logout", "login.approved", "login.rejected": .signIns
+        case "session.revoked", "device_key.registered", "device_key.revoked": .devices
         default: .alerts
         }
     }
@@ -206,7 +225,7 @@ struct AccountSecurityAPI {
 
     // MARK: - Private
 
-    private func decode<T: Decodable>(_ data: Data) throws -> T {
+    func decode<T: Decodable>(_ data: Data) throws -> T {
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
@@ -220,7 +239,7 @@ struct AccountSecurityAPI {
         return try decode(data)
     }
 
-    private func makeRequest(_ path: String, query: [URLQueryItem] = []) throws -> URLRequest {
+    func makeRequest(_ path: String, query: [URLQueryItem] = []) throws -> URLRequest {
         guard let baseURL else { throw AccountSecurityError.offline }
         var url = baseURL.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
@@ -230,7 +249,7 @@ struct AccountSecurityAPI {
         return request
     }
 
-    private func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await session.authorizedData(for: request)
             if response.statusCode == 401 { throw EmailAuthError.sessionExpired }

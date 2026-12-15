@@ -8,6 +8,7 @@ struct ScannerSheet: View {
     var onScan: (Account) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(ApprovalRouter.self) private var router
     @State private var errorMessage: String?
     @State private var showingManualEntry = false
     @State private var hasScanned = false
@@ -25,7 +26,7 @@ struct ScannerSheet: View {
                 bottomPanel
             }
             .background(Brand.background.ignoresSafeArea())
-            .navigationHeader("Scan QR Code", subtitle: "Align authentication QR code inside the frame")
+            .navigationHeader("Scan QR Code", subtitle: "Two-step setup code or AUTHENTIC login code")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -137,8 +138,20 @@ struct ScannerSheet: View {
 
     private func handle(_ payload: String) {
         guard !hasScanned else { return }
+        // "Log in with AUTHENTIC" QR from a website: hand it to the approval screen.
+        if let link = LoginLink(string: payload) {
+            hasScanned = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss()
+            Task { @MainActor in
+                // Let this sheet finish closing before the approval sheet opens.
+                try? await Task.sleep(for: .milliseconds(650))
+                router.pending = link
+            }
+            return
+        }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a valid two-step verification QR code"
+            errorMessage = "This isn't a two-step verification or AUTHENTIC login QR code"
             return
         }
         hasScanned = true

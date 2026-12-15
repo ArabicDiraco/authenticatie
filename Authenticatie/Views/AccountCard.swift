@@ -68,27 +68,47 @@ struct AccountCard: View {
     }
 }
 
-/// Monogram tile for a service. Real brand logos aren't bundled: they are other companies'
-/// trademarks, and fetching them online would reveal which accounts you have.
+/// Service logo from logo.dev (see `ServiceLogos`), on a white rounded tile. Falls back to the
+/// first letter when logos are off, offline, or logo.dev has none for the service.
 struct ServiceIcon: View {
     let name: String
+    var domain: String?
     var size: CGFloat = Size.serviceIcon
+
+    @AppStorage(ServiceLogos.enabledKey) private var logosEnabled = true
+    @State private var logo: UIImage?
+
+    private var resolvedDomain: String? { domain ?? ServiceLogos.domain(for: name) }
 
     private var initial: String {
         name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "?"
     }
 
     var body: some View {
-        Text(initial)
-            .font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
-            .foregroundStyle(Brand.textPrimary)
-            .frame(width: size, height: size)
-            .background(Brand.surface, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                    .strokeBorder(Brand.separator, lineWidth: 1)
-            )
-            .accessibilityHidden(true)
+        ZStack {
+            if let logo, logosEnabled {
+                Image(uiImage: logo)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(size * 0.14)
+            } else {
+                Text(initial)
+                    .font(.system(size: size * 0.45, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Brand.textPrimary)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Brand.surface, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .strokeBorder(Brand.separator, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        .accessibilityHidden(true)
+        .task(id: "\(resolvedDomain ?? "")-\(logosEnabled)") {
+            guard logosEnabled, let resolvedDomain else { logo = nil; return }
+            logo = await LogoCache.shared.image(for: resolvedDomain)
+        }
     }
 }
 

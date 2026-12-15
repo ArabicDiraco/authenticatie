@@ -1,113 +1,247 @@
 import SwiftUI
+import UIKit
 
-/// A sign-in or payment request waiting for the user's decision.
+/// "Security Approval", as in the design: one login or payment request from a service such as
+/// Arabic Diraco. Opened by scanning the service's QR code in AUTHENTIC, or by the service's app
+/// on this iPhone (authentic://login/…).
 ///
-/// NOT CONNECTED YET. Nothing in the app creates an `ApprovalRequest` or shows this screen:
-/// that needs the approval service (push delivery plus a device-bound key in the Secure Enclave).
-/// When it exists, approving must sign the exact request (for payments: amount, currency and
-/// recipient) with that key, whose use requires Face ID. A generic "yes" must never authorise an
-/// unrelated transaction. This view only displays the request and reports the user's choice.
-struct ApprovalRequest: Identifiable, Hashable {
-    struct Payment: Hashable {
-        let amount: Decimal
-        let currency: String
-        let recipient: String
+/// Approving signs the exact request (service, code, challenge and, for payments, amount,
+/// currency and recipient) with this iPhone's Secure Enclave key, which needs Face ID.
+/// The server checks that signature; a generic "yes" can't approve anything else.
+struct LoginApprovalFlow: View {
+    let link: LoginLink
+    var onDone: () -> Void
+
+    @Environment(AuthSession.self) private var session
+    @Environment(\.openURL) private var openURL
+
+    private enum Phase {
+        case loading
+        case ready(LoginRequestDetails)
+        case working(LoginRequestDetails)
+        case finished(LoginRequestDetails, approved: Bool)
+        case failed(String)
     }
 
-    let id: UUID
-    /// "Arabic Diraco"
-    let service: String
-    /// "MacBook Pro"
-    let device: String
-    /// "Amsterdam, NL", when the server could tell.
-    let location: String?
-    let requestedAt: Date
-    let expiresAt: Date
-    /// Set for payment approvals; the screen then shows exactly what is being paid, to whom.
-    let payment: Payment?
+    @State private var phase: Phase = .loading
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch phase {
+                case .loading:
+                    ProgressView("Opening request…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .ready(let details), .working(let details):
+                    ApprovalRequestView(details: details, isWorking: isWorking, error: error,
+                                        onApprove: { Task { await decide(details, .approve) } },
+                                        onReject: { Task { await decide(details, .reject) } })
+                case .finished(let details, let approved):
+                    finished(details, approved: approved)
+                case .failed(let message):
+                    failed(message)
+                }
+            }
+            .background(Brand.background.ignoresSafeArea())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        onDone()
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Close")
+                }
+            }
+        }
+        .task { await load() }
+        .interactiveDismissDisabled(isWorking)
+    }
+
+    private var isWorking: Bool {
+        if case .working = phase { return true }
+        return false
+    }
+
+    private func load() async {
+        do {
+            let details = try await AccountSecurityAPI(session: session).claim(link)
+            switch details.status {
+            case "approved": phase = .finished(details, approved: true)
+            case "rejected": phase = .finished(details, approved: false)
+            default: phase = .ready(details)
+            }
+        } catch {
+            phase = .failed((error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription ?? "")
+        }
+    }
+
+    private func decide(_ details: LoginRequestDetails, _ decision: ApprovalDecision) async {
+        error = nil
+        phase = .working(details)
+        let api = AccountSecurityAPI(session: session)
+        do {
+            let result: LoginRequestDetails
+            if decision == .approve {
+                let key = try await DeviceKeyStore.registeredKey(api: api)
+                let reason = details.transaction.map { "Approve \($0.formattedAmount) to \($0.recipient)" }
+                    ?? "Log in to \(details.clientName)"
+                let signature = try await DeviceKeyStore.signAsync(ApprovalPayload.make(details, decision: .approve),
+                                                                    handle: key.handle, reason: reason)
+                result = try await api.decide(details, .approve, deviceKeyId: key.id, signature: signature)
+            } else {
+                result = try await api.decide(details, .reject, deviceKeyId: nil, signature: nil)
+            }
+            UINotificationFeedbackGenerator().notificationOccurred(decision == .approve ? .success : .warning)
+            phase = .finished(result, approved: decision == .approve)
+        } catch LoginApprovalError.cancelled {
+            phase = .ready(details)
+            error = LoginApprovalError.cancelled.errorDescription
+        } catch {
+            phase = .ready(details)
+            self.error = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
+        }
+    }
+
+    private func finished(_ details: LoginRequestDetails, approved: Bool) -> some View {
+        VStack(spacing: Spacing.l) {
+            Spacer()
+            if approved {
+                VerifiedBadge(size: 110)
+            } else {
+                IconTile(systemImage: "xmark", tone: .danger, size: 90)
+            }
+            Text(approved ? (details.isPayment ? "Payment approved" : "You're logged in") : "Request rejected")
+                .font(Typo.title2)
+                .foregroundStyle(Brand.textPrimary)
+            Text(approved
+                 ? (details.channel == "app" ? "Return to \(details.clientName)." : "Continue on the other screen at \(details.clientName).")
+                 : "\(details.clientName) was told you didn't approve this. If you didn't start it, nothing else is needed.")
+                .font(Typo.callout)
+                .foregroundStyle(Brand.textSecondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Spacing.xl)
+            Spacer()
+            if approved, details.channel == "app", let returnUrl = details.returnUrl.flatMap(URL.init(string:)) {
+                PillButton(title: "Back to \(details.clientName)") {
+                    openURL(returnUrl)
+                    onDone()
+                }
+            }
+            PillButton(title: "Done", style: approved && details.returnUrl != nil ? .outline : .primary, action: onDone)
+        }
+        .padding(Spacing.m)
+        .navigationHeader("Security Approval")
+    }
+
+    private func failed(_ message: String) -> some View {
+        VStack(spacing: Spacing.m) {
+            Spacer()
+            IconTile(systemImage: "exclamationmark.triangle", tone: .warning, size: 72)
+            Text("Can't open this request")
+                .font(Typo.title2)
+                .foregroundStyle(Brand.textPrimary)
+            Text(message)
+                .font(Typo.callout)
+                .foregroundStyle(Brand.textSecondary)
+                .multilineTextAlignment(.center)
+            Spacer()
+            PillButton(title: "Close", action: onDone)
+        }
+        .padding(Spacing.m)
+        .navigationHeader("Security Approval")
+    }
 }
 
-/// "Security Approval", as in the design.
+/// The request itself, laid out as the design's Push Approval screen.
 struct ApprovalRequestView: View {
-    let request: ApprovalRequest
+    let details: LoginRequestDetails
     var isWorking = false
+    var error: String?
     var onApprove: () -> Void
     var onReject: () -> Void
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            content(remaining: max(0, Int(request.expiresAt.timeIntervalSince(timeline.date).rounded(.up))))
+            content(remaining: max(0, Int(details.expiresAt.timeIntervalSince(timeline.date).rounded(.up))))
         }
-        .background(Brand.background.ignoresSafeArea())
         .navigationHeader("Security Approval")
     }
 
     private func content(remaining: Int) -> some View {
         let expired = remaining == 0
-        return VStack(spacing: Spacing.l) {
-            HStack(spacing: Spacing.s) {
-                ServiceIcon(name: request.service, size: 32)
-                Text(request.payment == nil ? "\(request.service) sign-in attempt" : "\(request.service) payment")
-                    .font(Typo.callout.weight(.medium))
-                    .foregroundStyle(Brand.textPrimary)
-                Spacer()
-            }
-            .padding(Spacing.s)
-            .cardStyle(radius: Radius.field)
-
-            Text(request.payment == nil ? "Are you trying to log in?" : "Do you want to approve this payment?")
-                .font(Typo.title2)
-                .foregroundStyle(Brand.textPrimary)
-                .multilineTextAlignment(.center)
-
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                if let payment = request.payment {
-                    detail("Amount", payment.amount.formatted(.currency(code: payment.currency)))
-                    detail("To", payment.recipient)
+        return ScrollView {
+            VStack(spacing: Spacing.l) {
+                HStack(spacing: Spacing.s) {
+                    ServiceIcon(name: details.clientName, domain: details.clientDomain, size: 32)
+                    Text(details.isPayment ? "\(details.clientName) payment" : "\(details.clientName) sign-in attempt")
+                        .font(Typo.callout.weight(.medium))
+                        .foregroundStyle(Brand.textPrimary)
+                    Spacer()
                 }
-                detail("Device", request.device)
-                if let location = request.location { detail("Location", location) }
-                detail("Time", request.requestedAt.formatted(.relative(presentation: .named)))
+                .padding(Spacing.s)
+                .cardStyle(radius: Radius.field)
+
+                Text(details.isPayment ? "Do you want to approve this payment?" : "Are you trying to log in?")
+                    .font(Typo.title2)
+                    .foregroundStyle(Brand.textPrimary)
+                    .multilineTextAlignment(.center)
+
+                if let transaction = details.transaction {
+                    VStack(spacing: Spacing.xxs) {
+                        Text(transaction.formattedAmount)
+                            .font(.system(size: 34, weight: .bold).monospacedDigit())
+                            .foregroundStyle(Brand.textPrimary)
+                        Text("to \(transaction.recipient)")
+                            .font(Typo.callout)
+                            .foregroundStyle(Brand.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    detail("Code", details.displayCode)
+                    if let device = details.requesterUserAgent { detail("Device", device) }
+                    if let location = details.requesterLocation { detail("Location", location) }
+                    if let ip = details.requesterIp { detail("IP", ip) }
+                    detail("Time", details.createdAt.formatted(.relative(presentation: .named)))
+                }
+                .padding(Spacing.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle(radius: Radius.field)
+
+                Text("Only approve if you started this yourself and the code matches the one on the other screen.")
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.textSecondary)
+                    .multilineTextAlignment(.center)
+
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.danger)
+                }
             }
-            .padding(Spacing.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardStyle(radius: Radius.field)
-
-            Image(systemName: "laptopcomputer.and.iphone")
-                .font(.system(size: 84, weight: .ultraLight))
-                .foregroundStyle(Brand.textSecondary)
-                .padding(.vertical, Spacing.m)
-                .accessibilityHidden(true)
-
-            Spacer(minLength: 0)
-
+            .padding(.horizontal, Spacing.m)
+            .padding(.top, Spacing.m)
+        }
+        .safeAreaInset(edge: .bottom) {
             VStack(spacing: Spacing.s) {
                 PillButton(title: "Yes, Approve with Face ID", isEnabled: !expired, isLoading: isWorking, action: onApprove)
-                PillButton(title: "No, Reject", style: .outline, isEnabled: !isWorking, action: onReject)
+                PillButton(title: "No, Reject", style: .outline, isEnabled: !isWorking && !expired, action: onReject)
                 Text(expired ? "This request has expired" : String(format: "Expires in %02d:%02d", remaining / 60, remaining % 60))
                     .font(Typo.footnote.monospacedDigit())
                     .foregroundStyle(expired ? Brand.danger : Brand.textSecondary)
-                    .padding(.top, Spacing.xxs)
             }
+            .padding(.horizontal, Spacing.m)
+            .padding(.vertical, Spacing.s)
+            .background(Brand.background)
         }
-        .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.m)
-        .padding(.bottom, Spacing.l)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
         Text("\(Text(label + ":").fontWeight(.semibold)) \(value)")
             .font(Typo.callout)
             .foregroundStyle(Brand.textPrimary)
-    }
-}
-
-#Preview("Design preview only") {
-    NavigationStack {
-        ApprovalRequestView(
-            request: ApprovalRequest(id: UUID(), service: "Arabic Diraco", device: "MacBook Pro",
-                                     location: "Amsterdam, NL", requestedAt: .now, expiresAt: .now.addingTimeInterval(105),
-                                     payment: nil),
-            onApprove: {}, onReject: {})
     }
 }

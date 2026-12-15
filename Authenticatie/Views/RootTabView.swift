@@ -8,6 +8,16 @@ struct RootTabView: View {
     enum Tab: Hashable { case home, authenticator, profile }
 
     @State private var selection: Tab = .home
+    @Environment(ApprovalRouter.self) private var router
+    @Environment(AppLock.self) private var lock
+
+    /// A login request waits while the app is locked, so it can never appear over the lock screen.
+    private var approval: Binding<LoginLink?> {
+        Binding(
+            get: { lock.isLocked ? nil : router.pending },
+            set: { if $0 == nil { router.pending = nil } }
+        )
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -23,5 +33,9 @@ struct RootTabView: View {
         }
         .tint(Brand.primary)
         .minimizesTabBarOnScroll()
+        .sheet(item: approval) { link in
+            LoginApprovalFlow(link: link) { router.pending = nil }
+                .interactiveDismissDisabled()
+        }
     }
 }

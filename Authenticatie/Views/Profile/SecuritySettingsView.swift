@@ -5,6 +5,7 @@ import SwiftUI
 /// never shown as a toggle that does nothing.
 struct SecuritySettingsView: View {
     @Environment(AppLock.self) private var lock
+    @AppStorage(ServiceLogos.enabledKey) private var logosEnabled = true
 
     var body: some View {
         @Bindable var lock = lock
@@ -39,6 +40,15 @@ struct SecuritySettingsView: View {
                     RowDivider()
                     SettingsRow(systemImage: "lock.iphone", title: "Code storage",
                                 subtitle: "On this device only, in the iOS Keychain. Never synced.")
+                }
+
+                GroupedSection("Privacy",
+                               footer: "Logos come from logo.dev, which sees the website of each service (for example github.com), never your codes or account names. Downloaded once and kept on this iPhone.") {
+                    SettingsRow(systemImage: "photo", title: "Service logos") {
+                        Toggle("Service logos", isOn: $logosEnabled)
+                            .labelsHidden()
+                            .tint(Brand.success)
+                    }
                 }
 
                 GroupedSection("Notifications",

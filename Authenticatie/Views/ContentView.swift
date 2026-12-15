@@ -181,4 +181,5 @@ struct ContentView: View {
         .environment(AccountStore())
         .environment(AppLock())
         .environment(AuthSession())
+        .environment(ApprovalRouter())
 }

@@ -14,6 +14,7 @@ struct HomeView: View {
     @State private var devices: [DeviceSession] = []
     @State private var verification: IdentityVerification?
     @State private var loadError: String?
+    @State private var showingScanner = false
 
     var body: some View {
         NavigationStack {
@@ -33,6 +34,13 @@ struct HomeView: View {
             .refreshable { await load() }
             .task { await load() }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showingScanner) {
+                // Login QR codes open the approval screen; 2FA setup codes are added as accounts.
+                ScannerSheet { account in
+                    store.add(account)
+                    selection = .authenticator
+                }
+            }
         }
     }
 
@@ -43,6 +51,17 @@ struct HomeView: View {
             HStack {
                 Wordmark(height: 19)
                 Spacer()
+                Button {
+                    showingScanner = true
+                } label: {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(Brand.textPrimary)
+                        .frame(width: 34, height: 34)
+                        .background(Brand.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
+                }
+                .accessibilityLabel("Scan QR code to log in or add an account")
                 Button {
                     selection = .profile
                 } label: {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged with the keys Xcode generates from the INFOPLIST_KEY_* build settings. Kept outside the
+     synchronized Authenticatie/ folder so it is not copied as a resource. -->
+<plist version="1.0">
+<dict>
+	<!-- authentic://login/{hash}/{id}/{token}/{code}: "Log in with AUTHENTIC" from another app on this phone. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.authic.login</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>authentic</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Full-screen launch: a launch screen must exist, otherwise iOS runs the app letterboxed. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<!-- logo.dev publishable key (pk_): made for use inside apps and web pages. Never put the secret sk_ key here. -->
+	<key>LogoDevPublishableKey</key>
+	<string>pk_aHOTQAe-T0yRsRMEy1H1qw</string>
+</dict>
+</plist>

@@ -5,12 +5,18 @@ struct AuthenticatieApp: App {
     @State private var session = AuthSession()
     @State private var store = AccountStore()
     @State private var lock = AppLock()
+    @State private var router = ApprovalRouter()
     @State private var showingSplash = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ZStack {
+                // Paints the whole screen edge to edge (behind the status bar and home
+                // indicator), so no black band is ever visible around the content.
+                Brand.groupedBackground
+                    .ignoresSafeArea()
+
                 Group {
                     if session.isSignedIn {
                         ZStack {
@@ -36,9 +42,14 @@ struct AuthenticatieApp: App {
                         .zIndex(1)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .tint(Brand.interactive)
             .environment(session)
             .environment(lock)
+            .environment(router)
+            // authentic://login/… from a service's "Log in with AUTHENTIC" button, or the
+            // id.authic.org page's "Open in AUTHENTIC" link. Shown once signed in and unlocked.
+            .onOpenURL { url in _ = router.handle(url) }
             .task {
                 try? await Task.sleep(for: .seconds(1.2))
                 withAnimation(Motion.screen) { showingSplash = false }
