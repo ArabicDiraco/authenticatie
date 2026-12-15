@@ -5,7 +5,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import {
   CODE_ALPHABET,
-  MARKERS,
+  ANCHORS,
+  ANCHOR_HALF,
+  BULLSEYES,
   MARKER_DOT,
   MARKER_INNER,
   MARKER_OUTER,
@@ -39,7 +41,7 @@ export function renderPhoto(login, { size = 640, scale = 0.42, rotate = 0, tilt 
   for (const c of cells) {
     const key = `${Math.floor(c.x)},${Math.floor(c.y)}`;
     if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push({ x: c.x, y: c.y, r: c.dark ? 0.32 + rand() * 0.08 : 0.08 + rand() * 0.1, ink: c.dark ? 1 : 0.18 });
+    buckets.get(key).push({ x: c.x, y: c.y, r: c.dark ? 0.26 + rand() * 0.06 : 0.07 + rand() * 0.08, ink: c.dark ? 1 : 0.18 });
   }
   const cos = Math.cos(rotate);
   const sin = Math.sin(rotate);
@@ -61,13 +63,16 @@ export function renderPhoto(login, { size = 640, scale = 0.42, rotate = 0, tilt 
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           for (const dot of buckets.get(`${bx + dx},${by + dy}`) ?? []) {
-            if (Math.hypot(gx - dot.x, gy - dot.y) <= dot.r) ink = dot.ink;
+            if (Math.abs(gx - dot.x) <= dot.r && Math.abs(gy - dot.y) <= dot.r) ink = dot.ink;
           }
         }
       }
-      for (const [mx, my] of MARKERS) {
+      for (const [mx, my] of BULLSEYES) {
         const d = Math.hypot(gx - mx, gy - my);
         if ((d <= MARKER_OUTER && d >= MARKER_INNER) || d <= MARKER_DOT) ink = 1;
+      }
+      for (const [ax, ay] of ANCHORS) {
+        if (Math.abs(gx - ax) <= ANCHOR_HALF && Math.abs(gy - ay) <= ANCHOR_HALF) ink = 1;
       }
       const paper = 245 - light * (px / size);
       img[py * size + px] = paper - ink * (paper - 55);
@@ -152,6 +157,7 @@ test('reads the code from camera-like images', () => {
     { scale: 0.32, blur: 1, noise: 18 },
     { scale: 0.55, tilt: -0.3, rotate: 2.5, light: 90 },
     { rotate: Math.PI, blur: 2, scale: 0.7 },
+    { scale: 0.5, tilt: 0.6, rotate: 1.9 },
   ];
   mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   cases.forEach((opts, i) => {

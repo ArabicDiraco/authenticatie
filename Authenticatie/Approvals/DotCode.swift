@@ -1,16 +1,18 @@
 import Foundation
 
-/// Reader for the AUTHENTIC Dot Code (version 2): the round dot code that "Log in with AUTHENTIC"
+/// Reader for the AUTHENTIC Dot Code (version 3): the round dot code that "Log in with AUTHENTIC"
 /// pages show instead of a QR code. Spec: docs/DOT-CODE.md. Reference implementation:
 /// sdk/dotcode/authentic-dotcode.js; this file must stay bit-for-bit compatible with it.
 ///
 /// Pure Swift with no UIKit, so it is unit-tested on Linux too. The camera hands it greyscale
 /// frames (the luma plane); a successful read gives the login request's id, scan token and code.
 enum DotCode {
-    static let version: UInt8 = 2
+    static let version: UInt8 = 3
     static let radius = 19
     static let marker = 12
     static let markerClear = 4.6
+    /// Half the side of an anchor square (top right and bottom left).
+    static let anchorHalf = 1.1
     static let rings = 16
     static let ringFirst = 4.2
     static let ringStep = 0.98
@@ -22,6 +24,8 @@ enum DotCode {
         (Double(marker), Double(marker)),
         (Double(-marker), Double(marker)),
     ]
+    /// Bullseyes top left and bottom right; anchors (solid squares) top right and bottom left.
+    static let anchors: [(Double, Double)] = [markers[1], markers[3]]
 
     struct Login: Equatable {
         let id: String
@@ -221,18 +225,22 @@ enum DotCode {
     /// Finds and reads a Dot Code in a greyscale image (one byte per pixel, `bytesPerRow` apart).
     static func read(gray: UnsafeBufferPointer<UInt8>, width: Int, height: Int, bytesPerRow: Int) -> Login? {
         let dark = binarize(gray: gray, width: width, height: height, bytesPerRow: bytesPerRow)
-        let found = findMarkers(dark: dark, width: width, height: height)
-        if found.count < 4 { return nil }
-        let best = Array(found.prefix(6))
-        for quad in combinations(best.count, 4) {
-            let ordered = orderClockwise(quad.map { best[$0] })
-            for rot in 0..<4 {
-                let corners = (0..<4).map { ordered[($0 + rot) % 4] }
-                guard let map = homography(from: markers, to: corners.map { ($0.x, $0.y) }),
-                      let bits = sample(map: map, dark: dark, width: width, height: height),
-                      let login = decodeBits(bits)
-                else { continue }
-                return login
+        let found = Array(findMarkers(dark: dark, width: width, height: height).prefix(6))
+        if found.count < 2 { return nil }
+        let blobs = findBlobs(dark: dark, width: width, height: height)
+        for pair in combinations(found.count, 2) {
+            // Either bullseye may be the top-left one.
+            for (tl, br) in [(found[pair[0]], found[pair[1]]), (found[pair[1]], found[pair[0]])] {
+                let (tr, bl) = findAnchors(blobs: blobs, tl: tl, br: br)
+                for a in tr {
+                    for b in bl {
+                        guard let map = homography(from: markers, to: [(tl.x, tl.y), a, (br.x, br.y), b]),
+                              let bits = sample(map: map, dark: dark, width: width, height: height),
+                              let login = decodeBits(bits)
+                        else { continue }
+                        return login
+                    }
+                }
             }
         }
         return nil
@@ -374,10 +382,73 @@ enum DotCode {
         return result
     }
 
-    private static func orderClockwise(_ points: [Marker]) -> [Marker] {
-        let cx = points.map(\.x).reduce(0, +) / Double(points.count)
-        let cy = points.map(\.y).reduce(0, +) / Double(points.count)
-        return points.sorted { atan2($0.y - cy, $0.x - cx) < atan2($1.y - cy, $1.x - cx) }
+    struct Blob {
+        let x: Double
+        let y: Double
+        let area: Int
+    }
+
+    /// Solid dark blobs that could be anchors (every 4-connected dark region, compact enough).
+    static func findBlobs(dark: [UInt8], width: Int, height: Int) -> [Blob] {
+        var label = [UInt8](repeating: 0, count: width * height)
+        var blobs: [Blob] = []
+        var stack: [Int] = []
+        for start in 0..<(width * height) {
+            if dark[start] == 0 || label[start] != 0 { continue }
+            label[start] = 1
+            stack.append(start)
+            var area = 0, sx = 0, sy = 0
+            var minX = width, maxX = 0, minY = height, maxY = 0
+            while let i = stack.popLast() {
+                let x = i % width, y = i / width
+                area += 1; sx += x; sy += y
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+                if x + 1 < width && dark[i + 1] != 0 && label[i + 1] == 0 { label[i + 1] = 1; stack.append(i + 1) }
+                if x > 0 && dark[i - 1] != 0 && label[i - 1] == 0 { label[i - 1] = 1; stack.append(i - 1) }
+                if y + 1 < height && dark[i + width] != 0 && label[i + width] == 0 { label[i + width] = 1; stack.append(i + width) }
+                if y > 0 && dark[i - width] != 0 && label[i - width] == 0 { label[i - width] = 1; stack.append(i - width) }
+            }
+            if area < 12 { continue }
+            let bw = Double(maxX - minX + 1), bh = Double(maxY - minY + 1)
+            if bw > bh * 2.5 || bh > bw * 2.5 || Double(area) < bw * bh * 0.4 { continue }
+            blobs.append(Blob(x: Double(sx) / Double(area), y: Double(sy) / Double(area), area: area))
+        }
+        return blobs
+    }
+
+    /// Anchor candidates (top right, bottom left) for bullseyes taken as top left and bottom right:
+    /// blobs of about an anchor's size on each side of the line between the bullseyes, nearest first
+    /// to where the bullseyes predict them. Up to 4 each. Same rules as the reference.
+    static func findAnchors(blobs: [Blob], tl: Marker, br: Marker) -> ([(Double, Double)], [(Double, Double)]) {
+        let dx = br.x - tl.x, dy = br.y - tl.y
+        let span = Double(2 * marker)
+        let sr = (dx + dy) / (2 * span), si = (dy - dx) / (2 * span)
+        let unit = (sr * sr + si * si).squareRoot()
+        if unit < 1 { return ([], []) }
+        let expected = (2 * anchorHalf * unit) * (2 * anchorHalf * unit)
+        let mx = (tl.x + br.x) / 2, my = (tl.y + br.y) / 2
+        let fits = blobs.filter { (b: Blob) -> Bool in
+            let area = Double(b.area)
+            if area <= expected * 0.2 || area >= expected * 3 { return false }
+            let fromTL: Double = hypot(b.x - tl.x, b.y - tl.y)
+            let fromBR: Double = hypot(b.x - br.x, b.y - br.y)
+            let fromMid: Double = hypot(b.x - mx, b.y - my)
+            return fromTL > 4 * unit && fromBR > 4 * unit && fromMid > 6 * unit
+        }
+        func candidates(_ k: Int) -> [(Double, Double)] {
+            let ox = anchors[k].0 + Double(marker), oy = anchors[k].1 + Double(marker)
+            let px = tl.x + sr * ox - si * oy, py = tl.y + si * ox + sr * oy
+            let sign: Double = k == 0 ? -1 : 1
+            var picked: [(offset: Int, x: Double, y: Double, d: Double)] = []
+            for (offset, b) in fits.enumerated() {
+                let side: Double = dx * (b.y - tl.y) - dy * (b.x - tl.x)
+                if side * sign <= 0 { continue }
+                picked.append((offset, b.x, b.y, hypot(b.x - px, b.y - py)))
+            }
+            picked.sort { $0.d != $1.d ? $0.d < $1.d : $0.offset < $1.offset }
+            return picked.prefix(4).map { ($0.x, $0.y) }
+        }
+        return (candidates(0), candidates(1))
     }
 
     /// Grid → image perspective transform from four point pairs.

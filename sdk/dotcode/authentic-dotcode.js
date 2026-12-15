@@ -1,35 +1,44 @@
-// AUTHENTIC Dot Code, version 2: reference encoder and reader. Zero dependencies, runs in Node and browsers.
+// AUTHENTIC Dot Code, version 3: reference encoder and reader. Zero dependencies, runs in Node and browsers.
 // The spec is docs/DOT-CODE.md; Authenticatie/Approvals/DotCode.swift is the app's reader and must
 // stay bit-for-bit compatible with this file.
 //
 // A round disc of dots on concentric rings, centre (0, 0), in units of about one dot pitch:
 //   - RINGS rings, ring i at radius RING_FIRST + RING_STEP·i, with round(2π·r) dots evenly around it,
 //     starting at the top; odd rings are turned by half a dot so neighbouring rings interlock;
-//   - four bullseye markers at (±MARKER, ±MARKER): a ring (outer radius 3.5, inner 2.5) around a
-//     centre dot (radius 1.5), so a line through a marker reads dark:light:dark:light:dark = 1:1:3:1:1;
-//   - ring dots near a marker carry no data; the middle (inside the first ring) holds the AUTHENTIC mark;
-//   - every other ring dot is one bit: dark dot = 1, pale dot = 0.
+//   - two bullseye markers, top left (−MARKER, −MARKER) and bottom right (MARKER, MARKER): a ring
+//     (outer radius 3.5, inner 2.5) around a centre dot (radius 1.5), so a line through a marker reads
+//     dark:light:dark:light:dark = 1:1:3:1:1;
+//   - two anchors, top right and bottom left: solid squares of side 2·ANCHOR_HALF. The reader finds
+//     the bullseyes first, then looks for the anchors where the bullseyes say they should be;
+//   - ring dots near a marker or anchor carry no data; the middle (inside the first ring) holds the
+//     AUTHENTIC mark;
+//   - every other ring dot is one bit: dark = 1, pale = 0. Dots are small squares ("pixels").
 // Bits are whitened, spread over the disc, and protected by Reed–Solomon (GF(256), poly 0x11d).
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const RADIUS = 19;
 export const MARKER = 12;
 export const MARKER_OUTER = 3.5;
 export const MARKER_INNER = 2.5;
 export const MARKER_DOT = 1.5;
-/** Cells within this distance of a marker centre carry no data. */
+/** Half the side of an anchor square. */
+export const ANCHOR_HALF = 1.1;
+/** Cells within this distance of a marker or anchor centre carry no data. */
 export const MARKER_CLEAR = 4.6;
 export const RINGS = 16;
 export const RING_FIRST = 4.2;
 export const RING_STEP = 0.98;
 export const PAYLOAD_BYTES = 53;
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** The four corner points, clockwise from top left: bullseye, anchor, bullseye, anchor. */
 export const MARKERS = [
   [-MARKER, -MARKER],
   [MARKER, -MARKER],
   [MARKER, MARKER],
   [-MARKER, MARKER],
 ];
+export const BULLSEYES = [MARKERS[0], MARKERS[2]];
+export const ANCHORS = [MARKERS[1], MARKERS[3]];
 
 // ---------- Layout ----------
 
@@ -254,7 +263,7 @@ export function rsDecode(codeword, nsym) {
 
 /**
  * Returns the cells to draw: `dark` for every data cell (true = dark dot), plus the marker centres.
- * Draw: dark cells as dots of radius 0.3–0.4, pale cells as small light dots (or nothing),
+ * Draw: dark cells as squares of half-side 0.26–0.32 (or dots of radius 0.3–0.4), pale cells as small light dots (or nothing),
  * markers as a ring (3.5/2.5) around a dot (1.5), all on a light background.
  */
 export function encode(login) {
@@ -266,7 +275,7 @@ export function encode(login) {
     const bit = k < totalBytes * 8 ? (codeword[k >> 3] >> (7 - (k & 7))) & 1 : 0;
     dark[(k * stride) % count] = bit ^ whiten[k];
   }
-  return { cells: cells.map(([x, y], i) => ({ x, y, dark: dark[i] === 1 })), markers: MARKERS, radius: RADIUS };
+  return { cells: cells.map(([x, y], i) => ({ x, y, dark: dark[i] === 1 })), markers: BULLSEYES, anchors: ANCHORS, radius: RADIUS };
 }
 
 // ---------- Read ----------
@@ -289,19 +298,26 @@ export function decodeBits(darkByCell) {
  */
 export function readImage(gray, width, height) {
   const dark = binarize(gray, width, height);
-  const centres = findMarkers(dark, width, height);
-  if (centres.length < 4) return null;
-  const best = centres.slice(0, 6);
-  for (const quad of combinations(best, 4)) {
-    const ordered = orderClockwise(quad);
-    for (let rot = 0; rot < 4; rot++) {
-      const corners = [0, 1, 2, 3].map((i) => ordered[(i + rot) % 4]);
-      const h = homography(MARKERS, corners.map((c) => [c.x, c.y]));
-      if (!h) continue;
-      const bits = sampleCells(h, dark, width, height);
-      if (!bits) continue;
-      const login = decodeBits(bits);
-      if (login) return login;
+  const centres = findMarkers(dark, width, height).slice(0, 6);
+  if (centres.length < 2) return null;
+  const blobs = findBlobs(dark, width, height);
+  for (const [p, q] of combinations(centres, 2)) {
+    // Either bullseye may be the top-left one.
+    for (const [tl, br] of [
+      [p, q],
+      [q, p],
+    ]) {
+      const [tr, bl] = findAnchors(blobs, tl, br);
+      for (const a of tr) {
+        for (const b of bl) {
+          const h = homography(MARKERS, [[tl.x, tl.y], a, [br.x, br.y], b]);
+          if (!h) continue;
+          const bits = sampleCells(h, dark, width, height);
+          if (!bits) continue;
+          const login = decodeBits(bits);
+          if (login) return login;
+        }
+      }
     }
   }
   return null;
@@ -439,18 +455,94 @@ export function findMarkers(dark, width, height) {
   return clusters.sort((a, b) => b.n - a.n);
 }
 
+/**
+ * Solid dark blobs that could be anchors: every 4-connected dark region, with its centre, area and
+ * bounding box. Small ones (data dots) are dropped later by size.
+ */
+export function findBlobs(dark, width, height) {
+  const label = new Uint8Array(width * height);
+  const blobs = [];
+  const stack = [];
+  for (let start = 0; start < width * height; start++) {
+    if (!dark[start] || label[start]) continue;
+    label[start] = 1;
+    stack.push(start);
+    let area = 0;
+    let sx = 0;
+    let sy = 0;
+    let minX = width;
+    let maxX = 0;
+    let minY = height;
+    let maxY = 0;
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % width;
+      const y = (i - x) / width;
+      area++;
+      sx += x;
+      sy += y;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (x + 1 < width && dark[i + 1] && !label[i + 1]) (label[i + 1] = 1), stack.push(i + 1);
+      if (x > 0 && dark[i - 1] && !label[i - 1]) (label[i - 1] = 1), stack.push(i - 1);
+      if (y + 1 < height && dark[i + width] && !label[i + width]) (label[i + width] = 1), stack.push(i + width);
+      if (y > 0 && dark[i - width] && !label[i - width]) (label[i - width] = 1), stack.push(i - width);
+    }
+    if (area < 12) continue;
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    if (bw > bh * 2.5 || bh > bw * 2.5 || area < bw * bh * 0.4) continue;
+    blobs.push({ x: sx / area, y: sy / area, area });
+  }
+  return blobs;
+}
+
+/**
+ * Anchor candidates for the bullseyes taken as top left and bottom right: blobs of about an anchor's
+ * size, top right ones on one side of the line between the bullseyes and bottom left ones on the
+ * other, nearest first to where the bullseyes predict them (rotation and scale only). Up to 4 each:
+ * [[[x, y], …], [[x, y], …]].
+ */
+export function findAnchors(blobs, tl, br) {
+  const dx = br.x - tl.x;
+  const dy = br.y - tl.y;
+  const span = 2 * MARKER; // code-plane offset from tl to br is (span, span)
+  const sr = (dx + dy) / (2 * span);
+  const si = (dy - dx) / (2 * span);
+  const unit = Math.hypot(sr, si);
+  if (unit < 1) return [[], []];
+  const expected = (2 * ANCHOR_HALF * unit) ** 2;
+  const fits = blobs.filter(
+    (b) =>
+      b.area > expected * 0.2 &&
+      b.area < expected * 3 &&
+      Math.hypot(b.x - tl.x, b.y - tl.y) > 4 * unit &&
+      Math.hypot(b.x - br.x, b.y - br.y) > 4 * unit &&
+      Math.hypot(b.x - (tl.x + br.x) / 2, b.y - (tl.y + br.y) / 2) > 6 * unit,
+  );
+  return ANCHORS.map(([ax, ay], k) => {
+    const ox = ax + MARKER;
+    const oy = ay + MARKER;
+    const px = tl.x + sr * ox - si * oy;
+    const py = tl.y + si * ox + sr * oy;
+    // Top right lies where the cross product with tl→br is negative (y down), bottom left positive.
+    return fits
+      .filter((b) => (dx * (b.y - tl.y) - dy * (b.x - tl.x)) * (k === 0 ? -1 : 1) > 0)
+      .map((b) => ({ c: [b.x, b.y], d: Math.hypot(b.x - px, b.y - py) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 4)
+      .map((b) => b.c);
+  });
+}
+
 function* combinations(list, k, start = 0, picked = []) {
   if (picked.length === k) {
     yield picked;
     return;
   }
   for (let i = start; i < list.length; i++) yield* combinations(list, k, i + 1, [...picked, list[i]]);
-}
-
-function orderClockwise(points) {
-  const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
-  const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
-  return [...points].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
 }
 
 /** Maps grid points to image points: solves the 8 unknowns of a perspective transform. */
