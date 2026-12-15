@@ -14,7 +14,7 @@ struct AuthenticatieApp: App {
                 Group {
                     if session.isSignedIn {
                         ZStack {
-                            ContentView()
+                            RootTabView()
                                 .environment(store)
 
                             if lock.isLocked || scenePhase != .active {

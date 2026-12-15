@@ -21,7 +21,7 @@ struct ScannerSheet: View {
                     QRScannerView(onFound: handle)
                         .ignoresSafeArea(edges: .bottom)
                         .overlay(alignment: .bottom) {
-                            Text(errorMessage ?? "Richt de camera op de QR-code")
+                            Text(errorMessage ?? "Point the camera at the QR code")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(errorMessage == nil ? Color.primary : Color.red)
                                 .padding(.horizontal, 16)
@@ -31,20 +31,20 @@ struct ScannerSheet: View {
                         }
                 } else {
                     ContentUnavailableView {
-                        Label("Camera niet beschikbaar", systemImage: "camera.slash")
+                        Label("Camera not available", systemImage: "camera.slash")
                     } description: {
-                        Text("Geef AUTHENTIC toegang tot de camera in Instellingen, of voer de sleutel handmatig in.")
+                        Text("Allow AUTHENTIC to use the camera in Settings, or enter the setup key manually.")
                     } actions: {
-                        Button("Handmatig invoeren") { showingManualEntry = true }
+                        Button("Enter setup key") { showingManualEntry = true }
                             .buttonStyle(.borderedProminent)
                     }
                 }
             }
-            .navigationTitle("QR-code scannen")
+            .navigationTitle("Scan QR code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuleer") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
             }
             .sheet(isPresented: $showingManualEntry) {
@@ -59,7 +59,7 @@ struct ScannerSheet: View {
     private func handle(_ payload: String) {
         guard !hasScanned else { return }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "Dit is geen geldige QR-code voor tweestapsverificatie"
+            errorMessage = "This isn't a valid two-step verification QR code"
             return
         }
         hasScanned = true

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Opened with the ↗ button on a card: large code, copy, rename and delete.
+/// Opened by tapping a card: large code, copy, rename and delete.
 struct AccountDetailView: View {
     let account: Account
 
@@ -39,7 +39,7 @@ struct AccountDetailView: View {
                             Button {
                                 copy(account.code(at: timeline.date))
                             } label: {
-                                Label(copied ? "Gekopieerd" : "Kopieer code",
+                                Label(copied ? "Copied" : "Copy code",
                                       systemImage: copied ? "checkmark" : "doc.on.doc")
                                     .frame(maxWidth: .infinity)
                             }
@@ -51,47 +51,47 @@ struct AccountDetailView: View {
                     }
                 }
 
-                Section("Gegevens") {
-                    TextField("Dienst", text: $issuer)
+                Section("Details") {
+                    TextField("Service", text: $issuer)
                         .textInputAutocapitalization(.words)
-                    TextField("Account of e-mailadres", text: $name)
+                    TextField("Account or email address", text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
 
                 Section {
-                    LabeledContent("Algoritme", value: account.algorithm.rawValue)
-                    LabeledContent("Cijfers", value: "\(account.digits)")
+                    LabeledContent("Algorithm", value: account.algorithm.rawValue)
+                    LabeledContent("Digits", value: "\(account.digits)")
                     LabeledContent("Interval", value: "\(account.period) s")
                 }
 
                 Section {
-                    Button("Account verwijderen", role: .destructive) {
+                    Button("Delete account", role: .destructive) {
                         confirmingDelete = true
                     }
                 } footer: {
-                    Text("Zet eerst tweestapsverificatie uit bij de dienst zelf, anders kun je daar mogelijk niet meer inloggen.")
+                    Text("Turn off two-step verification at the service first, or you may no longer be able to sign in there.")
                 }
             }
             .navigationTitle(account.displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Sluit") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Bewaar", action: save)
+                    Button("Save", action: save)
                         .disabled(!hasChanges || (issuer.isEmpty && name.isEmpty))
                 }
             }
-            .confirmationDialog("\(account.displayTitle) verwijderen?",
+            .confirmationDialog("Delete \(account.displayTitle)?",
                                 isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Verwijder", role: .destructive) {
+                Button("Delete", role: .destructive) {
                     store.delete(id: account.id)
                     dismiss()
                 }
             } message: {
-                Text("De sleutel wordt van dit apparaat gewist. Dit kan niet ongedaan worden gemaakt.")
+                Text("The key is erased from this device. This can't be undone.")
             }
         }
     }

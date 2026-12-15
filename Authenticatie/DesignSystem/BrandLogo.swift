@@ -1,35 +1,40 @@
 import SwiftUI
 import UIKit
 
-/// The AUTHENTIC text logo: Inter Display ExtraBold outlines with an Electric Green "I".
-/// Source files and the generator script are in `brand/`.
+/// The AUTHENTIC text logo: the wordmark outlines (Inter, see `brand/`) drawn in the text colour,
+/// followed by a green verified seal. The seal is the standard SF Symbol, not the official
+/// double-checkmark brand symbol, which is never redrawn in code.
 struct Wordmark: View {
     enum Variant {
-        /// Indigo in light mode, white in dark mode. For normal content screens.
+        /// Near-black in light mode, near-white in dark mode.
         case adaptive
-        /// Always white. For Deep Indigo brand surfaces (splash, lock, verified).
+        /// Kept for older call sites; same as `adaptive` now that no screen is full-bleed brand colour.
         case onBrand
     }
 
     var variant: Variant = .adaptive
     /// Cap height in points; the width follows the logo's proportions.
     var height: CGFloat = 24
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var assetName: String {
-        switch variant {
-        case .onBrand: "WordmarkWhite"
-        case .adaptive: colorScheme == .dark ? "WordmarkWhite" : "WordmarkIndigo"
-        }
-    }
+    var showsBadge = true
 
     var body: some View {
-        Image(assetName)
-            .resizable()
-            .scaledToFit()
-            .frame(height: height)
-            .accessibilityLabel("AUTHENTIC")
+        HStack(spacing: height * 0.25) {
+            Image("WordmarkIndigo")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(height: height)
+                .foregroundStyle(Brand.textPrimary)
+            if showsBadge {
+                Image(systemName: "checkmark.seal.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: height * 1.05)
+                    .foregroundStyle(Brand.success)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("AUTHENTIC")
     }
 }
 
@@ -40,7 +45,7 @@ struct Wordmark: View {
 struct BrandLogo: View {
     var size: CGFloat = 96
     var showsWordmark = true
-    var variant: Wordmark.Variant = .onBrand
+    var variant: Wordmark.Variant = .adaptive
 
     private static let hasSymbolAsset = UIImage(named: "BrandLogo") != nil
 
@@ -66,8 +71,6 @@ struct BrandLogo: View {
 #Preview {
     VStack(spacing: 40) {
         BrandLogo()
-            .padding(40)
-            .background(Brand.deepIndigo)
         Wordmark()
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Screen 3: "Email verified" on Deep Indigo.
+/// Screen 3: "Email verified". Only reached after the server accepted the code.
 struct EmailVerifiedView: View {
     var onContinue: () -> Void
 
@@ -8,23 +8,23 @@ struct EmailVerifiedView: View {
 
     var body: some View {
         ZStack {
-            Brand.deepIndigo.ignoresSafeArea()
+            Brand.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 Spacer()
 
-                VerifiedBadge()
+                VerifiedBadge(size: 120)
                     .scaleEffect(appeared ? 1 : 0.4)
                     .opacity(appeared ? 1 : 0)
 
                 Text("Email verified")
                     .font(Typo.title2)
-                    .foregroundStyle(Brand.pureWhite)
+                    .foregroundStyle(Brand.textPrimary)
                     .padding(.top, Spacing.xxxl)
 
                 Text("Your email address has been verified successfully")
                     .font(Typo.footnote)
-                    .foregroundStyle(Brand.pureWhite.opacity(0.75))
+                    .foregroundStyle(Brand.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.xs)
 

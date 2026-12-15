@@ -59,7 +59,7 @@ final class AppLock {
 
         isAuthenticating = true
         context.evaluatePolicy(.deviceOwnerAuthentication,
-                               localizedReason: "Ontgrendel AUTHENTIC om je codes te bekijken.") { success, _ in
+                               localizedReason: "Unlock AUTHENTIC to see your codes.") { success, _ in
             DispatchQueue.main.async {
                 self.isAuthenticating = false
                 if success { self.isLocked = false }

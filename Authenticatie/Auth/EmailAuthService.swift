@@ -73,6 +73,21 @@ enum AuthConfig {
         #endif
     }
 
+    /// Sent with sign-in requests so the Trusted Devices list can name this device,
+    /// e.g. `AUTHENTIC/1.0 (iPhone; iOS 17.2)`. Contains no identifier.
+    static let userAgent: String = {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        // Hardware model ("iPhone15,2", "iPad13,4"); read via uname so this needs no main actor.
+        var system = utsname()
+        uname(&system)
+        let machine = withUnsafeBytes(of: &system.machine) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        let device = ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : (machine.hasPrefix("iPad") ? "iPad" : "iPhone")
+        return "AUTHENTIC/\(version) (\(device); iOS \(os.majorVersion).\(os.minorVersion))"
+    }()
+
     static let codeLength = 6
     static let resendCooldown: TimeInterval = 30
     /// Refresh the access token when it has less than this left.
@@ -158,6 +173,7 @@ struct APIEmailAuthService: EmailAuthService {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(AuthConfig.userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONEncoder().encode(body)
         request.timeoutInterval = 20
 

@@ -106,3 +106,28 @@ final class EmailValidatorTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class AccountSecurityDecodingTests: XCTestCase {
+    func testParsesServerDatesWithAnyFractionPrecision() throws {
+        let seven = try XCTUnwrap(AccountSecurityAPI.parseDate("2026-12-15T09:12:00.1234567+00:00"))
+        let none = try XCTUnwrap(AccountSecurityAPI.parseDate("2026-12-15T09:12:00+00:00"))
+        XCTAssertEqual(seven.timeIntervalSince(none), 0.123, accuracy: 0.001)
+        XCTAssertNotNil(AccountSecurityAPI.parseDate("2026-12-15T09:12:00.5Z"))
+        XCTAssertNil(AccountSecurityAPI.parseDate("15-12-2026"))
+    }
+
+    func testDeviceNameFromAppUserAgent() throws {
+        let json = """
+        [{"id":"5d2ed080-0000-4000-8000-000000000001","createdAt":"2026-12-15T09:12:00+00:00",
+          "lastSeenAt":"2026-12-15T10:02:00.123456+00:00","userAgent":"AUTHENTIC/1.0 (iPhone; iOS 17.2)",
+          "ip":"203.0.113.20","current":true},
+         {"id":"5d2ed080-0000-4000-8000-000000000002","createdAt":"2026-12-15T09:12:00+00:00",
+          "lastSeenAt":"2026-12-15T09:12:00+00:00","userAgent":"curl/8.0","ip":null,"current":false}]
+        """
+        let devices = try AccountSecurityAPI.decoder.decode([DeviceSession].self, from: Data(json.utf8))
+        XCTAssertEqual(devices[0].displayName, "iPhone · iOS 17.2")
+        XCTAssertEqual(devices[0].systemImage, "iphone")
+        XCTAssertEqual(devices[1].displayName, "Unknown device")
+    }
+}

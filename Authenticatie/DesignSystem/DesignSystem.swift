@@ -5,40 +5,49 @@ import UIKit
 // radii, shadows and motion from here; see docs/DESIGN_SYSTEM.md.
 
 // MARK: - Colour
+//
+// Minimal fintech palette (white, near-black text, navy actions, one green for "secure").
+// Dark mode is its own neutral near-black palette: no full-screen indigo or purple anywhere.
 
 enum Brand {
-    // Official palette (fixed values)
+    // Fixed reference values
+    static let navy = Color(hex: 0x112E40)
+    /// Brand accent (Deep Indigo). Used sparingly: links, selection, focus.
     static let deepIndigo = Color(hex: 0x271F70)
-    static let electricGreen = Color(hex: 0x00F28A)
+    static let green = Color(hex: 0x00C985)
     static let pureWhite = Color(hex: 0xFFFFFF)
-    static let darkIndigo = Color(hex: 0x17134D)
-    static let softIndigo = Color(hex: 0x39318A)
-    static let lightBackground = Color(hex: 0xF6F7FC)
-    static let secondaryText = Color(hex: 0x8585A0)
-    static let border = Color(hex: 0xE5E5F0)
 
-    // Semantic roles (adapt to light / dark mode)
+    // Semantic roles (light / dark)
 
     /// Screen background.
-    static let background = Color(light: 0xF6F7FC, dark: 0x0C0A2B)
-    /// Cards and input fields.
-    static let surface = Color(light: 0xFFFFFF, dark: 0x17134D)
-    /// Control fills inside a surface (empty code boxes, round icon buttons).
-    static let surfaceMuted = Color(light: 0xF6F7FC, dark: 0x221C5E)
-    static let separator = Color(light: 0xE5E5F0, dark: 0x2E2774)
-    static let textPrimary = Color(light: 0x17134D, dark: 0xFFFFFF)
-    static let textSecondary = Color(light: 0x8585A0, dark: 0xA3A3C2)
-    /// Links, focus rings and selection. Indigo on light surfaces, green on dark,
-    /// so it always has enough contrast.
-    static let interactive = Color(light: 0x271F70, dark: 0x00F28A)
+    static let background = Color(light: 0xFFFFFF, dark: 0x0B0D10)
+    /// Cards and input fields. Cards on white get a hairline border instead of a heavy shadow.
+    static let surface = Color(light: 0xFFFFFF, dark: 0x16191D)
+    /// Secondary fills: search field, icon tiles, empty code boxes, grouped rows.
+    static let surfaceMuted = Color(light: 0xF4F5F7, dark: 0x1F2328)
+    static let separator = Color(light: 0xE9EBEF, dark: 0x2A2F35)
+    static let textPrimary = Color(light: 0x171717, dark: 0xF4F5F7)
+    static let textSecondary = Color(light: 0x858B95, dark: 0x8F96A0)
+    /// Primary buttons. Navy on light; a light fill on dark so it keeps its contrast.
+    static let primary = Color(light: 0x112E40, dark: 0xE9EEF2)
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x112E40)
+    /// Links, focus rings, selection, toggles.
+    static let interactive = Color(light: 0x271F70, dark: 0xAFA8F5)
     /// Text and icons drawn on top of `interactive`.
-    static let onInteractive = Color(light: 0xFFFFFF, dark: 0x17134D)
-    /// Verified / secure / approved.
-    static let success = electricGreen
-    /// Text and icons drawn on Electric Green. White on green fails contrast.
-    static let onSuccess = darkIndigo
+    static let onInteractive = Color(light: 0xFFFFFF, dark: 0x16123F)
+    /// Verified / secure / approved. Only for states that are genuinely true.
+    static let success = Color(light: 0x00C985, dark: 0x00C985)
+    /// Text on a `success` fill (white on this green fails contrast).
+    static let onSuccess = Color(light: 0x06281B, dark: 0x06281B)
+    /// Green text and small icons on light backgrounds (the fill green is too light for text).
+    static let successText = Color(light: 0x00794F, dark: 0x3BE0A6)
+    /// Tinted background for success pills and icons.
+    static let successSoft = Color(light: 0xE5F9F1, dark: 0x0F2A21)
     /// Only for genuine security warnings and destructive actions.
     static let danger = Color(light: 0xD92D4A, dark: 0xFF5C72)
+    static let dangerSoft = Color(light: 0xFCEBEE, dark: 0x3A1820)
+    static let warning = Color(light: 0xB86E00, dark: 0xF5A524)
+    static let warningSoft = Color(light: 0xFFF4E0, dark: 0x33260F)
 }
 
 extension Color {
@@ -61,6 +70,8 @@ extension Color {
 
 enum Typo {
     static let display = Font.system(size: 34, weight: .bold)
+    /// Large screen titles ("Good morning", "Authenticator").
+    static let largeTitle = Font.system(size: 30, weight: .bold)
     static let title = Font.system(size: 28, weight: .bold)
     static let title2 = Font.system(size: 22, weight: .semibold)
     static let headline = Font.system(size: 17, weight: .semibold)
@@ -95,12 +106,14 @@ enum Radius {
     static let checkbox: CGFloat = 6
     static let small: CGFloat = 10
     static let field: CGFloat = 14
-    static let card: CGFloat = 24
+    static let button: CGFloat = 14
+    static let card: CGFloat = 20
     static let sheet: CGFloat = 32
 }
 
 enum Size {
     static let buttonHeight: CGFloat = 54
+    static let rowIcon: CGFloat = 36
     static let fieldHeight: CGFloat = 56
     static let codeBoxHeight: CGFloat = 60
     static let iconButton: CGFloat = 48
@@ -114,8 +127,9 @@ struct ShadowToken {
     let radius: CGFloat
     let y: CGFloat
 
-    static let card = ShadowToken(color: Brand.darkIndigo.opacity(0.06), radius: 16, y: 6)
-    static let raised = ShadowToken(color: Brand.darkIndigo.opacity(0.18), radius: 20, y: 10)
+    /// Barely there: cards rely on the hairline border, not on shadow.
+    static let card = ShadowToken(color: Color.black.opacity(0.03), radius: 10, y: 2)
+    static let raised = ShadowToken(color: Color.black.opacity(0.14), radius: 20, y: 10)
 }
 
 extension View {

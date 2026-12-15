@@ -5,9 +5,9 @@ import SwiftUI
 /// Full-width primary action.
 struct PillButton: View {
     enum Style {
-        /// Electric Green with indigo label: the primary action on any background.
+        /// Navy fill, white label.
         case primary
-        /// Outlined, for a second action next to a primary one.
+        /// Light grey fill, for a second action next to a primary one.
         case secondary
         /// Red: destructive actions and denials only.
         case destructive
@@ -39,14 +39,9 @@ struct PillButton: View {
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: Size.buttonHeight)
-            .background(background, in: Capsule())
-            .overlay {
-                if style == .secondary {
-                    Capsule().strokeBorder(Brand.separator, lineWidth: 1.5)
-                }
-            }
-            .opacity(isEnabled ? 1 : 0.45)
-            .contentShape(Capsule())
+            .background(background, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .disabled(!isEnabled || isLoading)
@@ -55,7 +50,7 @@ struct PillButton: View {
 
     private var foreground: Color {
         switch style {
-        case .primary: Brand.onSuccess
+        case .primary: Brand.onPrimary
         case .secondary: Brand.textPrimary
         case .destructive: Brand.pureWhite
         }
@@ -63,8 +58,8 @@ struct PillButton: View {
 
     private var background: Color {
         switch style {
-        case .primary: Brand.electricGreen
-        case .secondary: .clear
+        case .primary: Brand.primary
+        case .secondary: Brand.surfaceMuted
         case .destructive: Brand.danger
         }
     }
@@ -201,45 +196,41 @@ struct OneTimeCodeField: View {
         let character = index < characters.count ? String(characters[index]) : ""
         let isFilled = !character.isEmpty
         let isCurrent = isFocused && index == characters.count && index < length
-        let fill = hasError ? Brand.danger : Brand.interactive
+        let border: Color = hasError ? Brand.danger : (isCurrent ? Brand.interactive : Brand.separator)
 
         return Text(character)
             .font(Typo.codeDigit)
-            .foregroundStyle(hasError ? Brand.pureWhite : Brand.onInteractive)
+            .foregroundStyle(hasError ? Brand.danger : Brand.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: Size.codeBoxHeight)
             .background(
                 RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-                    .fill(isFilled ? fill : Brand.surface)
+                    .fill(isFilled ? Brand.surface : Brand.surfaceMuted)
             )
             .overlay(
-                // Empty boxes are white with a hairline so they stand out on the light background.
                 RoundedRectangle(cornerRadius: Radius.field, style: .continuous)
-                    .strokeBorder(isCurrent ? Brand.interactive : Brand.separator,
-                                  lineWidth: isCurrent ? 2 : (isFilled ? 0 : 1))
+                    .strokeBorder(border, lineWidth: isCurrent || hasError ? 2 : 1)
             )
-            .shadow(color: isFilled ? fill.opacity(0.25) : .clear, radius: 8, y: 4)
-            .scaleEffect(isFilled ? 1 : 0.96)
+            .scaleEffect(isFilled ? 1 : 0.97)
             .animation(Motion.pop, value: isFilled)
             .animation(Motion.quick, value: isCurrent)
     }
 }
 
-/// Green "verified" disc with an indigo check, used for successful verification.
+/// Green "verified" disc, used only after a verification genuinely succeeded.
 struct VerifiedBadge: View {
     var size: CGFloat = 160
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(Brand.electricGreen.opacity(0.14))
+                .fill(Brand.successSoft)
                 .frame(width: size * 1.35, height: size * 1.35)
             Circle()
-                .fill(Brand.electricGreen)
-                .shadow(color: Brand.electricGreen.opacity(0.35), radius: 24, y: 8)
+                .fill(Brand.success)
             Image(systemName: "checkmark")
-                .font(.system(size: size * 0.42, weight: .heavy))
-                .foregroundStyle(Brand.darkIndigo)
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundStyle(Brand.onSuccess)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -272,17 +263,142 @@ struct StatusPill: View {
 
     private var foreground: Color {
         switch kind {
-        case .secure: Brand.textPrimary
+        case .secure: Brand.successText
         case .neutral: Brand.textSecondary
-        case .warning: Brand.danger
+        case .warning: Brand.warning
         }
     }
 
     private var background: Color {
         switch kind {
-        case .secure: Brand.electricGreen.opacity(0.22)
+        case .secure: Brand.successSoft
         case .neutral: Brand.surfaceMuted
-        case .warning: Brand.danger.opacity(0.12)
+        case .warning: Brand.warningSoft
         }
+    }
+}
+
+/// Section title with an optional trailing action ("See all").
+struct SectionHeader: View {
+    let title: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(Typo.headline)
+                .foregroundStyle(Brand.textPrimary)
+            Spacer()
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(Typo.footnote.weight(.semibold))
+                    .foregroundStyle(Brand.interactive)
+            }
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Grey rounded search field.
+struct SearchField: View {
+    @Binding var text: String
+    var prompt = "Search"
+
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Brand.textSecondary)
+            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Brand.textSecondary))
+                .font(Typo.body)
+                .foregroundStyle(Brand.textPrimary)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Brand.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, Spacing.s)
+        .frame(height: 44)
+        .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// SF Symbol on a soft rounded square, for list rows.
+struct IconTile: View {
+    enum Tone { case neutral, success, warning, danger }
+
+    let systemImage: String
+    var tone: Tone = .neutral
+    var size: CGFloat = Size.rowIcon
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(foreground)
+            .frame(width: size, height: size)
+            .background(background, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    private var foreground: Color {
+        switch tone {
+        case .neutral: Brand.textPrimary
+        case .success: Brand.successText
+        case .warning: Brand.warning
+        case .danger: Brand.danger
+        }
+    }
+
+    private var background: Color {
+        switch tone {
+        case .neutral: Brand.surfaceMuted
+        case .success: Brand.successSoft
+        case .warning: Brand.warningSoft
+        case .danger: Brand.dangerSoft
+        }
+    }
+}
+
+/// Icon, title, subtitle and trailing content: the basic row of every card list.
+struct InfoRow<Trailing: View>: View {
+    let systemImage: String
+    var tone: IconTile.Tone = .neutral
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            IconTile(systemImage: systemImage, tone: tone)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Typo.callout.weight(.semibold))
+                    .foregroundStyle(Brand.textPrimary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.textSecondary)
+                }
+            }
+            Spacer(minLength: Spacing.xs)
+            trailing()
+        }
+        .padding(.vertical, Spacing.s)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension InfoRow where Trailing == EmptyView {
+    init(systemImage: String, tone: IconTile.Tone = .neutral, title: String, subtitle: String? = nil) {
+        self.init(systemImage: systemImage, tone: tone, title: title, subtitle: subtitle) { EmptyView() }
     }
 }

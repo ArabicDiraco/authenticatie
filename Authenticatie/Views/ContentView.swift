@@ -1,13 +1,22 @@
 import SwiftUI
 import UIKit
 
+/// Authenticator tab: search, one card per account, add by QR code or setup key.
 struct ContentView: View {
     @Environment(AccountStore.self) private var store
     @State private var showingScanner = false
     @State private var showingManualEntry = false
-    @State private var showingSettings = false
     @State private var copiedMessage: String?
     @State private var selectedAccount: Account?
+    @State private var query = ""
+
+    private var filtered: [Account] {
+        let needle = query.trimmingCharacters(in: .whitespaces)
+        guard !needle.isEmpty else { return store.accounts }
+        return store.accounts.filter {
+            $0.issuer.localizedCaseInsensitiveContains(needle) || $0.name.localizedCaseInsensitiveContains(needle)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -19,24 +28,13 @@ struct ContentView: View {
                 }
             }
             .background(Brand.background.ignoresSafeArea())
-            .navigationTitle("AUTHENTIC")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Authenticator")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Wordmark(height: 18)
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showingSettings = true
-                    } label: {
-                        Label("Instellingen", systemImage: "gearshape")
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    addMenu
+                    addMenu { Image(systemName: "plus").accessibilityLabel("Add account") }
                 }
-                if !store.accounts.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
+                if !store.accounts.isEmpty && query.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
                         EditButton()
                     }
                 }
@@ -54,18 +52,14 @@ struct ContentView: View {
             .sheet(item: $selectedAccount) { account in
                 AccountDetailView(account: account)
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsView()
-            }
             .overlay(alignment: .bottom) {
                 if let copiedMessage {
                     Label(copiedMessage, systemImage: "checkmark.circle.fill")
                         .font(Typo.callout.weight(.semibold))
-                        .foregroundStyle(Brand.pureWhite)
-                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Brand.onPrimary)
                         .padding(.horizontal, Spacing.m)
                         .padding(.vertical, Spacing.s)
-                        .background(Brand.deepIndigo, in: Capsule())
+                        .background(Brand.primary, in: Capsule())
                         .shadow(.raised)
                         .padding(.bottom, Spacing.xl)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -78,7 +72,12 @@ struct ContentView: View {
     private var accountList: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             List {
-                ForEach(store.accounts) { account in
+                SearchField(text: $query, prompt: "Search accounts")
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+
+                ForEach(filtered) { account in
                     AccountCard(
                         account: account,
                         date: timeline.date,
@@ -89,8 +88,30 @@ struct ContentView: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 }
-                .onDelete(perform: store.delete)
-                .onMove(perform: store.move)
+                // Reordering and swipe-delete only on the full, unfiltered list.
+                .onDelete(perform: query.isEmpty ? deleteAccounts : nil)
+                .onMove(perform: query.isEmpty ? moveAccounts : nil)
+
+                if filtered.isEmpty {
+                    Text("No accounts match “\(query)”.")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+
+                addMenu {
+                    Label("Add account", systemImage: "plus")
+                        .font(Typo.headline)
+                        .foregroundStyle(Brand.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Size.buttonHeight)
+                        .background(Brand.surfaceMuted, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
+                }
+                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 24, trailing: 16))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -98,31 +119,41 @@ struct ContentView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("Nog geen accounts", systemImage: "lock.shield")
-        } description: {
-            Text("Scan de QR-code die een website toont bij het instellen van tweestapsverificatie, of voer de sleutel handmatig in.")
-        } actions: {
-            Button("QR-code scannen") { showingScanner = true }
-                .buttonStyle(.borderedProminent)
-            Button("Handmatig invoeren") { showingManualEntry = true }
+        VStack(spacing: Spacing.m) {
+            Spacer()
+            IconTile(systemImage: "qrcode.viewfinder", size: 64)
+            Text("No accounts yet")
+                .font(Typo.title2)
+                .foregroundStyle(Brand.textPrimary)
+            Text("Scan the QR code a website shows when you turn on two-step verification, or enter the setup key.")
+                .font(Typo.callout)
+                .foregroundStyle(Brand.textSecondary)
+                .multilineTextAlignment(.center)
+            Spacer()
+            PillButton(title: "Scan QR code", systemImage: "qrcode.viewfinder") { showingScanner = true }
+            PillButton(title: "Enter setup key manually", style: .secondary) { showingManualEntry = true }
         }
+        .padding(.horizontal, Spacing.screen)
+        .padding(.bottom, Spacing.l)
     }
 
-    private var addMenu: some View {
+    private func deleteAccounts(at offsets: IndexSet) { store.delete(at: offsets) }
+    private func moveAccounts(from source: IndexSet, to destination: Int) { store.move(from: source, to: destination) }
+
+    private func addMenu<MenuLabel: View>(@ViewBuilder label: () -> MenuLabel) -> some View {
         Menu {
             Button {
                 showingScanner = true
             } label: {
-                Label("QR-code scannen", systemImage: "qrcode.viewfinder")
+                Label("Scan QR code", systemImage: "qrcode.viewfinder")
             }
             Button {
                 showingManualEntry = true
             } label: {
-                Label("Handmatig invoeren", systemImage: "keyboard")
+                Label("Enter setup key", systemImage: "keyboard")
             }
         } label: {
-            Label("Account toevoegen", systemImage: "plus")
+            label()
         }
     }
 
@@ -132,7 +163,7 @@ struct ContentView: View {
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)]
         )
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        copiedMessage = "Code voor \(account.displayTitle) gekopieerd"
+        copiedMessage = "Code for \(account.displayTitle) copied"
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             copiedMessage = nil
