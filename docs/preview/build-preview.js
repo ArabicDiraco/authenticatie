@@ -85,7 +85,7 @@ const phone = (label, inner, { tab, page = c.page, dark = false } = {}) =>
   `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark && tab !== 'Home' ? '#fff' : c.text}"></div></div></figure>`;
 
 // Diro-style header: small back link, then a large bold left-aligned title and a grey subtitle.
-const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl">${left === 'x' ? ic.x(c.text) : `${ic.back(c.primary)}<span>Back</span>`}</div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
+const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl"><span class="glassbtn">${left === 'x' ? ic.x(c.text) : ic.back(c.text)}</span></div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
 const cardBox = (inner, pad = '14px 16px', extra = '') => `<div class="card" style="padding:${pad};${extra}">${inner}</div>`;
 const chev = ic.chevron('#B5BAC2');
 const sect = (title, rows) => `<div class="sect">${title}</div>${cardBox(rows.join('<div class="div"></div>'), '0 16px')}`;
@@ -109,19 +109,17 @@ const ring = (pct, s, inner, col = c.primary, w = 5) => {
 const qa = (icon, t) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:48px;height:48px;border-radius:50%;background:${c.card};display:flex;align-items:center;justify-content:center">${icon}</div><div style="font-size:10.5px;text-align:center;line-height:1.2">${t}</div></div>`;
 const sh = (t, a) => `<div class="row" style="justify-content:space-between;margin:18px 0 8px"><div style="font-weight:600;font-size:16px">${t}</div>${a ? `<span style="color:${c.blue};font-size:12px;font-weight:600">${a}</span>` : ''}</div>`;
 const sm = (f, col = c.primary) => f(col).replace(/width="\d+" height="\d+"/, 'width="20" height="20"');
-const home = phone('Home (Diro style)', `<div style="position:relative;padding:4px 16px 0;color:#fff">
-  <div class="row" style="gap:10px;margin:6px 0 18px"><div class="avatar" style="width:36px;height:36px">A</div><div style="flex:1"><div style="font-size:11px;opacity:.85">Good morning</div><div style="font-weight:600;font-size:15px">Welcome</div></div>${wordmark({ ...c, primary: '#FFFFFF' }, 11)}</div>
-  <div style="font-size:12px;opacity:.85">Security score</div><div style="font-size:38px;font-weight:700;letter-spacing:-.5px;margin:2px 0 6px">75%</div>
-  <span style="font-size:11px;font-weight:600;background:rgba(255,255,255,.22);padding:4px 9px;border-radius:12px">4 accounts protected</span>
-  <div class="row" style="gap:8px;margin:18px 0 26px"><div class="pill" style="background:${c.primary};color:#fff">${ic.qrscan('#fff').replace(/width="\d+" height="\d+"/, 'width="16" height="16"')} Scan QR</div><div class="pill" style="background:${c.tonal};color:${c.primary}">${ic.plus(c.primary, 13)} Add account</div><div style="width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;color:${c.primary};font-weight:700;flex:none">···</div></div>
+const home = phone('Home', `<div style="padding:6px 16px 0">
+  <div class="row" style="gap:10px"><div style="flex:1">${wordmark(c, 15)}</div><div style="width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #E3E6EA;display:flex;align-items:center;justify-content:center">${ic.qrscan(c.text).replace(/width="\d+" height="\d+"/, 'width="17" height="17"')}</div><div style="width:36px;height:36px;border-radius:50%;background:${c.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600">A</div></div>
+  <div style="font-size:30px;font-weight:700;margin:14px 0 4px">Good morning</div>
 </div>
-<div style="position:relative;background:#fff;border-radius:24px 24px 0 0;padding:16px 16px 120px">
+<div style="position:relative;background:#fff;padding:12px 16px 120px">
   <div style="font-weight:600;font-size:16px;margin-bottom:10px">Quick actions</div>
   <div class="row" style="align-items:flex-start">${qa(sm(ic.qrscan), 'Scan to<br>log in')}${qa(sm(ic.shield), 'Codes')}${qa(ic.phone(c.primary, 20), 'Devices')}${qa(ic.wallet(c.primary), 'EU Wallet')}${qa(sm(ic.person), 'Identity')}</div>
   <div class="card" style="background:${c.highlight};padding:14px 16px;margin-top:16px"><div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b" style="color:${c.blue}">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div></div>
   ${sh('Your accounts', 'See all')}${cardBox(`<div class="row" style="justify-content:space-between"><div class="row" style="gap:7px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div>${chev}</div><div class="s" style="margin-top:8px">4 accounts linked</div>`)}
   ${sh('Recent activity', 'See all')}${cardBox(`${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w], i) => `<div class="row" style="gap:10px;${i ? 'margin-top:10px;' : ''}font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
-</div>`, { tab: 'Home', page: 'linear-gradient(180deg,#2D69B4,#5F92CC 32%,#B4D3EF 62%,#fff 62%)', dark: true });
+</div>`, { tab: 'Home', page: '#fff' });
 
 const totp = (l, n, e, code, sec, d) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${logo(d, l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
 const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div style="font-size:30px;font-weight:700;margin:10px 0 12px">Authenticator</div>
@@ -231,7 +229,7 @@ figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:
 .code{font-size:30px;font-weight:700;color:${c.primary};letter-spacing:.5px;font-variant-numeric:tabular-nums}
 .btn{height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
 .btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid #D5DADD;color:${c.primary}}.btn.secondary{background:${c.tonal};color:${c.primary}}
-.nav{padding:4px 16px 8px;position:relative;background:#fff}.navl{display:flex;align-items:center;gap:2px;color:${c.primary};font-size:14px;margin-bottom:6px;height:22px}
+.nav{padding:4px 16px 8px;position:relative;background:#fff}.navl{display:flex;align-items:center;margin-bottom:8px;height:38px}.glassbtn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);box-shadow:0 1px 1px rgba(0,0,0,.04),0 4px 14px rgba(14,42,63,.12),inset 0 0 0 .5px rgba(255,255,255,.9);border:.5px solid rgba(14,42,63,.08)}
 .navt{font-weight:700;font-size:26px;letter-spacing:-.3px}.navs{font-size:12px;color:${c.text2};margin-top:2px}
 .sect{font-size:11px;color:${c.text2};text-transform:uppercase;margin:16px 4px 6px;letter-spacing:.3px}
 .srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0}.cap{font-size:12px;display:flex;align-items:center;gap:4px;margin-top:2px}

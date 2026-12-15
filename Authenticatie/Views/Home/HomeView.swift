@@ -24,8 +24,8 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 0) {
-                    hero
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    header
                     VStack(alignment: .leading, spacing: Spacing.l) {
                         quickActions
                         identityCard
@@ -42,22 +42,11 @@ struct HomeView: View {
                         }
                     }
                     .padding(.horizontal, Spacing.m)
-                    .padding(.top, Spacing.l)
-                    .padding(.bottom, Spacing.xxl)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.groupedBackground,
-                                in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
                 }
+                .padding(.bottom, Spacing.xxl)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // The gradient sits behind the hero and also fills the overscroll area above it.
-            .background(alignment: .top) {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: Brand.heroGradient, startPoint: .top, endPoint: .bottom)
-                        .frame(height: 520)
-                    Brand.groupedBackground
-                }
-                .ignoresSafeArea()
-            }
+            .background(Brand.groupedBackground.ignoresSafeArea())
             .refreshable { await load() }
             .task { await load() }
             .toolbar(.hidden, for: .navigationBar)
@@ -80,88 +69,37 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Header (Diro hero)
+    // MARK: - Header (original AUTHENTIC style: wordmark, scan, profile, greeting)
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: Spacing.l) {
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
+                Wordmark(height: 19)
+                Spacer()
+                Button {
+                    showingScanner = true
+                } label: {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(Brand.textPrimary)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
+                }
+                .accessibilityLabel("Scan QR code to log in or add an account")
                 Button {
                     selection = .profile
                 } label: {
-                    AvatarInitial(email: session.email, size: 40)
+                    AvatarInitial(email: session.email, size: 40, style: .filled)
                 }
                 .accessibilityLabel("Profile")
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(greeting)
-                        .font(Typo.footnote)
-                        .foregroundStyle(.white.opacity(0.85))
-                    Text("Welcome")
-                        .font(Typo.headline)
-                        .foregroundStyle(.white)
-                }
-                Spacer()
-                Wordmark(variant: .onBrand, height: 14)
-                    .accessibilityHidden(true)
             }
-
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text("Security score")
-                    .font(Typo.footnote)
-                    .foregroundStyle(.white.opacity(0.85))
-                Text("\(Int((healthFraction * 100).rounded()))%")
-                    .font(.system(size: 44, weight: .bold, design: .default).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                Text(heroChip)
-                    .font(Typo.caption.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.white.opacity(0.2), in: Capsule())
-            }
-            .accessibilityElement(children: .combine)
-
-            HStack(spacing: Spacing.s) {
-                heroPill("Scan QR", systemImage: "qrcode.viewfinder", fill: Brand.navy, text: .white) {
-                    showingScanner = true
-                }
-                .accessibilityLabel("Scan QR code to log in or add an account")
-                heroPill("Add account", systemImage: "plus", fill: Color(hex: 0xCAE3FD), text: Brand.navy) {
-                    selection = .authenticator
-                }
-                Button {
-                    route = .security
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Brand.navy)
-                        .frame(width: 48, height: 48)
-                        .background(Color.white, in: Circle())
-                }
-                .accessibilityLabel("Security settings")
-            }
+            Text(greeting)
+                .font(Typo.largeTitle)
+                .foregroundStyle(Brand.textPrimary)
         }
         .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.s)
-        .padding(.bottom, Spacing.xl + Spacing.s)
-    }
-
-    private func heroPill(_ title: String, systemImage: String, fill: Color, text: Color,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(Typo.callout.weight(.semibold))
-                .foregroundStyle(text)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(fill, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var heroChip: String {
-        let count = store.accounts.count
-        return count == 0 ? "No accounts protected yet" : "\(count) account\(count == 1 ? "" : "s") protected"
+        .padding(.top, Spacing.xs)
     }
 
     // MARK: - Quick actions (Diro round buttons)

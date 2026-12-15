@@ -590,16 +590,20 @@ struct TightLabelStyle: LabelStyle {
 
 /// Circle with the first letter of the e-mail address. No photo is ever collected for it.
 struct AvatarInitial: View {
+    enum Style { case outline, filled }
+
     let email: String?
     var size: CGFloat = 36
+    /// `.outline`: white circle, navy letter. `.filled`: navy circle, white letter (Home header).
+    var style: Style = .outline
 
     var body: some View {
         Text(email?.first.map { String($0).uppercased() } ?? "?")
             .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
-            .foregroundStyle(Brand.navy)
+            .foregroundStyle(style == .filled ? Color.white : Brand.navy)
             .frame(width: size, height: size)
-            .background(Color.white, in: Circle())
-            .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
+            .background(style == .filled ? Brand.navy : Color.white, in: Circle())
+            .overlay(Circle().strokeBorder(style == .filled ? Color.clear : Brand.separator, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
