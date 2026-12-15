@@ -83,8 +83,34 @@ login because a browser presents a request id. See `sdk/node/example/server.js`.
 
 Add it to `Approvals:Clients` in the API configuration: `Id`, `Name` (shown in the app), `Domain` (logo), `SecretSha256`
 (SHA-256 hex of a random secret; the secret itself goes only to the service), and exact `ReturnUrls`.
-Development has `diraco-dev` / `dev-only-diraco-secret` with `diro://authentic/return` and
-`http://localhost:5173/authentic/return`. Production clients need new secrets, created by the owner.
+Development has three clients (secrets are for development only):
+
+| Client id | Dev secret | Return URLs | Used by |
+|---|---|---|---|
+| `diraco-dev` | `dev-only-diraco-secret` | `diro://authentic/return`, `http://localhost:5173/authentic/return` | `sdk/node/example`, SDK tests |
+| `diraco-pay` | `dev-only-diraco-pay-secret` | `http://localhost:3003/authentic/return`, `diro://authentic/return` | Diraco Pay website and the Diro app through it |
+| `diraco-auth` | `dev-only-diraco-auth-secret` | `http://localhost:4200/authentic/return` | auth.diraco.com (ArabicDiraco.auth) |
+
+Production clients need new secrets, created by the owner. They are not in the repository: set them on the
+API server as configuration, for example as environment variables (ASP.NET Core binds `__` to `:` and list indexes):
+
+```
+Approvals__Clients__0__Id=diraco-pay
+Approvals__Clients__0__Name=Diraco Pay
+Approvals__Clients__0__Domain=diraco.com
+Approvals__Clients__0__SecretSha256=<sha256 hex of the Diraco Pay secret>
+Approvals__Clients__0__ReturnUrls__0=https://pay.diraco.com/authentic/return
+Approvals__Clients__0__ReturnUrls__1=diro://authentic/return
+Approvals__Clients__1__Id=diraco-auth
+Approvals__Clients__1__Name=DIRACO
+Approvals__Clients__1__Domain=diraco.com
+Approvals__Clients__1__SecretSha256=<sha256 hex of the auth.diraco.com secret>
+Approvals__Clients__1__ReturnUrls__0=https://auth.diraco.com/authentic/return
+```
+
+Make a secret with `openssl rand -base64 32`, give it only to that service (`AUTHENTIC_CLIENT_SECRET`), and store
+`printf %s "<secret>" | sha256sum` on the API. No CORS setting is needed: services call the API from their
+server with HTTP Basic, never from the browser.
 
 ## Try it locally
 
@@ -93,6 +119,8 @@ Development has `diraco-dev` / `dev-only-diraco-secret` with `diro://authentic/r
 # 2. Demo website
 AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_CLIENT_ID=diraco-dev AUTHENTIC_CLIENT_SECRET=dev-only-diraco-secret \
   node sdk/node/example/server.js           # http://localhost:5173
+#    or play the iPhone yourself against any page that shows a request (Development API only):
+AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_LOG=<api log> node sdk/node/example/dev-iphone.mjs '<link or appLink>' [--reject]
 # 3. Tests
 cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api log> npm test
 ```
