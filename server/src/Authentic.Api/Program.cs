@@ -1,3 +1,4 @@
+using Authentic.Api.Approvals;
 using Authentic.Api.Identity;
 using Authentic.Api.Audit;
 using Authentic.Api.Auth;
@@ -13,6 +14,7 @@ var isDevelopment = builder.Environment.IsDevelopment() || builder.Environment.I
 
 // Configuration
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
+builder.Services.Configure<ApprovalOptions>(builder.Configuration.GetSection(ApprovalOptions.Section));
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 
 // Core services
@@ -92,6 +94,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" })).WithTags("System"
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapVerificationEndpoints();
+app.MapApprovalEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

@@ -1,3 +1,4 @@
+using Authentic.Api.Approvals;
 using Authentic.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,8 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<VerificationCase> VerificationCases => Set<VerificationCase>();
     public DbSet<VerificationCheck> VerificationChecks => Set<VerificationCheck>();
+    public DbSet<DeviceKey> DeviceKeys => Set<DeviceKey>();
+    public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -91,6 +94,36 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.Name).HasMaxLength(32);
             e.Property(x => x.Result).HasMaxLength(16);
             e.HasIndex(x => new { x.CaseId, x.Name }).IsUnique();
+        });
+
+        b.Entity<DeviceKey>(e =>
+        {
+            e.ToTable("device_keys", "approvals");
+            e.Property(x => x.PublicKey).HasMaxLength(65);
+            e.Property(x => x.Name).HasMaxLength(64);
+            e.HasIndex(x => x.PublicKey).IsUnique();
+            e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<LoginRequest>(e =>
+        {
+            e.ToTable("login_requests", "approvals");
+            e.Property(x => x.ClientId).HasMaxLength(64);
+            e.Property(x => x.Channel).HasMaxLength(8);
+            e.Property(x => x.ScanTokenHash).HasMaxLength(64);
+            e.Property(x => x.Code).HasMaxLength(6);
+            e.Property(x => x.Challenge).HasMaxLength(64);
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Signature).HasMaxLength(200);
+            e.Property(x => x.RequesterIp).HasMaxLength(64);
+            e.Property(x => x.RequesterUserAgent).HasMaxLength(200);
+            e.Property(x => x.RequesterLocation).HasMaxLength(100);
+            e.Property(x => x.Amount).HasPrecision(14, 2);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.Recipient).HasMaxLength(140);
+            e.Property(x => x.ReturnUrl).HasMaxLength(500);
+            e.HasIndex(x => new { x.ClientId, x.CreatedAt });
+            e.HasIndex(x => x.UserId);
         });
 
         // snake_case columns

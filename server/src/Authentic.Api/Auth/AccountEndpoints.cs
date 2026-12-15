@@ -8,7 +8,9 @@ namespace Authentic.Api.Auth;
 public sealed record SessionResponse(Guid Id, DateTimeOffset CreatedAt, DateTimeOffset LastSeenAt,
     string? UserAgent, string? Ip, bool Current);
 
-public sealed record ActivityResponse(long Id, DateTimeOffset OccurredAt, string Action, string? Ip, bool CurrentSession);
+/// <param name="Service">For approvals: the service the user logged in to or rejected ("Arabic Diraco").</param>
+public sealed record ActivityResponse(long Id, DateTimeOffset OccurredAt, string Action, string? Ip, bool CurrentSession,
+    string? Service = null);
 
 /// <summary>
 /// The signed-in user's own security surface: active sessions ("trusted devices"),
@@ -18,7 +20,8 @@ public static class AccountEndpoints
 {
     /// <summary>Audit actions a user sees in their own log. Internal events stay internal.</summary>
     public static readonly string[] UserVisibleActions =
-        ["session.created", "session.logout", "session.revoked", "security.refresh_token_reuse", "auth.blocked_user_attempt"];
+        ["session.created", "session.logout", "session.revoked", "security.refresh_token_reuse", "auth.blocked_user_attempt",
+         "login.approved", "login.rejected", "device_key.registered", "device_key.revoked"];
 
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -77,8 +80,10 @@ public static class AccountEndpoints
             .Where(e => e.UserId == userId && UserVisibleActions.Contains(e.Action))
             .OrderByDescending(e => e.Id)
             .Take(take)
-            .Select(e => new ActivityResponse(e.Id, e.OccurredAt, e.Action, e.Ip, e.SessionId == currentId))
+            .Select(e => new { e.Id, e.OccurredAt, e.Action, e.Ip, Current = e.SessionId == currentId, e.Details })
             .ToListAsync(ct);
-        return Results.Ok(events);
+        return Results.Ok(events.Select(e => new ActivityResponse(e.Id, e.OccurredAt, e.Action, e.Ip, e.Current,
+            e.Details is not null && e.Details.RootElement.TryGetProperty("clientName", out var name) &&
+            name.ValueKind == System.Text.Json.JsonValueKind.String ? name.GetString() : null)));
     }
 }

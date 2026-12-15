@@ -27,6 +27,9 @@ public sealed class AuthenticApiFactory : WebApplicationFactory<Program>
 
     private readonly string _database = "authentic_test_" + Guid.NewGuid().ToString("N")[..12];
 
+    public const string DiracoSecret = "test-diraco-secret-0123456789abcdef";
+    public const string OtherSecret = "test-other-secret-0123456789abcdef";
+
     public FakeTimeProvider Time { get; } = new(DateTimeOffset.UtcNow);
     public CapturingEmailSender Emails { get; } = new();
     public string ConnectionString => $"{ServerConnectionString};Database={_database}";
@@ -37,6 +40,15 @@ public sealed class AuthenticApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Authentic", ConnectionString);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Email:Provider", "Log");
+        // Two test services ("relying parties"). Only hashes of their secrets are configured, as in production.
+        builder.UseSetting("Approvals:Clients:0:Id", "diraco-web");
+        builder.UseSetting("Approvals:Clients:0:Name", "Arabic Diraco");
+        builder.UseSetting("Approvals:Clients:0:Domain", "diraco.com");
+        builder.UseSetting("Approvals:Clients:0:SecretSha256", Authentic.Api.Auth.AuthCrypto.Sha256Hex(DiracoSecret));
+        builder.UseSetting("Approvals:Clients:0:ReturnUrls:0", "diro://authentic/return");
+        builder.UseSetting("Approvals:Clients:1:Id", "other-service");
+        builder.UseSetting("Approvals:Clients:1:Name", "Other Service");
+        builder.UseSetting("Approvals:Clients:1:SecretSha256", Authentic.Api.Auth.AuthCrypto.Sha256Hex(OtherSecret));
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
