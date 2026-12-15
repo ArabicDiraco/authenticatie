@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// EU Digital Identity Wallet: the documents on this iPhone, and adding new ones from an issuer.
-/// Sharing starts from a verifier's QR code (Scan QR on Home) or link; see `WalletLinkFlow`.
+/// Sharing starts from a verifier's QR code (Scan Code on Home) or link; see `WalletLinkFlow`.
 struct WalletView: View {
     @Environment(EUWallet.self) private var wallet
     @Environment(AccountStore.self) private var store

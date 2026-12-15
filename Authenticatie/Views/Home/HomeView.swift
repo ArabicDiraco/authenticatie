@@ -86,7 +86,7 @@ struct HomeView: View {
                         .background(Brand.surface, in: Circle())
                         .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
                 }
-                .accessibilityLabel("Scan QR code to log in or add an account")
+                .accessibilityLabel("Scan a code to log in or add an account")
                 Button {
                     selection = .profile
                 } label: {
