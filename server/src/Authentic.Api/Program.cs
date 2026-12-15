@@ -1,0 +1,101 @@
+using Authentic.Api.Audit;
+using Authentic.Api.Auth;
+using Authentic.Api.Data;
+using Authentic.Api.Email;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+var builder = WebApplication.CreateBuilder(args);
+var isDevelopment = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+
+// Configuration
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
+
+// Core services
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AuthKeys>();
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddScoped<AuditLog>();
+builder.Services.AddDbContext<AuthenticDbContext>(o =>
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Authentic")
+                ?? throw new InvalidOperationException("ConnectionStrings:Authentic is not configured.")));
+
+// Email: the log sender only exists for local development; production must use a real provider.
+var emailProvider = builder.Configuration[$"{EmailOptions.Section}:Provider"] ?? "Log";
+switch (emailProvider)
+{
+    case "Smtp":
+        builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        break;
+    case "Log" when isDevelopment:
+        builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+        break;
+    default:
+        throw new InvalidOperationException(
+            $"Email:Provider '{emailProvider}' is not allowed in {builder.Environment.EnvironmentName}. Configure 'Smtp'.");
+}
+
+// Authentication: ES256 access tokens; a revoked session is rejected immediately.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<TokenService>((o, tokens) =>
+    {
+        o.MapInboundClaims = false;
+        o.TokenValidationParameters = tokens.ValidationParameters();
+        o.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<AuthenticDbContext>();
+                if (!AuthEndpoints.TryGetIds(context.Principal!, out _, out var sessionId) ||
+                    !await db.Sessions.AnyAsync(s => s.Id == sessionId && s.RevokedAt == null))
+                {
+                    context.Fail("Session revoked.");
+                }
+            },
+        };
+    });
+builder.Services.AddAuthorization();
+
+// Errors: RFC 9457 problem details, no stack traces.
+builder.Services.AddProblemDetails();
+
+// OpenAPI document at /openapi/v1.json
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "AUTHENTIC API", Version = "v1" }));
+
+// Behind a TLS-terminating proxy: trust X-Forwarded-For only from configured proxies.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
+
+var app = builder.Build();
+
+// Fail fast on missing secrets instead of at the first request.
+_ = app.Services.GetRequiredService<AuthKeys>();
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!isDevelopment) app.UseHsts();
+
+app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).WithTags("System");
+app.MapAuthEndpoints();
+
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AuthenticDbContext>().Database.Migrate();
+}
+
+app.Run();
+
+public partial class Program;
