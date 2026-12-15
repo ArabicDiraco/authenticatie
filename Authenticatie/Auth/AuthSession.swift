@@ -37,6 +37,8 @@ final class AuthSession {
         signedOutReason = nil
         self.email = email
         store(tokens)
+        // The server binds approval keys to one session: this phone re-binds its key on first use.
+        DeviceKeyStore.markUnbound()
     }
 
     /// Signs out here and tells the server to revoke the session (best effort).
@@ -115,6 +117,7 @@ final class AuthSession {
         refreshTask?.cancel()
         refreshTask = nil
         KeychainStore.delete(.session)
+        DeviceKeyStore.markUnbound()
         email = nil
         tokens = nil
     }

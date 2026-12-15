@@ -3,6 +3,14 @@
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
 
+
+## 2026-12-15 — Session 4: bank-grade hardening (Diraco)
+
+- Found and fixed: approval keys weren't tied to a session, so "remove device" didn't stop that phone from approving.
+- Server: session-bound keys, 24 h new-device payment delay, trust kept on re-login with the same Secure Enclave key, production floors. Migration backfills trust dates and switches off unbound keys (checked on a database with existing keys). 88 tests, 2 mutation checks.
+- iOS: key re-binding after sign-in, "device too new" message, jailbreak heuristics block payments, codes hidden during screen recording, scam warning. Syntax-checked only.
+- `docs/BANK_GRADE_SECURITY.md`.
+
 ## 2026-12-15 — Autonomous session 3 (overnight)
 
 - **Login with AUTHENTIC** finished end to end. Server: `channel` ("qr"/"app") in state and result, so a service knows whether the user scanned a web QR or used its app's button. 81 backend tests pass.

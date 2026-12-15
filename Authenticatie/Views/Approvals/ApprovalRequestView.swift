@@ -84,12 +84,20 @@ struct LoginApprovalFlow: View {
         do {
             let result: LoginRequestDetails
             if decision == .approve {
-                let key = try await DeviceKeyStore.registeredKey(api: api)
+                if details.isPayment && DeviceIntegrity.isCompromised { throw LoginApprovalError.compromisedDevice }
                 let reason = details.transaction.map { "Approve \($0.formattedAmount) to \($0.recipient)" }
                     ?? "Log in to \(details.clientName)"
-                let signature = try await DeviceKeyStore.signAsync(ApprovalPayload.make(details, decision: .approve),
-                                                                    handle: key.handle, reason: reason)
-                result = try await api.decide(details, .approve, deviceKeyId: key.id, signature: signature)
+                func approve() async throws -> LoginRequestDetails {
+                    let key = try await DeviceKeyStore.registeredKey(api: api)
+                    let signature = try await DeviceKeyStore.signAsync(ApprovalPayload.make(details, decision: .approve),
+                                                                        handle: key.handle, reason: reason)
+                    return try await api.decide(details, .approve, deviceKeyId: key.id, signature: signature)
+                }
+                do {
+                    result = try await approve()
+                } catch LoginApprovalError.needsRebind {
+                    result = try await approve() // the key was bound to an older session: bind it and retry once
+                }
             } else {
                 result = try await api.decide(details, .reject, deviceKeyId: nil, signature: nil)
             }
@@ -223,11 +231,29 @@ struct ApprovalRequestView: View {
                 .padding(Spacing.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .cardStyle(radius: Radius.field)
+                .concealedWhenCaptured()
 
                 Text("Only approve if you started this yourself and the code matches the one on the other screen.")
                     .font(Typo.footnote)
                     .foregroundStyle(Brand.textSecondary)
                     .multilineTextAlignment(.center)
+
+                if details.isPayment {
+                    // Against "safe account" and fake bank employee scams (authorised push payment fraud).
+                    Text("\(details.clientName) and AUTHENTIC will never call or message you to ask for an approval. If someone does, reject this and hang up.")
+                        .font(Typo.footnote.weight(.medium))
+                        .foregroundStyle(Brand.warning)
+                        .multilineTextAlignment(.center)
+                }
+
+                if DeviceIntegrity.isCompromised {
+                    Label(details.isPayment
+                          ? "This iPhone appears to be modified (jailbroken). Payments can't be approved on it."
+                          : "This iPhone appears to be modified (jailbroken). Approving here is less safe.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.danger)
+                }
 
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle")

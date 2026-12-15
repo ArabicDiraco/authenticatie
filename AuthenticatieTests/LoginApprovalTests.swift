@@ -83,3 +83,19 @@ final class LoginApprovalTests: XCTestCase {
         return try AccountSecurityAPI.decoder.decode(LoginRequestDetails.self, from: Data(json.utf8))
     }
 }
+
+final class DeviceIntegrityTests: XCTestCase {
+    func testRecognisesHookingLibraries() {
+        XCTAssertTrue(DeviceIntegrity.isSuspiciousLibrary("/usr/lib/frida/frida-agent.dylib"))
+        XCTAssertTrue(DeviceIntegrity.isSuspiciousLibrary("/Library/MobileSubstrate/MobileSubstrate.dylib"))
+        XCTAssertTrue(DeviceIntegrity.isSuspiciousLibrary("/var/jb/usr/lib/libellekit.dylib"))
+        XCTAssertFalse(DeviceIntegrity.isSuspiciousLibrary("/System/Library/Frameworks/UIKit.framework/UIKit"))
+        XCTAssertFalse(DeviceIntegrity.isSuspiciousLibrary("/usr/lib/libobjc.A.dylib"))
+    }
+
+    func testSimulatorIsNotFlagged() {
+        #if targetEnvironment(simulator)
+        XCTAssertFalse(DeviceIntegrity.isCompromised)
+        #endif
+    }
+}

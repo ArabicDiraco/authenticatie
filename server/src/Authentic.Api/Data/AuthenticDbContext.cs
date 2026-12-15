@@ -101,7 +101,9 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.ToTable("device_keys", "approvals");
             e.Property(x => x.PublicKey).HasMaxLength(65);
             e.Property(x => x.Name).HasMaxLength(64);
+            e.Property(x => x.RevokeReason).HasMaxLength(32);
             e.HasIndex(x => x.PublicKey).IsUnique();
+            e.HasIndex(x => x.SessionId);
             e.HasIndex(x => x.UserId);
         });
 

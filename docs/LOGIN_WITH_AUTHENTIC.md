@@ -96,3 +96,15 @@ AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_CLIENT_ID=diraco-dev AUTHENTIC_CL
 # 3. Tests
 cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api log> npm test
 ```
+
+## Rules the Diro team should know about (bank-grade)
+
+- **New devices:** a newly added iPhone can approve **logins** at once, but **payments** only after 24 hours
+  (`Approvals:NewDevicePaymentDelay`, at least 1 hour in production). Until then `approve` answers `403 device_too_new`.
+  The request stays open, so the user can still reject. Show your customer a clear message, e.g. "Approve this payment in the
+  Diro app another way, or try again after <time>".
+- **Same phone, new login:** the app binds its existing Secure Enclave key again, so the 24 hours don't start over.
+- **Removed or lost phone:** removing it in Trusted Devices (or a detected token theft) switches its key off at once.
+  If that phone comes back, it counts as new again.
+- **Modified (jailbroken) iPhones:** the app refuses payment approvals (a heuristic, see `docs/BANK_GRADE_SECURITY.md`).
+- Development uses `NewDevicePaymentDelay: 00:00:00`, so you can test payments right away.

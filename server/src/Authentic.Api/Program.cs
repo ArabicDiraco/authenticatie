@@ -15,6 +15,15 @@ var isDevelopment = builder.Environment.IsDevelopment() || builder.Environment.I
 // Configuration
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
 builder.Services.Configure<ApprovalOptions>(builder.Configuration.GetSection(ApprovalOptions.Section));
+if (!isDevelopment)
+{
+    // Bank-grade floor: configuration can't quietly weaken approvals outside Development.
+    var approvals = builder.Configuration.GetSection(ApprovalOptions.Section).Get<ApprovalOptions>() ?? new ApprovalOptions();
+    if (approvals.NewDevicePaymentDelay < TimeSpan.FromHours(1))
+        throw new InvalidOperationException("Approvals:NewDevicePaymentDelay must be at least 1 hour outside Development.");
+    if (approvals.RequestLifetime > TimeSpan.FromMinutes(5))
+        throw new InvalidOperationException("Approvals:RequestLifetime may be at most 5 minutes (PSD2 RTS).");
+}
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 
 // Core services

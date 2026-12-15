@@ -236,6 +236,8 @@ public static class AuthEndpoints
                 session.RevokedAt = now;
                 session.RevokeReason = "refresh_token_reuse";
             }
+            // Possible token theft: this session's approval key stops too, and loses its trust.
+            await Approvals.ApprovalEndpoints.RevokeKeysOfSessionAsync(db, session.Id, Approvals.DeviceKeyRevocation.RefreshTokenReuse, now, ct);
             await db.SaveChangesAsync(ct);
             await audit.AppendAsync("security.refresh_token_reuse", session.UserId, session.Id, ip,
                 new { familyId = token.FamilyId }, ct);
@@ -274,6 +276,7 @@ public static class AuthEndpoints
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevokeReason, "logout"), ct);
         await db.RefreshTokens.Where(t => t.SessionId == sessionId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await Approvals.ApprovalEndpoints.RevokeKeysOfSessionAsync(db, sessionId, Approvals.DeviceKeyRevocation.Logout, now, ct);
         await audit.AppendAsync("session.logout", userId, sessionId, ClientIp(http), ct: ct);
         await tx.CommitAsync(ct);
         return Results.NoContent();

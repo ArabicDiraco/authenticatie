@@ -39,6 +39,7 @@ struct AccountCard: View {
                     .contentTransition(.numericText())
                     .animation(.default, value: code)
                     .accessibilityLabel(code.map(String.init).joined(separator: " "))
+                    .concealedWhenCaptured()
                 Spacer()
                 Button(action: onCopy) {
                     Image(systemName: "doc.on.doc")

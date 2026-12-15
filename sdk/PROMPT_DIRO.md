@@ -62,6 +62,7 @@ Never use a login approval to authorise a payment.
 ### 5. Acceptance checks
 - Desktop: QR login works; your session shows `authentic_channel = "qr"`.
 - Diro app button: login works; session shows `authentic_channel = "app"`.
+- A payment from an iPhone added less than 24 h ago is refused (`device_too_new`); after that it works.
 - Rejecting in AUTHENTIC shows "Login rejected"; waiting more than 2 minutes shows "Code expired" with "Try again".
 - A second browser that knows a request id cannot complete the login.
 - A changed amount fails `verifyApproval` (`transaction_mismatch`).

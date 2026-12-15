@@ -19,6 +19,14 @@
 - [x] Logo pack (white/black/blue/navy), new app icon (light/dark/tinted), 6 App Store screenshots (mockups) (`946f638`).
 - [x] SDKs: Node server helper + reference backend, web button/QR widget, Swift package for Diro, id.authic.org fallback page, integration guide and Diro prompt (`sdk/`, `docs/LOGIN_WITH_AUTHENTIC.md`, `sdk/PROMPT_DIRO.md`). Node + browser tested end to end.
 
+## Done (session 4: bank-grade hardening for Diraco)
+
+- [x] Approval keys bound to the sign-in session; switched off on logout, device removal and refresh-token theft.
+- [x] New devices: logins at once, payments after 24 h (production floor 1 h; request lifetime ≤ 5 min enforced).
+- [x] Same iPhone re-binds its Secure Enclave key after re-login and keeps its trust; a removed phone starts over.
+- [x] iOS: jailbreak/hooking heuristics (payments blocked), codes hidden during screen recording, scam warning on payments.
+- [x] `docs/BANK_GRADE_SECURITY.md`: PSD2 RTS, MASVS L2+R, DORA mapping and the owner's list. 88 backend tests.
+
 ## Next (in order)
 
 1. [ ] **Compile the iOS app in Xcode 26** and run `AuthenticatieTests` (blocked here: no Mac).

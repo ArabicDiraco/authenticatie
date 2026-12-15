@@ -528,6 +528,16 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
                     "409": {
                         "description": "Conflict",
                         "content": {
@@ -629,6 +639,16 @@
                 "responses": {
                     "201": {
                         "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DeviceKeyResponse"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "OK",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -954,6 +974,13 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "paymentsAllowedFrom": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "thisSession": {
+                        "type": "boolean"
                     }
                 },
                 "additionalProperties": false

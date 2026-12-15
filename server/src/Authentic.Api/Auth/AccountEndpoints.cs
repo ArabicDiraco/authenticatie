@@ -63,6 +63,7 @@ public static class AccountEndpoints
 
         await db.RefreshTokens.Where(t => t.SessionId == id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await Approvals.ApprovalEndpoints.RevokeKeysOfSessionAsync(db, id, Approvals.DeviceKeyRevocation.SessionRevoked, now, ct);
         await audit.AppendAsync("session.revoked", userId, currentId, http.Connection.RemoteIpAddress?.ToString(),
             new { revokedSessionId = id }, ct);
         await tx.CommitAsync(ct);
