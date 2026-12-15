@@ -30,7 +30,7 @@ struct SecureBrowserView: View {
             }
             toolbar
         }
-        .background(Brand.background.ignoresSafeArea())
+        .background(Brand.groupedBackground.ignoresSafeArea())
         .overlay(alignment: .top) { noticeBanner }
         .concealedWhenCaptured()
         .task { await model.prepare() }
@@ -41,46 +41,13 @@ struct SecureBrowserView: View {
 
     // MARK: - Start page
 
+    /// Same layout as Home: wordmark header, large title, then plain sections on white.
     private var startPage: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                ZStack(alignment: .top) {
-                    LinearGradient(colors: Brand.heroGradient, startPoint: .top, endPoint: .bottom)
-                        .frame(height: 210)
-                    VStack(alignment: .leading, spacing: Spacing.xs) {
-                        HStack {
-                            Label("Private", systemImage: "lock.shield.fill")
-                                .font(Typo.footnote.weight(.semibold))
-                                .padding(.horizontal, Spacing.s)
-                                .padding(.vertical, 6)
-                                .background(.white.opacity(0.2), in: Capsule())
-                            Spacer()
-                            Button { dismiss() } label: {
-                                Image(systemName: "xmark")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .frame(width: 38, height: 38)
-                                    .background(.white.opacity(0.2), in: Circle())
-                            }
-                            .accessibilityLabel("Close Secure Browser")
-                        }
-                        Text("Secure Browser")
-                            .font(Typo.largeTitle)
-                            .padding(.top, Spacing.m)
-                        Text("Government sign-in only. Nothing is saved.")
-                            .font(Typo.footnote)
-                            .opacity(0.85)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, Spacing.m)
-                    .padding(.top, Spacing.s)
-                }
-
-                searchField
-                    .padding(.horizontal, Spacing.m)
-                    .offset(y: -28)
-                    .padding(.bottom, -28)
-
+            VStack(alignment: .leading, spacing: Spacing.l) {
+                header
                 VStack(alignment: .leading, spacing: Spacing.l) {
+                    searchField
                     if model.setupFailed {
                         Text("The Secure Browser couldn't start its protection, so it won't open any site.")
                             .font(Typo.footnote)
@@ -90,59 +57,100 @@ struct SecureBrowserView: View {
                     protections
                 }
                 .padding(.horizontal, Spacing.m)
-                .padding(.top, Spacing.l)
-                .padding(.bottom, Spacing.xxl)
             }
+            .padding(.bottom, Spacing.xxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.immediately)
+        .background(Brand.groupedBackground)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            HStack(spacing: Spacing.s) {
+                Wordmark(height: 19)
+                Spacer()
+                StatusPill(text: "Private")
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Brand.textPrimary)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.surface, in: Circle())
+                        .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
+                }
+                .accessibilityLabel("Close Secure Browser")
+            }
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text("Secure Browser")
+                    .font(Typo.largeTitle)
+                    .foregroundStyle(Brand.textPrimary)
+                Text("Government sign-in only. Nothing is saved.")
+                    .font(Typo.footnote)
+                    .foregroundStyle(Brand.textSecondary)
+            }
+        }
+        .padding(.horizontal, Spacing.m)
+        .padding(.top, Spacing.xs)
     }
 
     private var searchField: some View {
         HStack(spacing: Spacing.s) {
-            Image(systemName: "checkmark.shield.fill")
-                .foregroundStyle(Brand.success)
-            Divider().frame(height: 22)
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Brand.textSecondary)
-            TextField("Search government sites or address", text: $query)
+            TextField("", text: $query,
+                      prompt: Text("Search or enter address").foregroundStyle(Brand.textSecondary))
+                .font(Typo.body)
+                .foregroundStyle(Brand.textPrimary)
                 .focused($searchFocused)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.webSearch)
                 .submitLabel(.go)
                 .onSubmit(submit)
+            if query.isEmpty {
+                Image(systemName: "checkmark.shield.fill")
+                    .foregroundStyle(Brand.success)
+                    .accessibilityLabel("Protected")
+            } else {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Brand.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
         }
         .padding(.horizontal, Spacing.m)
-        .frame(height: 56)
-        .background(Brand.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+        .frame(height: 52)
+        .background(Brand.card, in: Capsule())
     }
 
     private var siteGrid: some View {
         let sites = GovBrowserPolicy.matchingSites(query)
         return VStack(alignment: .leading, spacing: Spacing.s) {
-            Text("Government sign-in")
-                .font(Typo.headline)
-                .foregroundStyle(Brand.textPrimary)
+            SectionHeader(title: "Government sign-in")
             if sites.isEmpty {
                 Text("No government site matches “\(query)”. Only the sites below can be opened here.")
                     .font(Typo.footnote)
                     .foregroundStyle(Brand.textSecondary)
             }
-            LazyVGrid(columns: columns, alignment: .center, spacing: Spacing.l) {
+            LazyVGrid(columns: columns, alignment: .center, spacing: Spacing.m) {
                 ForEach(sites.isEmpty ? GovBrowserPolicy.sites : sites) { site in
                     Button {
                         searchFocused = false
                         model.open(site.start)
                     } label: {
                         VStack(spacing: 6) {
-                            ServiceIcon(name: site.name, domain: site.domain, size: 58)
+                            ServiceIcon(name: site.name, domain: site.domain, size: 54)
                             Text(site.name)
-                                .font(Typo.caption)
+                                .font(Typo.caption.weight(.regular))
                                 .foregroundStyle(Brand.textPrimary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.75)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(site.detail)
@@ -154,9 +162,7 @@ struct SecureBrowserView: View {
 
     private var protections: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            Text("How you're protected")
-                .font(Typo.headline)
-                .foregroundStyle(Brand.textPrimary)
+            SectionHeader(title: "How you're protected")
             VStack(alignment: .leading, spacing: Spacing.s) {
                 protection("lock.shield", "Only government sites", "Every other link, tracker and ad is blocked.")
                 protection("eye.slash", "Fully private", "No history, cookies or cache are kept after you close it.")
@@ -165,15 +171,17 @@ struct SecureBrowserView: View {
             }
             .padding(Spacing.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardStyle()
+            .background(Brand.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         }
     }
 
     private func protection(_ icon: String, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: Spacing.s) {
             Image(systemName: icon)
-                .foregroundStyle(Brand.interactive)
-                .frame(width: 24)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(Brand.onTonal)
+                .frame(width: 34, height: 34)
+                .background(Brand.tonal, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.callout.weight(.semibold)).foregroundStyle(Brand.textPrimary)
                 Text(detail).font(Typo.footnote).foregroundStyle(Brand.textSecondary)
