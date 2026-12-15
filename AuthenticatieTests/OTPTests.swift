@@ -1,0 +1,108 @@
+import XCTest
+@testable import Authenticatie
+
+/// RFC 6238 (TOTP) and RFC 4226 (HOTP) reference vectors.
+final class OTPTests: XCTestCase {
+    private let sha1Key = Data("12345678901234567890".utf8)
+    private let sha256Key = Data("12345678901234567890123456789012".utf8)
+    private let sha512Key = Data("1234567890123456789012345678901234567890123456789012345678901234".utf8)
+
+    func testRFC4226HOTPVectors() {
+        let expected = ["755224", "287082", "359152", "969429", "338314",
+                        "254676", "287922", "162583", "399871", "520489"]
+        for (counter, code) in expected.enumerated() {
+            XCTAssertEqual(TOTP.hotp(secret: sha1Key, counter: UInt64(counter), digits: 6, algorithm: .sha1),
+                           code, "counter \(counter)")
+        }
+    }
+
+    func testRFC6238TOTPVectors() {
+        let vectors: [(TimeInterval, String, String, String)] = [
+            (59, "94287082", "46119246", "90693936"),
+            (1_111_111_109, "07081804", "68084774", "25091201"),
+            (1_111_111_111, "14050471", "67062674", "99943326"),
+            (1_234_567_890, "89005924", "91819424", "93441116"),
+            (2_000_000_000, "69279037", "90698825", "38618901"),
+            (20_000_000_000, "65353130", "77737706", "47863826"),
+        ]
+        for (time, sha1, sha256, sha512) in vectors {
+            let date = Date(timeIntervalSince1970: time)
+            XCTAssertEqual(TOTP.code(secret: sha1Key, date: date, digits: 8, algorithm: .sha1), sha1, "SHA1 @ \(time)")
+            XCTAssertEqual(TOTP.code(secret: sha256Key, date: date, digits: 8, algorithm: .sha256), sha256, "SHA256 @ \(time)")
+            XCTAssertEqual(TOTP.code(secret: sha512Key, date: date, digits: 8, algorithm: .sha512), sha512, "SHA512 @ \(time)")
+        }
+    }
+
+    func testSixDigitCodeKeepsLeadingZeros() {
+        // 07081804 truncated to 6 digits is 081804.
+        let date = Date(timeIntervalSince1970: 1_111_111_109)
+        XCTAssertEqual(TOTP.code(secret: sha1Key, date: date, digits: 6), "081804")
+    }
+}
+
+final class Base32Tests: XCTestCase {
+    func testRFC4648Vectors() {
+        XCTAssertEqual(Base32.decode("MY======"), Data("f".utf8))
+        XCTAssertEqual(Base32.decode("MZXW6YTBOI======"), Data("foobar".utf8))
+        XCTAssertEqual(Base32.decode("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"), Data("12345678901234567890".utf8))
+    }
+
+    func testIgnoresCaseSpacesAndDashes() {
+        XCTAssertEqual(Base32.decode("mzxw 6ytb-oi"), Data("foobar".utf8))
+    }
+
+    func testRejectsInvalidInput() {
+        XCTAssertNil(Base32.decode(""))
+        XCTAssertNil(Base32.decode("MZXW1"))   // 1 is not in the alphabet
+        XCTAssertNil(Base32.decode("====="))
+    }
+}
+
+final class OTPAuthURITests: XCTestCase {
+    func testParsesFullURI() throws {
+        let uri = "otpauth://totp/Example:alice@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example&algorithm=SHA256&digits=8&period=60"
+        let account = try XCTUnwrap(Account(otpauth: uri))
+        XCTAssertEqual(account.issuer, "Example")
+        XCTAssertEqual(account.name, "alice@example.com")
+        XCTAssertEqual(account.secret, Data("12345678901234567890".utf8))
+        XCTAssertEqual(account.algorithm, .sha256)
+        XCTAssertEqual(account.digits, 8)
+        XCTAssertEqual(account.period, 60)
+    }
+
+    func testDefaultsAndIssuerFromQuery() throws {
+        let account = try XCTUnwrap(Account(otpauth: "otpauth://totp/bob?secret=MZXW6YTBOI&issuer=Acme"))
+        XCTAssertEqual(account.issuer, "Acme")
+        XCTAssertEqual(account.name, "bob")
+        XCTAssertEqual(account.algorithm, .sha1)
+        XCTAssertEqual(account.digits, 6)
+        XCTAssertEqual(account.period, 30)
+    }
+
+    func testOutOfRangeValuesFallBack() throws {
+        let account = try XCTUnwrap(Account(otpauth: "otpauth://totp/x?secret=MZXW6YTBOI&digits=12&period=0&algorithm=MD5"))
+        XCTAssertEqual(account.digits, 6)
+        XCTAssertEqual(account.period, 30)
+        XCTAssertEqual(account.algorithm, .sha1)
+    }
+
+    func testRejectsInvalidURIs() {
+        XCTAssertNil(Account(otpauth: "https://example.com"))
+        XCTAssertNil(Account(otpauth: "otpauth://hotp/x?secret=MZXW6YTBOI"))
+        XCTAssertNil(Account(otpauth: "otpauth://totp/x"))
+        XCTAssertNil(Account(otpauth: "otpauth://totp/x?secret=not-base32!"))
+    }
+}
+
+final class EmailValidatorTests: XCTestCase {
+    func testAcceptsValidAddresses() {
+        XCTAssertTrue(EmailValidator.isValid("alice@example.com"))
+        XCTAssertTrue(EmailValidator.isValid("first.last+tag@sub.authic.org"))
+    }
+
+    func testRejectsInvalidAddresses() {
+        for bad in ["", "alice", "alice@", "@example.com", "alice@example", "al ice@example.com", "alice@example.c"] {
+            XCTAssertFalse(EmailValidator.isValid(bad), bad)
+        }
+    }
+}
