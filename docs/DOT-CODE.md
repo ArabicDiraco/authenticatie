@@ -1,5 +1,7 @@
 # AUTHENTIC Dot Code (version 3)
 
+<p align="center"><img src="images/dot-code.gif" width="320" alt="The AUTHENTIC Dot Code: rings of blue pixels, two bullseyes, two squares and the AUTHENTIC mark"></p>
+
 The round dot code that "Log in with AUTHENTIC" pages show instead of a QR code. Only the AUTHENTIC
 app reads it. It carries the same login request as the QR code's link:
 `https://id.authic.org/{hash}/{id}/{token}/{code}`.

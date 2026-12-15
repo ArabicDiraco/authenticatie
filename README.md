@@ -13,10 +13,26 @@ An iOS authenticator app from **Verificatie.nl**. It generates one-time codes (T
 - Lock with Face ID, Touch ID or the device passcode
 - English interface
 
+## Log in with AUTHENTIC: the Dot Code
+
+<img src="docs/images/dot-code.gif" width="260" align="right" alt="The AUTHENTIC Dot Code, animated">
+
+Websites that offer **Log in with AUTHENTIC** show the **AUTHENTIC Dot Code** instead of a QR code:
+rings of blue pixels, two bullseyes, two squares and the AUTHENTIC mark in the middle. Only the
+AUTHENTIC app reads it (**Scan Code** on the home screen). It carries the same login request as the
+QR code, with stronger error correction, and reads straight, rotated or tilted.
+
+- Format: [`docs/DOT-CODE.md`](docs/DOT-CODE.md)
+- Encoder and reference reader for websites: [`sdk/dotcode`](sdk/dotcode/README.md)
+- App reader: `Authenticatie/Approvals/DotCode.swift`; camera: `Authenticatie/Views/CodeScannerView.swift`
+
+<br clear="right">
+
 ## Documentation
 
 - [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md): audit, architecture, data model, security design, API contracts and roadmap
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md): house style, design tokens and components
+- [`docs/DOT-CODE.md`](docs/DOT-CODE.md): the AUTHENTIC Dot Code that "Log in with AUTHENTIC" pages show
 
 ## Getting started
 

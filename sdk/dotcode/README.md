@@ -1,5 +1,7 @@
 # AUTHENTIC Dot Code
 
+<img src="../../docs/images/dot-code.png" width="240" alt="The AUTHENTIC Dot Code">
+
 Encoder and reference reader for the round dot code that replaces the QR code on "Log in with
 AUTHENTIC" pages. The format is in [docs/DOT-CODE.md](../../docs/DOT-CODE.md).
 
