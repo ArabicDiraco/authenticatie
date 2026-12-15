@@ -286,15 +286,23 @@ extension AccountSecurityAPI {
     }
 }
 
-/// Holds a link that arrived (QR scan, another app, a URL) until the user can act on it.
+/// Holds a link that arrived (QR scan, another app, a URL) until the user can act on it:
+/// a "Log in with AUTHENTIC" request, or an EU wallet offer or presentation request.
 @Observable
 @MainActor
 final class ApprovalRouter {
     var pending: LoginLink?
+    var pendingWallet: WalletLink?
 
     func handle(_ url: URL) -> Bool {
-        guard let link = LoginLink(url: url) else { return false }
-        pending = link
-        return true
+        if let link = LoginLink(url: url) {
+            pending = link
+            return true
+        }
+        if let link = WalletLink(url: url) {
+            pendingWallet = link
+            return true
+        }
+        return false
     }
 }

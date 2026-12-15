@@ -17,6 +17,12 @@ Nothing below may be done without the owner's explicit approval where it costs m
 - [ ] Rate limits behind the real proxy (forwarded client IP configured)
 - [ ] Monitoring, alerting, log retention; incident process
 
+## EU Digital Identity Wallet (docs/EU_WALLET.md)
+- [ ] Wallet Kit packages resolve and build (Xcode with Swift 6.4+); `Package.resolved` committed; `SBOM.md` matches it
+- [ ] Add, offer and share tested against issuer.eudiw.dev / verifier.eudiw.dev on a real iPhone
+- [ ] Certified wallet provider and production trust lists instead of the EU test services; `statusTrustPolicy` to `.enforce`
+- [ ] Open-source licences screen (Apache-2.0 NOTICE files, CryptoSwift acknowledgment)
+
 ## App Store
 - [ ] Apple team, bundle ID decision, publisher name
 - [ ] Official logo symbol and final app icon

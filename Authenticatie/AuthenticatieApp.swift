@@ -6,6 +6,7 @@ struct AuthenticatieApp: App {
     @State private var store = AccountStore()
     @State private var lock = AppLock()
     @State private var router = ApprovalRouter()
+    @State private var euWallet = EUWallet()
     @State private var showingSplash = true
     @Environment(\.scenePhase) private var scenePhase
 
@@ -47,8 +48,10 @@ struct AuthenticatieApp: App {
             .environment(session)
             .environment(lock)
             .environment(router)
+            .environment(euWallet)
             // authentic://login/… from a service's "Log in with AUTHENTIC" button, or the
-            // id.authic.org page's "Open in AUTHENTIC" link. Shown once signed in and unlocked.
+            // id.authic.org page's "Open in AUTHENTIC" link; openid4vp:// and
+            // openid-credential-offer:// for the EU wallet. Shown once signed in and unlocked.
             .onOpenURL { url in _ = router.handle(url) }
             .task {
                 try? await Task.sleep(for: .seconds(1.2))

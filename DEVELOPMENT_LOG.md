@@ -2,7 +2,15 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Diro style and EU Digital Identity Wallet
 
+- Restyled to match the Diro app: Diro palette, capsule buttons, borderless grey cards, large left titles, Diro-style Home (blue gradient header, security score, quick actions).
+- EU Digital Identity Wallet on EUDI Wallet Kit 1.3.2 (Apache-2.0, SPM, exact version). The EUPL reference app was evaluated and deliberately not copied (owner chose Wallet Kit).
+  - `Authenticatie/Wallet/`: `EUWallet` (issuance from the EU test issuer, credential offers, OpenID4VP presentation, delete), `WalletProviderClient` (wallet and key attestations), `WalletLink` (QR and link recognition).
+  - Screens: EU Wallet list, document details (hidden until shown, concealed in screen capture), the offer sheet and the share sheet (verifier trust, optional toggles, Face ID). Routed from Scan QR, `onOpenURL`, Home quick actions and Profile.
+  - Security settings: reader trust enforced, issuer trust enforced, signed metadata required, user authentication for every issue and share.
+  - `WalletLinkTests`, `docs/EU_WALLET.md`, SBOM with the full transitive tree, mockup sheet `AUTHENTIC-wallet-preview.png`.
+  - Not compiled (no Mac); only the syntax check passed.
 
 ## 2026-12-15 — Session 4: bank-grade hardening (Diraco)
 

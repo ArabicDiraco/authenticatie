@@ -18,7 +18,7 @@ struct HomeView: View {
     @State private var showingScanner = false
     @State private var route: Route?
 
-    private enum Route: Hashable { case devices, activity, security, identity }
+    private enum Route: Hashable { case devices, activity, security, identity, wallet }
 
     var body: some View {
         NavigationStack {
@@ -65,6 +65,7 @@ struct HomeView: View {
                 case .activity: SecurityLogView()
                 case .security: SecuritySettingsView()
                 case .identity: IdentityVerificationView()
+                case .wallet: WalletView()
                 }
             }
             .sheet(isPresented: $showingScanner) {
@@ -172,7 +173,7 @@ struct HomeView: View {
                 QuickAction(title: "Scan to\nlog in", systemImage: "qrcode.viewfinder") { showingScanner = true }
                 QuickAction(title: "Codes", systemImage: "key") { selection = .authenticator }
                 QuickAction(title: "Devices", systemImage: "iphone") { route = .devices }
-                QuickAction(title: "Activity", systemImage: "clock.arrow.circlepath") { route = .activity }
+                QuickAction(title: "EU Wallet", systemImage: "wallet.pass") { route = .wallet }
                 QuickAction(title: "Identity", systemImage: "person.text.rectangle") { route = .identity }
             }
         }

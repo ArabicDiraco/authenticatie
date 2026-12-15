@@ -150,8 +150,19 @@ struct ScannerSheet: View {
             }
             return
         }
+        // EU wallet: an issuer's credential offer or a verifier's request to see data.
+        if let link = WalletLink(string: payload) {
+            hasScanned = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(650))
+                router.pendingWallet = link
+            }
+            return
+        }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a two-step verification or AUTHENTIC login QR code"
+            errorMessage = "This isn't a two-step verification, AUTHENTIC login or EU wallet QR code"
             return
         }
         hasScanned = true

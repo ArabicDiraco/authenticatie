@@ -48,6 +48,7 @@ const status = c => `<div class="status" style="color:${c.text}"><span>9:41</spa
 
 // Extra symbols for the 1:1 design screens
 Object.assign(ic, {
+  wallet: c => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M6 6l9-3 2 3"/><circle cx="16.5" cy="14.5" r="1.2" fill="${c}"/></svg>`,
   lock: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>`,
   bell: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`,
   tri: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01" stroke-linecap="round"/></svg>`,
@@ -116,7 +117,7 @@ const home = phone('Home (Diro style)', `<div style="position:relative;padding:4
 </div>
 <div style="position:relative;background:#fff;border-radius:24px 24px 0 0;padding:16px 16px 120px">
   <div style="font-weight:600;font-size:16px;margin-bottom:10px">Quick actions</div>
-  <div class="row" style="align-items:flex-start">${qa(sm(ic.qrscan), 'Scan to<br>log in')}${qa(sm(ic.shield), 'Codes')}${qa(ic.phone(c.primary, 20), 'Devices')}${qa(sm(ic.clock), 'Activity')}${qa(sm(ic.person), 'Identity')}</div>
+  <div class="row" style="align-items:flex-start">${qa(sm(ic.qrscan), 'Scan to<br>log in')}${qa(sm(ic.shield), 'Codes')}${qa(ic.phone(c.primary, 20), 'Devices')}${qa(ic.wallet(c.primary), 'EU Wallet')}${qa(sm(ic.person), 'Identity')}</div>
   <div class="card" style="background:${c.highlight};padding:14px 16px;margin-top:16px"><div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b" style="color:${c.blue}">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div></div>
   ${sh('Your accounts', 'See all')}${cardBox(`<div class="row" style="justify-content:space-between"><div class="row" style="gap:7px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div>${chev}</div><div class="s" style="margin-top:8px">4 accounts linked</div>`)}
   ${sh('Recent activity', 'See all')}${cardBox(`${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w], i) => `<div class="row" style="gap:10px;${i ? 'margin-top:10px;' : ''}font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
@@ -255,10 +256,24 @@ figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:
 const sheet = (subtitle, screens) => `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><h1>${wordmark(c, 40)}<span>${subtitle}</span></h1><div class="grid">${screens.join('')}</div>
 <p style="text-align:center;color:#7a808a;font-size:12px;margin-top:26px">Mockup drawn from the app's tokens and layouts, not a device screenshot (the app has not been built in Xcode here). Names, e-mail, IP addresses and the "Utopia" passport are sample data.</p></body></html>`;
 
+// ---------- EU Digital Identity Wallet ----------
+const docCard = (icon, t, sub) => `<div class="card row" style="background:${c.highlight};padding:14px 16px;gap:12px">${`<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;flex:none">${icon}</div>`}<div style="flex:1"><div class="b" style="color:${c.blue}">${t}</div><div class="s">${sub}</div></div>${chev}</div>`;
+const euWallet = phone('EU Wallet', `${nav('EU Wallet', 'European Digital Identity')}<div style="padding:8px 16px 120px">
+  <div class="card" style="background:${c.highlight};color:${c.blue};font-size:12px;padding:12px 14px">Test environment: documents come from the EU reference issuer and have no legal value.</div>
+  ${sh('Your documents')}${docCard(ic.person(c.blue).replace(/width="\d+" height="\d+"/, 'width="20" height="20"'), 'Personal ID (PID)', 'EUDI Issuer · Valid until 15 Mar 2027')}${docCard(ic.car(c.blue), 'Driving licence (mDL)', 'EUDI Issuer · Valid until 15 Dec 2027')}
+  ${sh('Add a document')}${cardBox([['Personal ID (PID)', 'Name, date of birth, nationality'], ['Driving licence (mDL)', 'ISO 18013-5 mobile driving licence']].map(([t, d]) => `<div class="row" style="gap:12px;padding:6px 0"><div class="tile">${ic.passport(c.text)}</div><div style="flex:1"><div style="font-size:14px">${t}</div><div class="s">${d}</div></div><div style="width:22px;height:22px;border-radius:50%;background:${c.blue};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">+</div></div>`).join('<div class="div"></div>'), '6px 16px')}
+</div>`, { tab: 'Profile' });
+const tg = on => `<div class="toggle ${on ? 'on' : ''}" style="${on ? `background:${c.blue}` : ''}"><div></div></div>`;
+const share = phone('Share data (OpenID4VP)', `${nav('Share data', 'EU Digital Identity Wallet', 'x')}<div style="padding:8px 16px">
+  <div class="card" style="background:${c.highlight};padding:14px 16px"><div class="b" style="color:${c.blue};font-size:16px">Example Car Rental B.V.</div><div style="margin:6px 0"><span class="tag" style="background:${c.successSoft};color:${c.successText}">✓ Verified by the EU trusted list</span></div><div class="s">asks to see the details below. Only share if you started this yourself.</div></div>
+  <div class="sect">Driving licence (mDL)</div>${cardBox([['Family name', 'Required'], ['Driving privileges', 'Required'], ['Portrait', 1], ['Age over 21', 0]].map(([t, r]) => `<div class="row" style="justify-content:space-between;min-height:42px"><span>${t}</span>${typeof r === 'string' ? `<span class="s">${r}</span>` : tg(r)}</div>`).join('<div class="div"></div>'), '2px 16px')}
+  <div style="position:absolute;left:16px;right:16px;bottom:30px">${btn('Share with Face ID')}${btn("Don't share", 'outline')}</div></div>`, { page: c.bg });
+
 const sheets = [
   ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Log in with AUTHENTIC &amp; Verification', [home, auth, approval, lock])],
   ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
   ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
+  ['AUTHENTIC-wallet-preview.png', sheet('EU Digital Identity Wallet', [euWallet, share])],
 ];
 
 // App Store / landing screenshots: 1320 x 2868 (iPhone 6.9"), headline above a phone that

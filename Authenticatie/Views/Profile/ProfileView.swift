@@ -52,6 +52,16 @@ struct ProfileView: View {
                                     caption: CheckCaption(text: "Not available yet", state: .unavailable))
                     }
 
+                    GroupedSection("EU Digital Identity Wallet") {
+                        NavigationLink {
+                            WalletView()
+                        } label: {
+                            SettingsRow(systemImage: "wallet.pass", title: "EU Wallet",
+                                        subtitle: "Personal ID, driving licence, sharing", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     GroupedSection("Contact Info") {
                         SettingsRow(systemImage: "envelope", title: "Email: \(maskedEmail)",
                                     caption: CheckCaption(text: "Verified", state: .done))

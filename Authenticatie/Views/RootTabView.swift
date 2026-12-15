@@ -19,6 +19,13 @@ struct RootTabView: View {
         )
     }
 
+    private var walletLink: Binding<WalletLink?> {
+        Binding(
+            get: { lock.isLocked ? nil : router.pendingWallet },
+            set: { if $0 == nil { router.pendingWallet = nil } }
+        )
+    }
+
     var body: some View {
         TabView(selection: $selection) {
             HomeView(selection: $selection)
@@ -36,6 +43,9 @@ struct RootTabView: View {
         .sheet(item: approval) { link in
             LoginApprovalFlow(link: link) { router.pending = nil }
                 .interactiveDismissDisabled()
+        }
+        .sheet(item: walletLink) { link in
+            WalletLinkFlow(link: link) { router.pendingWallet = nil }
         }
     }
 }
