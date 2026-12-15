@@ -21,6 +21,7 @@ Direct dependencies:
 | Microsoft.AspNetCore.Authentication.JwtBearer | 8.0.11 | MIT |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 8.0.11 | PostgreSQL |
 | Swashbuckle.AspNetCore | 6.9.0 | MIT |
+| QRCoder (QR code SVG for login requests) | 1.6.0 | MIT |
 | Microsoft.EntityFrameworkCore.Design (build-time only, PrivateAssets) | 8.0.11 | MIT |
 
 Transitive dependencies (resolved):
@@ -99,3 +100,19 @@ The runtime platform is the .NET 8 runtime and ASP.NET Core (MIT). The database 
 ## Evaluated, not included
 
 See `docs/OPEN_SOURCE_EVALUATION.md`. Planned next: OpenIddict (Apache-2.0) and Fido2NetLib (MIT). Avoided: Zitadel (AGPL-3.0), SuperTokens `ee/` (proprietary), the FacePlugin SDKs (proprietary binaries), and Proton Authenticator code (GPL-3.0, reference only). NL Wallet (EUPL-1.2) can only be integrated as a separate verifier service: there is no iOS SDK.
+
+## SDKs (`sdk/`)
+
+| Component | Dependencies | Licence notes |
+|---|---|---|
+| `sdk/node` (server helper, example backend) | none (Node 18+ built-ins) | own code |
+| `sdk/web` (button + QR widget) | none | own code |
+| `sdk/swift/AuthenticLogin` (Swift package for the Diro app) | none (Foundation, SwiftUI) | own code |
+| `sdk/id-authic-org` (fallback page) | none | own code |
+| `sdk/web/test/browser-e2e.cjs` (test only, not shipped) | jsQR 1.4.0, Playwright | Apache-2.0 |
+
+## Third-party service
+
+| Service | Use | Notes |
+|---|---|---|
+| logo.dev | Company logos in the app (`img.logo.dev`) | Publishable key only (`pk_…`, Info.plist). The secret key is never used or stored. Free-tier terms ask for attribution; the Security Settings footer credits logo.dev. The user can turn logos off. |

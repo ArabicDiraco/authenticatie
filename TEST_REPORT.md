@@ -4,7 +4,12 @@ Updated 2026-12-15, session 2. Only results that were actually run are listed as
 
 ## Backend — `cd server && dotnet test` (PostgreSQL 16, real database per test class)
 
-**67 passed, 0 failed, 0 skipped** (last run after commit `beedb29`).
+**81 passed, 0 failed, 0 skipped** (session 3, incl. 14 `LoginApprovalTests`: QR login, pairwise subject, client isolation, claim races, payment binding and replay, return URLs, expiry, device-key proof, channel).
+
+## SDK — `cd sdk/node && npm test`
+
+**7 passed**: 4 offline (signature, transaction binding, foreign client, tampering) + 3 end to end against the real API in Development (QR login, Diro-app payment approval with channel "app", wrong secret).
+Browser: `sdk/web/test/browser-e2e.cjs` in Chromium: widget shows QR + code, QR decodes to a valid `id.authic.org` link, approval signs the user in on the demo site ("via scanning the QR code"), a second browser gets 404. id.authic.org page: valid link opens `authentic://`, tampered code shows an error.
 
 | Suite | Covers |
 |---|---|

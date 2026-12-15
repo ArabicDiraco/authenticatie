@@ -34,9 +34,18 @@ Updated 2026-12-15. Reference: OWASP MASVS L2 + R (see `docs/OPEN_SOURCE_EVALUAT
 | iOS code never compiled or run | High (quality) | Build in Xcode 26, run `AuthenticatieTests` |
 | No certificate pinning / App Attest | Medium | App Attest + DeviceCheck before launch |
 | Keychain items not bound to biometry (`.biometryCurrentSet`) | Medium | Consider for TOTP secrets |
-| Transaction approval not built; no device keys | High for banking use | Secure Enclave keys + signed approvals (ARCHITECTURE) |
+| Transaction approval: built and tested on the server/SDK; iOS Secure Enclave path untested on a device | Medium | Test on a real iPhone |
 | Identity verification has no liveness / authenticity yet | High (cannot verify anyone) | Licensed vendor; status stays unverified meanwhile |
 | Email OTP alone as first factor | Medium | Add passkeys (Fido2NetLib) |
 | Jailbreak / tamper detection (MASVS-R) | Medium | Plan with App Attest |
 | No penetration test, no DPIA | — | Required before production |
 | Backend not deployed: TLS, WAF, secret storage, backups untested | — | Release checklist |
+
+## Session 3 additions
+
+- Login approvals: one-time 256-bit scan token (hashed), 2-minute lifetime, conditional claim (first account wins), signature by a Secure Enclave P-256 key that needs Face ID (`.biometryCurrentSet`), signed text includes request, client, code, challenge, transaction and decision. A reject signature can't be replayed as an approval. Services verify independently (`verifyApproval`).
+- Payment approvals are bound to amount, currency and recipient; a login approval can't authorise a payment.
+- Return URLs: exact match against the registered list; the outcome in the return URL is a hint only.
+- Web SDK: QR rendered as `<img>` (SVG can't run script), request bound to the browser by HttpOnly cookie, client secret only on the server.
+- logo.dev: only the publishable key is in the app; logo.dev sees service domains (disclosed, switch to turn off). **The secret key shared in chat must be rotated by the owner.**
+- Approval sheet never appears over the lock screen.

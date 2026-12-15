@@ -104,6 +104,19 @@ struct LoginApprovalFlow: View {
         }
     }
 
+    /// For a request started from a button in the service's own app: its registered return URL, plus
+    /// the request id and outcome. Only a hint for that app. The service learns the real outcome
+    /// from the AUTHENTIC server with its client secret, never from this URL.
+    private func returnURL(_ details: LoginRequestDetails, approved: Bool) -> URL? {
+        guard details.channel == "app", let raw = details.returnUrl,
+              var components = URLComponents(string: raw) else { return nil }
+        components.queryItems = (components.queryItems ?? []) + [
+            URLQueryItem(name: "authentic_request", value: details.id),
+            URLQueryItem(name: "authentic_status", value: approved ? "approved" : "rejected"),
+        ]
+        return components.url
+    }
+
     private func finished(_ details: LoginRequestDetails, approved: Bool) -> some View {
         VStack(spacing: Spacing.l) {
             Spacer()
@@ -116,20 +129,20 @@ struct LoginApprovalFlow: View {
                 .font(Typo.title2)
                 .foregroundStyle(Brand.textPrimary)
             Text(approved
-                 ? (details.channel == "app" ? "Return to \(details.clientName)." : "Continue on the other screen at \(details.clientName).")
+                 ? (details.channel == "app" ? "Go back to \(details.clientName) to continue." : "Continue on the other screen at \(details.clientName).")
                  : "\(details.clientName) was told you didn't approve this. If you didn't start it, nothing else is needed.")
                 .font(Typo.callout)
                 .foregroundStyle(Brand.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Spacing.xl)
             Spacer()
-            if approved, details.channel == "app", let returnUrl = details.returnUrl.flatMap(URL.init(string:)) {
+            if let returnUrl = returnURL(details, approved: approved) {
                 PillButton(title: "Back to \(details.clientName)") {
                     openURL(returnUrl)
                     onDone()
                 }
             }
-            PillButton(title: "Done", style: approved && details.returnUrl != nil ? .outline : .primary, action: onDone)
+            PillButton(title: "Done", style: returnURL(details, approved: approved) != nil ? .outline : .primary, action: onDone)
         }
         .padding(Spacing.m)
         .navigationHeader("Security Approval")

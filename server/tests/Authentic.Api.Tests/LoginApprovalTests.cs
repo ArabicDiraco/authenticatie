@@ -136,6 +136,8 @@ public sealed class LoginApprovalTests : IDisposable
         Assert.Equal("ana@example.com", result.Email);
         Assert.Equal(32, result.Subject.Length);
         Assert.Equal("AUTHENTIC", result.Authenticator);
+        Assert.Equal("qr", state.Channel);
+        Assert.Equal("qr", result.Channel);
         // The service can check the signature itself with the returned public key.
         Assert.True(ApprovalRules.Verify(Convert.FromBase64String(result.DevicePublicKey), result.SignedPayload, result.Signature));
         Assert.Contains($"id={id}", result.SignedPayload);
@@ -238,6 +240,12 @@ public sealed class LoginApprovalTests : IDisposable
         // Another key of the same user that didn't sign can't be named instead.
         var ok = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{id}/approve", device.Bearer,
             new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
+
+        // The service learns the approval came from its own app's button, not a QR scan.
+        var paid = await (await _client.SendAsync(AsService(HttpMethod.Get, $"/v1/login-requests/{id}")))
+            .Content.ReadFromJsonAsync<LoginRequestState>();
+        Assert.Equal("app", paid!.Channel);
+        Assert.Equal("app", paid.Result!.Channel);
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         var again = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{id}/approve", device.Bearer,
             new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));

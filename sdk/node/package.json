@@ -1,0 +1,12 @@
+{
+  "name": "@authic/login-server",
+  "version": "1.0.0",
+  "description": "Server-side helper for \"Log in with AUTHENTIC\" (create login requests, poll, verify the device signature).",
+  "type": "module",
+  "main": "authentic-login.js",
+  "types": "authentic-login.d.ts",
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": { "test": "node --test test/*.test.js" }
+}

@@ -3,6 +3,8 @@
 Base URL (production, once deployed): `https://api.authic.org`. **Not deployed yet.**
 Machine-readable spec: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json), also served live at `/openapi/v1.json`.
 
+**Log in with AUTHENTIC** (services, login requests, device keys): see [`docs/LOGIN_WITH_AUTHENTIC.md`](docs/LOGIN_WITH_AUTHENTIC.md).
+
 All requests and responses are JSON. Errors are RFC 9457 problem details with a stable `code`:
 
 ```json

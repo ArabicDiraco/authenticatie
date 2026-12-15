@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>AUTHENTIC login</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#F5F6F8;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Arial,sans-serif;color:#171717;display:flex;align-items:center;justify-content:center;padding:24px}
+  main{background:#fff;border:1px solid #E9EBEF;border-radius:16px;padding:28px 24px;max-width:380px;width:100%;text-align:center}
+  .wm{font-weight:800;letter-spacing:2px;font-size:20px;color:#112E40}.wm b{color:#00C985}
+  h1{font-size:21px;margin:22px 0 8px}p{color:#858B95;font-size:14px;line-height:1.5;margin:8px 0}
+  .code{font-size:30px;font-weight:700;letter-spacing:3px;color:#112E40;margin:14px 0;font-variant-numeric:tabular-nums}
+  a.btn{display:flex;align-items:center;justify-content:center;height:50px;border-radius:10px;background:#112E40;color:#fff;font-weight:600;text-decoration:none;margin-top:18px}
+  .warn{color:#D92D4A}
+</style>
+</head>
+<body>
+<main>
+  <div class="wm">AUTHENT<b>I</b>C</div>
+  <div id="ok" hidden>
+    <h1>Continue in the AUTHENTIC app</h1>
+    <p>A service asked you to log in or approve something with AUTHENTIC. Check that the app shows this code:</p>
+    <div class="code" id="code"></div>
+    <a class="btn" id="open" href="#">Open AUTHENTIC</a>
+    <p>Don't have the app yet? Install AUTHENTIC on your iPhone, then scan the QR code again from inside the app.</p>
+    <p>Only approve if you started this yourself.</p>
+  </div>
+  <div id="bad" hidden>
+    <h1>This link isn't valid</h1>
+    <p class="warn">It may be incomplete or changed. Start again on the website or app you were using.</p>
+  </div>
+</main>
+<script>
+// Hands an AUTHENTIC login link (https://id.authic.org/{hash}/{id}/{token}/{code}) to the app as
+// authentic://login/... No data is sent anywhere: this page has no network access (see CSP).
+(async function () {
+  var parts = location.pathname.split('/').filter(Boolean);
+  var valid = parts.length === 4 &&
+    /^[A-Za-z0-9_-]{16}$/.test(parts[0]) &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(parts[1]) &&
+    /^[A-Za-z0-9_-]{32,64}$/.test(parts[2]) &&
+    /^[A-Z0-9]{6}$/.test(parts[3]);
+  if (valid && window.crypto && crypto.subtle) {
+    // Same integrity hash as the app and server: base64url(SHA-256("id:token:code")), first 16 chars.
+    var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts[1] + ':' + parts[2] + ':' + parts[3]));
+    var b64 = btoa(String.fromCharCode.apply(null, new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    valid = b64.slice(0, 16) === parts[0];
+  }
+  if (!valid) { document.getElementById('bad').hidden = false; return; }
+  var app = 'authentic://login/' + parts.join('/');
+  document.getElementById('code').textContent = parts[3].slice(0, 3) + '-' + parts[3].slice(3);
+  document.getElementById('open').href = app;
+  document.getElementById('ok').hidden = false;
+  // Try to open the app straight away (on iPhone with AUTHENTIC installed).
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) location.href = app;
+})();
+</script>
+</body>
+</html>

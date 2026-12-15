@@ -1,0 +1,98 @@
+# Log in with AUTHENTIC: integration guide
+
+For services such as **auth.diraco.com** (website) and the **Diro** mobile bank app. AUTHENTIC
+confirms the user on their iPhone with Face ID. The approval is signed by a key in the iPhone's Secure
+Enclave, and your server can check that signature itself.
+
+## The two ways in, and how you tell them apart
+
+| `channel` | Where the user starts | What they do | What you get back |
+|---|---|---|---|
+| `qr` | a web page (auth.diraco.com) | scans the QR code **with the AUTHENTIC app** | `state.channel = "qr"`, `result.channel = "qr"` |
+| `app` | your mobile app (Diro) | taps **Log in with AUTHENTIC**, which opens AUTHENTIC; AUTHENTIC returns to your app | `state.channel = "app"`, `result.channel = "app"` |
+
+`result.authenticator` is always `"AUTHENTIC"`. Together with `channel` you know exactly how the user logged in:
+AUTHENTIC via the web QR, or AUTHENTIC via the Diro app button. Your own non-AUTHENTIC Diro logins
+(password, bank app login) are outside this API. Record them in your own session as e.g. `method = "diro-app"`.
+
+## The link
+
+```
+https://id.authic.org/{hash}/{id}/{token}/{code}        (in the QR, and the web fallback)
+authentic://login/{hash}/{id}/{token}/{code}            (appLink, opened by your app)
+```
+
+| Part | Meaning |
+|---|---|
+| `hash` | 16 chars: base64url(SHA-256("{id}:{token}:{code}")), integrity check |
+| `id` | login request id (UUID, lower case) |
+| `token` | 256-bit one-time scan token; whoever scans first claims the request |
+| `code` | 6-character serial code, shown as `K7Q-4M2` on your page **and** in the app, so the user can compare them |
+
+A request lives for **2 minutes** and can be approved once.
+
+## Server API (client credentials: HTTP Basic `client_id:client_secret`)
+
+Base URL `https://api.authic.org` (development: `http://localhost:5080`).
+
+- `POST /v1/login-requests` with `{ channel: "qr"|"app", returnUrl?, requester?: {ip, userAgent, location}, transaction?: {amount, currency, recipient} }`
+  returns `201 { id, link, appLink, code, displayCode, expiresAt, qrSvg }`.
+  - `returnUrl` must be registered exactly. AUTHENTIC adds `?authentic_request={id}&authentic_status=approved|rejected`
+    when it sends the user back. Treat that as a hint only.
+  - `transaction` turns it into a **payment approval**. The app shows the amount and recipient, and the signature covers them.
+- `GET /v1/login-requests/{id}` returns `{ id, status, channel, expiresAt, result }`, with status `pending | claimed | approved | rejected | expired`.
+  `result` (only when approved) has `{ subject, email, approvedAt, authenticator, channel, deviceName, signedPayload, signature, devicePublicKey }`.
+
+`subject` is the stable user id **for your service** (pairwise: another service sees a different value).
+
+### Always verify before you create a session
+
+`sdk/node` → `authentic.verifyApproval(state, { id, transaction })` checks all of the following:
+1. `status === "approved"`, and it's the request you created,
+2. `signedPayload` names that request, **your** client id, `decision=approve`, and for payments
+   exactly `amount currency to recipient` as you sent it (amount with 2 decimals),
+3. the ECDSA P-256 / SHA-256 DER `signature` over `signedPayload` verifies with `devicePublicKey`.
+
+Signed text format (one line per field, `\n` separated):
+```
+AUTHENTIC-APPROVAL-v1
+id=<id>
+client=<client id>
+code=<code>
+challenge=<challenge>
+transaction=<125.50 EUR to NL91 … | none>
+decision=approve
+```
+
+### Bind the request to the browser or app that started it
+
+Keep the request id on the server, tied to the visitor through an HttpOnly cookie or your app session. **Never** finish a
+login because a browser presents a request id. See `sdk/node/example/server.js`.
+
+## What's in `sdk/`
+
+| Folder | For | Tested here |
+|---|---|---|
+| `sdk/node` | auth.diraco.com backend: create / poll / verify | yes: 4 offline tests + 3 end-to-end tests against the real API |
+| `sdk/node/example/server.js` | complete reference backend + demo page | yes: browser test with Chromium, QR decoded from the page |
+| `sdk/web/authentic-login.js` | button + QR + code + countdown for the web page | yes: same browser test |
+| `sdk/swift/AuthenticLogin` | Swift package with `AuthenticLoginButton` for the Diro iOS app | syntax-checked only; no Xcode here |
+| `sdk/id-authic-org` | fallback page for camera-app scans | yes: hash check, tamper case |
+
+## Registering a service
+
+Add it to `Approvals:Clients` in the API configuration: `Id`, `Name` (shown in the app), `Domain` (logo), `SecretSha256`
+(SHA-256 hex of a random secret; the secret itself goes only to the service), and exact `ReturnUrls`.
+Development has `diraco-dev` / `dev-only-diraco-secret` with `diro://authentic/return` and
+`http://localhost:5173/authentic/return`. Production clients need new secrets, created by the owner.
+
+## Try it locally
+
+```
+# 1. API (Development) on :5080, see server/README
+# 2. Demo website
+AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_CLIENT_ID=diraco-dev AUTHENTIC_CLIENT_SECRET=dev-only-diraco-secret \
+  node sdk/node/example/server.js           # http://localhost:5173
+# 3. Tests
+cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api log> npm test
+```

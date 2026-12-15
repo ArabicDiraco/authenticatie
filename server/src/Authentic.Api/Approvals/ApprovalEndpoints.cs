@@ -17,9 +17,11 @@ public sealed record TransactionInfo(decimal? Amount, string? Currency, string? 
 public sealed record CreateLoginRequestBody(string? Channel, string? ReturnUrl, RequesterInfo? Requester, TransactionInfo? Transaction);
 public sealed record CreatedLoginRequest(Guid Id, string Link, string AppLink, string Code, string DisplayCode,
     DateTimeOffset ExpiresAt, string QrSvg);
+/// <param name="Channel">How the user got to the approval: "qr" (scanned the QR code on a web page with
+/// the AUTHENTIC app) or "app" (tapped "Log in with AUTHENTIC" inside a mobile app, such as Diro).</param>
 public sealed record LoginResult(string Subject, string? Email, DateTimeOffset ApprovedAt, string Authenticator,
-    string DeviceName, string SignedPayload, string Signature, string DevicePublicKey);
-public sealed record LoginRequestState(Guid Id, string Status, DateTimeOffset ExpiresAt, LoginResult? Result);
+    string Channel, string DeviceName, string SignedPayload, string Signature, string DevicePublicKey);
+public sealed record LoginRequestState(Guid Id, string Status, string Channel, DateTimeOffset ExpiresAt, LoginResult? Result);
 
 // App side
 public sealed record ClaimBody(string? Token);
@@ -173,10 +175,10 @@ public static class ApprovalEndpoints
                 .Select(e => e.EmailNormalized).FirstOrDefaultAsync(ct);
             var key = await db.DeviceKeys.AsNoTracking().FirstAsync(k => k.Id == keyId, ct);
             result = new LoginResult(ApprovalRules.PairwiseSubject(keys.OtpPepper, client.Id, userId), email,
-                request.DecidedAt!.Value, "AUTHENTIC", key.Name, ApprovalRules.Payload(request, "approve"),
+                request.DecidedAt!.Value, "AUTHENTIC", request.Channel, key.Name, ApprovalRules.Payload(request, "approve"),
                 request.Signature!, Convert.ToBase64String(key.PublicKey));
         }
-        return Results.Ok(new LoginRequestState(request.Id, status, request.ExpiresAt, result));
+        return Results.Ok(new LoginRequestState(request.Id, status, request.Channel, request.ExpiresAt, result));
     }
 
     private static string EffectiveStatus(LoginRequest r, DateTimeOffset now) =>

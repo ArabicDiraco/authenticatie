@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+
+## 2026-12-15 — Autonomous session 3 (overnight)
+
+- **Login with AUTHENTIC** finished end to end. Server: `channel` ("qr"/"app") in state and result, so a service knows whether the user scanned a web QR or used its app's button. 81 backend tests pass.
+- **iOS:** approval flow wired (QR scan, `authentic://login/...` deep link, Face ID signature), return to the calling app with `authentic_request`/`authentic_status`, scan button on Home, logo.dev logos, explicit launch screen and edge-to-edge background against the black-band issue. Syntax-checked only.
+- **SDKs:** `sdk/node` (7/7 tests incl. 2 e2e against the real API), web widget tested in Chromium (QR decoded from the page, approval, session shows channel; a second browser can't hijack the request), Swift package (syntax only), id.authic.org fallback page (tested).
+- **Brand:** logo pack in four colours, new app icon (no SF Symbols, not the official symbol), six 1320×2868 App Store screenshot mockups.
+
 ## 2026-12-15 — 1:1 copy of the three design sheets
 
 - Owner asked to keep the style of IMG_0840/0841/0842 1:1. Layouts copied screen by screen; data stays real. Where the design shows things that don't exist, the same layout says so instead of faking it: selfie & face match ("Not available yet", camera not opened), FIDO2 keys / push alerts ("Not available yet"), no phone number, no "member since", no certificate download, no "Level 2" or fixed "98%". The design's 6-box passcode on the lock screen is omitted (AUTHENTIC has no passcode of its own; the system sheet falls back to the device passcode).
