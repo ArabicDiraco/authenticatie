@@ -28,6 +28,11 @@ final class AccountStore {
         persist()
     }
 
+    func delete(id: Account.ID) {
+        accounts.removeAll { $0.id == id }
+        persist()
+    }
+
     func move(from source: IndexSet, to destination: Int) {
         accounts.move(fromOffsets: source, toOffset: destination)
         persist()

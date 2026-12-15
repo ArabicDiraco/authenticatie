@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var showingManualEntry = false
     @State private var showingSettings = false
     @State private var copiedMessage: String?
+    @State private var selectedAccount: Account?
 
     var body: some View {
         NavigationStack {
@@ -45,6 +46,9 @@ struct ContentView: View {
                     store.add(account)
                 }
             }
+            .sheet(item: $selectedAccount) { account in
+                AccountDetailView(account: account)
+            }
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
             }
@@ -67,17 +71,21 @@ struct ContentView: View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             List {
                 ForEach(store.accounts) { account in
-                    Button {
-                        copy(account.code(at: timeline.date), for: account)
-                    } label: {
-                        AccountRow(account: account, date: timeline.date)
-                    }
-                    .buttonStyle(.plain)
+                    AccountCard(
+                        account: account,
+                        date: timeline.date,
+                        onCopy: { copy(account.code(at: timeline.date), for: account) },
+                        onOpen: { selectedAccount = account }
+                    )
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                 }
                 .onDelete(perform: store.delete)
                 .onMove(perform: store.move)
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
     }
 
