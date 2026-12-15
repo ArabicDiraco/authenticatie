@@ -104,3 +104,22 @@ Haptics: a light impact on button press, selection feedback on checkboxes and co
 - **Sign-in and content screens:** `Brand.background` with white surfaces and green primary actions.
 - **Status:** green means verified and secure, indigo is navigation and brand, neutral means inactive, red only for genuine warnings.
 - Avoid extra gradients, random accent colours and heavy glass effects.
+
+## Diro style (December 2026)
+
+AUTHENTIC now follows the look of the Diro banking app (Arabic Diraco), sampled from its screens:
+
+| Token | Light | Use |
+|---|---|---|
+| `Brand.navy` / `primary` | `#0E2A3F` | Primary capsule buttons, icons |
+| `Brand.diroBlue` / `interactive` | `#2B57A0` | Active tab, links, "See all", progress |
+| `Brand.card` | `#F4F5F7` | Borderless content cards on a white page |
+| `Brand.highlight` / `highlightText` | `#EAF0F9` / `#2B57A0` | The one card that matters most (identity status on Home) |
+| `Brand.tonal` / `onTonal` | `#CAE3FD` / `#0E2A3F` | Secondary capsule buttons (`PillButton(.secondary)`) |
+| `Brand.heroGradient` | `#2D69B4 → #5F92CC → #B4D3EF` | Home header |
+
+- Buttons are capsules, 52 pt high. Outline buttons are white with a `#D5DADD` border.
+- Pages are white; cards are light grey with no border or shadow.
+- Pushed screens use a large left-aligned title with a back link (iOS 26: subtitle under the title; iOS 17–18 keep the compact title).
+- Home: blue gradient header with greeting, the security score in the place of Diro's balance, "Scan QR" (navy) and "Add account" (light blue) capsules, then a white rounded sheet with round quick actions.
+- The AUTHENTIC wordmark, green verified seal and app icon are unchanged. Diro's own logo is not used inside AUTHENTIC.

@@ -49,3 +49,9 @@ Updated 2026-12-15. Reference: OWASP MASVS L2 + R (see `docs/OPEN_SOURCE_EVALUAT
 - Web SDK: QR rendered as `<img>` (SVG can't run script), request bound to the browser by HttpOnly cookie, client secret only on the server.
 - logo.dev: only the publishable key is in the app; logo.dev sees service domains (disclosed, switch to turn off). **The secret key shared in chat must be rotated by the owner.**
 - Approval sheet never appears over the lock screen.
+
+## Session 4: bank-grade hardening
+
+See `docs/BANK_GRADE_SECURITY.md` for the full PSD2 / MASVS / DORA mapping. Fixed this session: an approval key used
+to outlive its device. A phone removed in Trusted Devices could still approve. Keys are now bound to the session
+and switched off with it, and new devices wait 24 h before approving payments.

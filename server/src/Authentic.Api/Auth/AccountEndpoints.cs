@@ -21,7 +21,9 @@ public static class AccountEndpoints
     /// <summary>Audit actions a user sees in their own log. Internal events stay internal.</summary>
     public static readonly string[] UserVisibleActions =
         ["session.created", "session.logout", "session.revoked", "security.refresh_token_reuse", "auth.blocked_user_attempt",
-         "login.approved", "login.rejected", "device_key.registered", "device_key.revoked"];
+         "login.approved", "login.rejected", "device_key.registered", "device_key.revoked",
+         "profile.updated", "consent.changed", "data.exported", "deletion.requested", "deletion.cancelled",
+         "sessions.revoked_all"];
 
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {
@@ -63,6 +65,7 @@ public static class AccountEndpoints
 
         await db.RefreshTokens.Where(t => t.SessionId == id && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await Approvals.ApprovalEndpoints.RevokeKeysOfSessionAsync(db, id, Approvals.DeviceKeyRevocation.SessionRevoked, now, ct);
         await audit.AppendAsync("session.revoked", userId, currentId, http.Connection.RemoteIpAddress?.ToString(),
             new { revokedSessionId = id }, ct);
         await tx.CommitAsync(ct);

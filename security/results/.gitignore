@@ -1,0 +1,4 @@
+# Raw scanner output stays local (may contain evidence). Only reviewed summaries are committed.
+*
+!.gitignore
+!SUMMARY-*.md

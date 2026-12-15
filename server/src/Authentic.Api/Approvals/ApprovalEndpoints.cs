@@ -32,7 +32,9 @@ public sealed record LoginRequestDetails(string Id, string ClientId, string Clie
     string? ReturnUrl, string Status);
 public sealed record DecisionBody(Guid? DeviceKeyId, string? Signature);
 public sealed record RegisterDeviceKeyBody(string? PublicKey, string? Name, string? Signature);
-public sealed record DeviceKeyResponse(Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt);
+/// <param name="PaymentsAllowedFrom">When this device may start approving payments (new-device delay).</param>
+public sealed record DeviceKeyResponse(Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset? LastUsedAt,
+    DateTimeOffset PaymentsAllowedFrom, bool ThisSession);
 
 /// <summary>
 /// "Log in with AUTHENTIC" and payment approvals.
@@ -53,11 +55,11 @@ public static class ApprovalEndpoints
 
         var user = app.MapGroup("/v1/login-requests/{id:guid}").RequireAuthorization().WithTags("Login with AUTHENTIC (app)");
         user.MapPost("/claim", Claim).Produces<LoginRequestDetails>().ProducesProblem(404).ProducesProblem(409).ProducesProblem(410);
-        user.MapPost("/approve", Approve).Produces<LoginRequestDetails>().ProducesProblem(400).ProducesProblem(409).ProducesProblem(410);
+        user.MapPost("/approve", Approve).Produces<LoginRequestDetails>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(409).ProducesProblem(410);
         user.MapPost("/reject", Reject).Produces<LoginRequestDetails>().ProducesProblem(409).ProducesProblem(410);
 
         var keys = app.MapGroup("/v1/device-keys").RequireAuthorization().WithTags("Login with AUTHENTIC (app)");
-        keys.MapPost("/", RegisterKey).Produces<DeviceKeyResponse>(201).ProducesProblem(400).ProducesProblem(409);
+        keys.MapPost("/", RegisterKey).Produces<DeviceKeyResponse>(201).Produces<DeviceKeyResponse>(200).ProducesProblem(400).ProducesProblem(409);
         keys.MapGet("/", ListKeys).Produces<DeviceKeyResponse[]>();
         keys.MapDelete("/{keyId:guid}", RevokeKey).Produces(204).ProducesProblem(404);
     }
@@ -256,11 +258,23 @@ public static class ApprovalEndpoints
         if (decision == "approve" || body.DeviceKeyId is not null)
         {
             // Approval always needs the Secure Enclave signature; a rejection may come without one.
-            key = await db.DeviceKeys.FirstOrDefaultAsync(k => k.Id == body.DeviceKeyId && k.UserId == userId && k.RevokedAt == null, ct);
+            // The key must belong to THIS sign-in session: a removed or signed-out device can't approve.
+            key = await db.DeviceKeys.FirstOrDefaultAsync(k => k.Id == body.DeviceKeyId && k.UserId == userId
+                && k.SessionId == sessionId && k.RevokedAt == null, ct);
             if (key is null)
                 return Problems.Of(400, "unknown_device_key", "This device isn't registered for approvals.");
             if (body.Signature is null || !ApprovalRules.Verify(key.PublicKey, ApprovalRules.Payload(request, decision), body.Signature))
                 return Problems.Of(400, "invalid_signature", "The approval signature doesn't match this request.");
+            var paymentsFrom = key.TrustedSince + o.NewDevicePaymentDelay;
+            if (decision == "approve" && request.Amount is not null && now < paymentsFrom)
+            {
+                // Nothing changes except the audit trail; the request stays open so the user can still reject.
+                await audit.AppendAsync("security.new_device_payment_blocked", userId, sessionId, http.Connection.RemoteIpAddress?.ToString(),
+                    new { requestId = request.Id, clientId = request.ClientId, deviceKeyId = key.Id, paymentsFrom }, ct);
+                await tx.CommitAsync(ct);
+                return Problems.Of(403, "device_too_new",
+                    $"For your safety, payments can't be approved from a newly added device until {paymentsFrom:yyyy-MM-dd HH:mm} UTC. Logins work right away.");
+            }
             key.LastUsedAt = now;
         }
 
@@ -332,31 +346,70 @@ public static class ApprovalEndpoints
         var name = string.IsNullOrWhiteSpace(body.Name) ? "iPhone" : body.Name.Trim();
         if (!ApprovalRules.IsPlainText(name, 64)) return Problems.Of(400, "invalid_name", "Name must be short plain text.");
 
+        var now = time.GetUtcNow();
+        var delay = options.Value.NewDevicePaymentDelay;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var existing = await db.DeviceKeys.FirstOrDefaultAsync(k => k.PublicKey == publicKey, ct);
+        if (existing is not null && existing.UserId != userId)
+            return Problems.Of(409, "device_key_exists", "This key belongs to another account. Create a new one.");
+
+        // One approval key per session: a previous key of this session steps aside.
+        await db.DeviceKeys.Where(k => k.SessionId == sessionId && k.RevokedAt == null && k.PublicKey != publicKey)
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.RevokedAt, now).SetProperty(k => k.RevokeReason, DeviceKeyRevocation.Replaced), ct);
+
+        if (existing is not null)
+        {
+            // Same Secure Enclave key, same user (e.g. signed in again on the same iPhone): bind it to
+            // this session. It keeps its trust only after a normal logout.
+            var keepsTrust = existing.RevokedAt is null || DeviceKeyRevocation.KeepsTrust(existing.RevokeReason);
+            existing.SessionId = sessionId;
+            existing.RevokedAt = null;
+            existing.RevokeReason = null;
+            existing.Name = name;
+            if (!keepsTrust) existing.TrustedSince = now;
+            await db.SaveChangesAsync(ct);
+            await audit.AppendAsync("device_key.rebound", userId, sessionId, http.Connection.RemoteIpAddress?.ToString(),
+                new { deviceKeyId = existing.Id, name, keptTrust = keepsTrust }, ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(Response(existing, delay, sessionId));
+        }
+
         var active = await db.DeviceKeys.CountAsync(k => k.UserId == userId && k.RevokedAt == null, ct);
         if (active >= options.Value.MaxDeviceKeysPerUser)
             return Problems.Of(409, "too_many_device_keys", "Remove an old device before adding another.");
-        if (await db.DeviceKeys.AnyAsync(k => k.PublicKey == publicKey, ct))
-            return Problems.Of(409, "device_key_exists", "This key is already registered.");
 
-        var key = new DeviceKey { Id = Guid.NewGuid(), UserId = userId, PublicKey = publicKey, Name = name, CreatedAt = time.GetUtcNow() };
+        var key = new DeviceKey
+        {
+            Id = Guid.NewGuid(), UserId = userId, PublicKey = publicKey, Name = name, CreatedAt = now,
+            TrustedSince = now, SessionId = sessionId,
+        };
         db.DeviceKeys.Add(key);
         await db.SaveChangesAsync(ct);
         await audit.AppendAsync("device_key.registered", userId, sessionId, http.Connection.RemoteIpAddress?.ToString(),
             new { deviceKeyId = key.Id, name }, ct);
         await tx.CommitAsync(ct);
-        return Results.Created($"/v1/device-keys/{key.Id}", new DeviceKeyResponse(key.Id, key.Name, key.CreatedAt, null));
+        return Results.Created($"/v1/device-keys/{key.Id}", Response(key, delay, sessionId));
     }
 
+    private static DeviceKeyResponse Response(DeviceKey k, TimeSpan delay, Guid sessionId) =>
+        new(k.Id, k.Name, k.CreatedAt, k.LastUsedAt, k.TrustedSince + delay, k.SessionId == sessionId);
+
     // GET /v1/device-keys
-    private static async Task<IResult> ListKeys(ClaimsPrincipal principal, AuthenticDbContext db, CancellationToken ct)
+    private static async Task<IResult> ListKeys(ClaimsPrincipal principal, AuthenticDbContext db, IOptions<ApprovalOptions> options,
+        CancellationToken ct)
     {
-        if (!AuthEndpoints.TryGetIds(principal, out var userId, out _))
+        if (!AuthEndpoints.TryGetIds(principal, out var userId, out var sessionId))
             return Problems.Of(401, "invalid_token", "Please sign in again.");
-        var keys = await db.DeviceKeys.Where(k => k.UserId == userId && k.RevokedAt == null).OrderBy(k => k.CreatedAt)
-            .Select(k => new DeviceKeyResponse(k.Id, k.Name, k.CreatedAt, k.LastUsedAt)).ToListAsync(ct);
-        return Results.Ok(keys);
+        var keys = await db.DeviceKeys.AsNoTracking().Where(k => k.UserId == userId && k.RevokedAt == null)
+            .OrderBy(k => k.CreatedAt).ToListAsync(ct);
+        return Results.Ok(keys.Select(k => Response(k, options.Value.NewDevicePaymentDelay, sessionId)));
     }
+
+    /// <summary>Switches off the approval keys of a session that ended. Call inside the caller's transaction.</summary>
+    public static Task<int> RevokeKeysOfSessionAsync(AuthenticDbContext db, Guid sessionId, string reason, DateTimeOffset now,
+        CancellationToken ct) =>
+        db.DeviceKeys.Where(k => k.SessionId == sessionId && k.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.RevokedAt, now).SetProperty(k => k.RevokeReason, reason), ct);
 
     // DELETE /v1/device-keys/{keyId}
     private static async Task<IResult> RevokeKey(Guid keyId, ClaimsPrincipal principal, HttpContext http, AuthenticDbContext db,
@@ -367,7 +420,7 @@ public static class ApprovalEndpoints
         var now = time.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var revoked = await db.DeviceKeys.Where(k => k.Id == keyId && k.UserId == userId && k.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(k => k.RevokedAt, now), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(k => k.RevokedAt, now).SetProperty(k => k.RevokeReason, DeviceKeyRevocation.Removed), ct);
         if (revoked == 0) return Problems.Of(404, "device_key_not_found", "No such device key.");
         await audit.AppendAsync("device_key.revoked", userId, sessionId, http.Connection.RemoteIpAddress?.ToString(),
             new { deviceKeyId = keyId }, ct);

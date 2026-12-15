@@ -5,3 +5,4 @@ DerivedData/
 xcuserdata/
 *.xcscmblueprint
 .DS_Store
+docs/preview/.logo-cache.json

@@ -23,6 +23,13 @@ public sealed class ApprovalOptions
 
     public int MaxDeviceKeysPerUser { get; set; } = 10;
 
+    /// <summary>
+    /// A newly added iPhone can approve logins at once, but payments only after this delay
+    /// (account-takeover protection, as banks do for new devices). Logging out and back in on the
+    /// same iPhone keeps its trust: the same Secure Enclave key proves it is the same device.
+    /// </summary>
+    public TimeSpan NewDevicePaymentDelay { get; set; } = TimeSpan.FromHours(24);
+
     public List<RelyingPartyOptions> Clients { get; set; } = [];
 }
 
@@ -51,6 +58,30 @@ public sealed class DeviceKey
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastUsedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
+
+    /// <summary>The sign-in session the key works in. Approvals from any other session are refused,
+    /// and ending the session (logout, "remove device", token theft) switches the key off.</summary>
+    public Guid? SessionId { get; set; }
+
+    /// <summary>logout | session_revoked | refresh_token_reuse | removed | replaced | migration</summary>
+    public string? RevokeReason { get; set; }
+
+    /// <summary>Since when this physical device counts as known; payments wait for
+    /// <see cref="ApprovalOptions.NewDevicePaymentDelay"/> after this.</summary>
+    public DateTimeOffset TrustedSince { get; set; }
+}
+
+public static class DeviceKeyRevocation
+{
+    public const string Logout = "logout";
+    public const string SessionRevoked = "session_revoked";
+    public const string RefreshTokenReuse = "refresh_token_reuse";
+    public const string Removed = "removed";
+    public const string Replaced = "replaced";
+
+    /// <summary>Re-registering the same Secure Enclave key keeps its trust only after a normal logout
+    /// or when it simply moves to a new session of the same user. Any security-driven end resets it.</summary>
+    public static bool KeepsTrust(string? reason) => reason is null or Logout or Replaced;
 }
 
 /// <summary>

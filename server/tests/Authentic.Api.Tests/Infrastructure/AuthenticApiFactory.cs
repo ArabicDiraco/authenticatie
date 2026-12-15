@@ -40,6 +40,8 @@ public sealed class AuthenticApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Authentic", ConnectionString);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Email:Provider", "Log");
+        // Tests run account deletion explicitly, with the fake clock.
+        builder.UseSetting("UserData:RunDeletionWorker", "false");
         // Two test services ("relying parties"). Only hashes of their secrets are configured, as in production.
         builder.UseSetting("Approvals:Clients:0:Id", "diraco-web");
         builder.UseSetting("Approvals:Clients:0:Name", "Arabic Diraco");
@@ -75,7 +77,20 @@ public sealed class AuthenticApiFactory : WebApplicationFactory<Program>
         using var connection = new NpgsqlConnection($"{ServerConnectionString};Database=postgres");
         connection.Open();
         using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)", connection);
-        command.ExecuteNonQuery();
+        // A non-superuser test role can't end PostgreSQL's own background workers (autovacuum) on the
+        // database; they finish within moments, so retry instead of failing an otherwise green test.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                command.ExecuteNonQuery();
+                return;
+            }
+            catch (PostgresException e) when (e.SqlState is "42501" or "55006" && attempt < 10)
+            {
+                Thread.Sleep(200);
+            }
+        }
     }
 }
 

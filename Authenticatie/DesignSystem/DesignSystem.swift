@@ -6,12 +6,16 @@ import UIKit
 
 // MARK: - Colour
 //
-// Minimal fintech palette (white, near-black text, navy actions, one green for "secure").
-// Dark mode is its own neutral near-black palette: no full-screen indigo or purple anywhere.
+// Matches the Diro banking app of Arabic Diraco (sampled from its screens): white screens with
+// light-grey borderless cards, navy capsule buttons, Diro blue for accents and the active tab,
+// a blue gradient header on Home, light-blue secondary buttons and highlight cards.
+// One green is reserved for "secure / verified".
 
 enum Brand {
     // Fixed reference values
-    static let navy = Color(hex: 0x112E40)
+    static let navy = Color(hex: 0x0E2A3F)
+    /// Diro blue: active tab, links, highlight text, progress bars.
+    static let diroBlue = Color(hex: 0x2B57A0)
     /// Brand accent (Deep Indigo). Used sparingly: links, selection, focus.
     static let deepIndigo = Color(hex: 0x271F70)
     static let green = Color(hex: 0x00C985)
@@ -21,22 +25,33 @@ enum Brand {
 
     /// Screen background of full-screen flows (sign-in, identity flow).
     static let background = Color(light: 0xFFFFFF, dark: 0x0B0D10)
-    /// Light grey page behind white cards: Home, Authenticator, Profile and every settings screen.
-    static let groupedBackground = Color(light: 0xF5F6F8, dark: 0x0B0D10)
-    /// Cards and input fields. Cards on white get a hairline border instead of a heavy shadow.
+    /// Page behind cards. White, as in Diro: the cards are grey, not the page.
+    static let groupedBackground = Color(light: 0xFFFFFF, dark: 0x0B0D10)
+    /// Input fields, logo tiles, outline buttons.
     static let surface = Color(light: 0xFFFFFF, dark: 0x16191D)
+    /// Content cards and grouped lists: light grey, no border (Diro).
+    static let card = Color(light: 0xF4F5F7, dark: 0x17191D)
+    /// Highlight card ("All accounts together"): pale blue with Diro-blue text.
+    static let highlight = Color(light: 0xEAF0F9, dark: 0x13233A)
+    static let highlightText = Color(light: 0x2B57A0, dark: 0x8FB2EE)
+    /// Secondary capsule buttons ("Withdraw"): light blue fill, navy label.
+    static let tonal = Color(light: 0xCAE3FD, dark: 0x1D3554)
+    static let onTonal = Color(light: 0x0E2A3F, dark: 0xDCE8FA)
+    /// Home header gradient, top to bottom.
+    static let heroGradient = [Color(light: 0x2D69B4, dark: 0x173C6E), Color(light: 0x5F92CC, dark: 0x13305A),
+                               Color(light: 0xB4D3EF, dark: 0x0F1E33)]
     /// Secondary fills: search field, icon tiles, empty code boxes, grouped rows.
-    static let surfaceMuted = Color(light: 0xF4F5F7, dark: 0x1F2328)
+    static let surfaceMuted = Color(light: 0xEBEDF0, dark: 0x1F2328)
     static let separator = Color(light: 0xE9EBEF, dark: 0x2A2F35)
     static let textPrimary = Color(light: 0x171717, dark: 0xF4F5F7)
     static let textSecondary = Color(light: 0x858B95, dark: 0x8F96A0)
     /// Primary buttons. Navy on light; a light fill on dark so it keeps its contrast.
-    static let primary = Color(light: 0x112E40, dark: 0xE9EEF2)
-    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x112E40)
-    /// Links, focus rings, selection, toggles.
-    static let interactive = Color(light: 0x271F70, dark: 0xAFA8F5)
+    static let primary = Color(light: 0x0E2A3F, dark: 0xE9EEF2)
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x0E2A3F)
+    /// Links, focus rings, selection, the active tab: Diro blue.
+    static let interactive = Color(light: 0x2B57A0, dark: 0x8FB2EE)
     /// Text and icons drawn on top of `interactive`.
-    static let onInteractive = Color(light: 0xFFFFFF, dark: 0x16123F)
+    static let onInteractive = Color(light: 0xFFFFFF, dark: 0x0E2A3F)
     /// Verified / secure / approved. Only for states that are genuinely true.
     static let success = Color(light: 0x00C985, dark: 0x00C985)
     /// Text on a `success` fill (white on this green fails contrast).
@@ -108,13 +123,14 @@ enum Radius {
     static let checkbox: CGFloat = 6
     static let small: CGFloat = 10
     static let field: CGFloat = 14
-    static let button: CGFloat = 10
+    /// Buttons are capsules (Diro); kept for the few square-ish controls.
+    static let button: CGFloat = 27
     static let card: CGFloat = 14
     static let sheet: CGFloat = 32
 }
 
 enum Size {
-    static let buttonHeight: CGFloat = 54
+    static let buttonHeight: CGFloat = 52
     static let rowIcon: CGFloat = 36
     static let fieldHeight: CGFloat = 56
     static let codeBoxHeight: CGFloat = 60
@@ -139,23 +155,34 @@ extension View {
         shadow(color: token.color, radius: token.radius, y: token.y)
     }
 
-    /// Standard content card: white fill and a hairline border, almost no shadow.
+    /// Standard content card, as in Diro: light-grey fill, no border, no shadow.
     func cardStyle(radius: CGFloat = Radius.card) -> some View {
-        background(Brand.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Brand.separator, lineWidth: 1)
-            )
-            .shadow(.card)
+        background(Brand.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    /// Pale-blue highlight card for the one thing that matters most on a screen.
+    func highlightCardStyle(radius: CGFloat = Radius.card) -> some View {
+        background(Brand.highlight, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
 // MARK: - Navigation header
 
 extension View {
-    /// Centred inline title with a small grey subtitle underneath ("Trusted Devices / Manage your
-    /// authenticated devices"), as on every pushed screen of the design.
+    /// Large left-aligned title with the back link above it ("‹ Payments / Beneficiaries"), as in
+    /// Diro. iOS 26 shows the subtitle under the title; earlier versions keep the compact centred title.
+    @ViewBuilder
     func navigationHeader(_ title: String, subtitle: String? = nil) -> some View {
+        if #available(iOS 26.0, *) {
+            navigationTitle(title)
+                .navigationSubtitle(subtitle ?? "")
+                .navigationBarTitleDisplayMode(.large)
+        } else {
+            compactNavigationHeader(title, subtitle: subtitle)
+        }
+    }
+
+    private func compactNavigationHeader(_ title: String, subtitle: String?) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

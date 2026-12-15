@@ -25,7 +25,7 @@ struct ScannerSheet: View {
                 bottomPanel
             }
             .background(Brand.background.ignoresSafeArea())
-            .navigationHeader("Scan Code", subtitle: "AUTHENTIC sign-in code or two-step setup code")
+            .navigationHeader("Scan Code", subtitle: "AUTHENTIC sign-in, two-step setup or EU wallet code")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -149,8 +149,19 @@ struct ScannerSheet: View {
             }
             return
         }
+        // EU wallet: an issuer's credential offer or a verifier's request to see data.
+        if let link = WalletLink(string: payload) {
+            hasScanned = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(650))
+                router.pendingWallet = link
+            }
+            return
+        }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a two-step verification QR code or an AUTHENTIC login code"
+            errorMessage = "This isn't a two-step verification, AUTHENTIC login or EU wallet code"
             return
         }
         hasScanned = true

@@ -217,6 +217,7 @@ public sealed class LoginApprovalTests : IDisposable
     public async Task Payment_SignatureIsBoundToAmountCurrencyAndRecipient()
     {
         var device = await SignedInDeviceAsync("pay@example.com");
+        await TrustDeviceSinceAsync(device.Id, TimeSpan.FromDays(2)); // an established device
         var created = await CreateAsync(new { channel = "app", returnUrl = "diro://authentic/return",
             transaction = new { amount = 125.50m, currency = "EUR", recipient = "NL91 ABNA 0417 1643 00 · J. Jansen" } });
         var (_, id, token, _) = ParseLink(created.Link);
@@ -237,19 +238,18 @@ public sealed class LoginApprovalTests : IDisposable
             new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "reject")) }));
         Assert.Equal(HttpStatusCode.BadRequest, replay.StatusCode);
 
-        // Another key of the same user that didn't sign can't be named instead.
         var ok = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{id}/approve", device.Bearer,
             new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var again = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{id}/approve", device.Bearer,
+            new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
 
         // The service learns the approval came from its own app's button, not a QR scan.
         var paid = await (await _client.SendAsync(AsService(HttpMethod.Get, $"/v1/login-requests/{id}")))
             .Content.ReadFromJsonAsync<LoginRequestState>();
         Assert.Equal("app", paid!.Channel);
         Assert.Equal("app", paid.Result!.Channel);
-        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
-        var again = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{id}/approve", device.Bearer,
-            new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
-        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
     }
 
     [Theory]
@@ -342,5 +342,155 @@ public sealed class LoginApprovalTests : IDisposable
         Assert.Equal("AUTHENTIC-APPROVAL-v1\nid=6f1c2d3e-0000-4000-8000-000000000001\nclient=diraco-web\ncode=K7Q4M2\n" +
                      "challenge=abc\ntransaction=1250.00 EUR to J. Jansen\ndecision=approve", ApprovalRules.Payload(r, "approve"));
         Assert.Equal("K7Q-4M2", ApprovalRules.DisplayCode("K7Q4M2"));
+    }
+
+    // ---------- Bank-grade device rules ----------
+
+    private async Task TrustDeviceSinceAsync(Guid keyId, TimeSpan ago)
+    {
+        await using var db = _factory.CreateDbContext();
+        var key = await db.DeviceKeys.FindAsync(keyId);
+        key!.TrustedSince = _factory.Time.GetUtcNow() - ago;
+        await db.SaveChangesAsync();
+    }
+
+    private Task<HttpResponseMessage> RegisterAsync(ECDsa key, string bearer)
+    {
+        var publicKey = X963(key);
+        return _client.SendAsync(AsUser(HttpMethod.Post, "/v1/device-keys", bearer, new
+        {
+            publicKey = Convert.ToBase64String(publicKey), name = "iPhone",
+            signature = Sign(key, ApprovalRules.RegistrationPayload(publicKey)),
+        }));
+    }
+
+    private async Task<LoginRequestDetails> ClaimedPaymentAsync(Device device)
+    {
+        var created = await CreateAsync(new { channel = "app", returnUrl = "diro://authentic/return",
+            transaction = new { amount = 950.00m, currency = "EUR", recipient = "NL02 RABO 0123 4567 89 · New payee" } });
+        var (_, id, token, _) = ParseLink(created.Link);
+        return (await (await ClaimAsync(device, id, token)).Content.ReadFromJsonAsync<LoginRequestDetails>())!;
+    }
+
+    private Task<HttpResponseMessage> ApproveAsync(Device device, LoginRequestDetails details) =>
+        _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{details.Id}/approve", device.Bearer,
+            new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
+
+    [Fact]
+    public async Task NewDevice_CanApproveLogins_ButNotPayments_ForTheFirst24Hours()
+    {
+        var device = await SignedInDeviceAsync("fresh@example.com");
+
+        var payment = await ClaimedPaymentAsync(device);
+        var blocked = await ApproveAsync(device, payment);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Equal("device_too_new", await blocked.ProblemCodeAsync());
+        // The payment wasn't approved, and the user can still say no.
+        var state = await (await _client.SendAsync(AsService(HttpMethod.Get, $"/v1/login-requests/{payment.Id}")))
+            .Content.ReadFromJsonAsync<LoginRequestState>();
+        Assert.Equal("claimed", state!.Status);
+        var reject = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{payment.Id}/reject", device.Bearer,
+            new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(payment, "reject")) }));
+        Assert.Equal(HttpStatusCode.OK, reject.StatusCode);
+
+        // A plain login works at once.
+        var login = await CreateAsync();
+        var (_, loginId, loginToken, _) = ParseLink(login.Link);
+        var loginDetails = (await (await ClaimAsync(device, loginId, loginToken)).Content.ReadFromJsonAsync<LoginRequestDetails>())!;
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, loginDetails)).StatusCode);
+
+        // The key list tells the app when payments become possible.
+        var keys = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/device-keys", device.Bearer)))
+            .Content.ReadFromJsonAsync<DeviceKeyResponse[]>();
+        var mine = Assert.Single(keys!);
+        Assert.True(mine.ThisSession);
+        Assert.Equal(_factory.Time.GetUtcNow().AddHours(24), mine.PaymentsAllowedFrom, TimeSpan.FromSeconds(5));
+
+        // After 24 hours the same device can approve payments.
+        await TrustDeviceSinceAsync(device.Id, TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, await ClaimedPaymentAsync(device))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Key_WorksOnlyInItsOwnSession_AndKeepsTrustAfterLogoutOnTheSamePhone()
+    {
+        var device = await SignedInDeviceAsync("relogin@example.com");
+        await TrustDeviceSinceAsync(device.Id, TimeSpan.FromDays(10));
+
+        // Log out, sign in again on the same iPhone: the old key id no longer works in the new session...
+        await _client.SendAsync(AsUser(HttpMethod.Post, "/v1/auth/logout", device.Bearer));
+        var again = await _client.SignInAsync(_factory, "relogin@example.com");
+        var stale = device with { Bearer = again.AccessToken };
+        var login = await CreateAsync();
+        var (_, id, token, _) = ParseLink(login.Link);
+        var details = (await (await ClaimAsync(stale, id, token)).Content.ReadFromJsonAsync<LoginRequestDetails>())!;
+        var refused = await ApproveAsync(stale, details);
+        Assert.Equal("unknown_device_key", await refused.ProblemCodeAsync());
+
+        // ...until the app binds the SAME Secure Enclave key again: same id, trust kept, payments still fine.
+        var rebound = await RegisterAsync(device.Key, again.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, rebound.StatusCode);
+        var key = (await rebound.Content.ReadFromJsonAsync<DeviceKeyResponse>())!;
+        Assert.Equal(device.Id, key.Id);
+        Assert.True(key.PaymentsAllowedFrom < _factory.Time.GetUtcNow());
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(stale, details)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(stale, await ClaimedPaymentAsync(stale))).StatusCode);
+    }
+
+    [Fact]
+    public async Task RemovedDevice_LosesItsKey_AndStartsOverIfItComesBack()
+    {
+        var phone = await SignedInDeviceAsync("lost@example.com");
+        await TrustDeviceSinceAsync(phone.Id, TimeSpan.FromDays(30));
+        var laptopOwner = await _client.SignInAsync(_factory, "lost@example.com");
+
+        // The user removes the lost phone from another device.
+        var me = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/me", phone.Bearer))).Content.ReadFromJsonAsync<JsonElement>();
+        var phoneSession = me.GetProperty("sessionId").GetGuid();
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await _client.SendAsync(AsUser(HttpMethod.Delete, $"/v1/sessions/{phoneSession}", laptopOwner.AccessToken))).StatusCode);
+        var keys = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/device-keys", laptopOwner.AccessToken)))
+            .Content.ReadFromJsonAsync<DeviceKeyResponse[]>();
+        Assert.Empty(keys!);
+
+        // If that phone is signed in again (e.g. found, or by a thief who got in), it is a NEW device for payments.
+        var back = await _client.SignInAsync(_factory, "lost@example.com");
+        var rebound = (await (await RegisterAsync(phone.Key, back.AccessToken)).Content.ReadFromJsonAsync<DeviceKeyResponse>())!;
+        Assert.True(rebound.PaymentsAllowedFrom > _factory.Time.GetUtcNow().AddHours(23));
+        var blocked = await ApproveAsync(phone with { Bearer = back.AccessToken }, await ClaimedPaymentAsync(phone with { Bearer = back.AccessToken }));
+        Assert.Equal("device_too_new", await blocked.ProblemCodeAsync());
+    }
+
+    [Fact]
+    public async Task Key_OfAnotherAccount_CannotBeRegistered_AndOneKeyPerSession()
+    {
+        var ana = await SignedInDeviceAsync("ana2@example.com");
+        var bob = await _client.SignInAsync(_factory, "bob2@example.com");
+        var taken = await RegisterAsync(ana.Key, bob.AccessToken);
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal("device_key_exists", await taken.ProblemCodeAsync());
+
+        // A second key in Ana's session replaces the first one.
+        using var second = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(second, ana.Bearer)).StatusCode);
+        var keys = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/device-keys", ana.Bearer)))
+            .Content.ReadFromJsonAsync<DeviceKeyResponse[]>();
+        Assert.Single(keys!);
+        Assert.NotEqual(ana.Id, keys![0].Id);
+    }
+
+    [Fact]
+    public async Task ActiveKey_CannotBeUsedFromAnotherSessionOfTheSameUser()
+    {
+        // Defence in depth: even while the phone's key is active, a second session (e.g. a stolen
+        // access token on another device) can't approve with it, not even with a valid signature.
+        var phone = await SignedInDeviceAsync("two@example.com");
+        var other = await _client.SignInAsync(_factory, "two@example.com");
+        var intruder = phone with { Bearer = other.AccessToken };
+        var login = await CreateAsync();
+        var (_, id, token, _) = ParseLink(login.Link);
+        var details = (await (await ClaimAsync(intruder, id, token)).Content.ReadFromJsonAsync<LoginRequestDetails>())!;
+        var refused = await ApproveAsync(intruder, details);
+        Assert.Equal("unknown_device_key", await refused.ProblemCodeAsync());
     }
 }

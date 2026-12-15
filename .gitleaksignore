@@ -1,0 +1,5 @@
+# Reviewed 2026-12-15: test fixtures and a development-only hash. Reasons in security/triage.json.
+03ac60116d2b8fd618ff6bfbacad7778f3a65ffa:AuthenticatieTests/LoginApprovalTests.swift:generic-api-key:8
+19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/src/Authentic.Api/appsettings.Development.json:generic-api-key:17
+19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:generic-api-key:30
+19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:generic-api-key:31

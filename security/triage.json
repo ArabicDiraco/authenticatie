@@ -1,0 +1,222 @@
+{
+  "$comment": "Triage decisions for scanner findings, by fingerprint (security/tools/aggregate.py). Every decision needs a reason; review again when the code changes.",
+  "decisions": {
+    "0ff2cd41113af4ce": {
+      "status": "accepted_risk",
+      "reason": "Local development certificate (dotnet dev-certs). Production TLS is assessed separately on the real host.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "cert_chain_of_trust",
+      "location": "localhost/127.0.0.1"
+    },
+    "ae702d44e89b2d2b": {
+      "status": "false_positive",
+      "reason": "Synthetic token in a unit test.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/LoginApprovalTests.swift:8@03ac6011"
+    },
+    "bf960d7ab4ff7fde": {
+      "status": "false_positive",
+      "reason": "SHA-256 hash of the development-only client secret; production rejects development clients.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "server/src/Authentic.Api/appsettings.Development.json:17@19dbd47b"
+    },
+    "ba01d0636fabeb31": {
+      "status": "false_positive",
+      "reason": "Test client secret used only by the integration tests.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:30@19dbd47b"
+    },
+    "3c26586212f21fd7": {
+      "status": "false_positive",
+      "reason": "Test client secret used only by the integration tests.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:31@19dbd47b"
+    },
+    "c4622c749c2e41fc": {
+      "status": "false_positive",
+      "reason": "Published RFC 6238 test vector secret.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "detected-generic-secret",
+      "location": "AuthenticatieTests/OTPTests.swift:63"
+    },
+    "d55bd30487e80c26": {
+      "status": "accepted_risk",
+      "reason": "Local development certificate (dotnet dev-certs). Production TLS is assessed separately on the real host.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "cert_revocation",
+      "location": "localhost/127.0.0.1"
+    },
+    "33890fe64e92d1da": {
+      "status": "false_positive",
+      "reason": "Connection string example with a placeholder password.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "SQLServer",
+      "location": "server/README.md:10"
+    },
+    "44b8afddf16dc20f": {
+      "status": "false_positive",
+      "reason": "DEBUG-only development stand-in; the server generates codes with RandomNumberGenerator.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "insecure-random",
+      "location": "Authenticatie/Auth/DevelopmentEmailAuthService.swift:19"
+    },
+    "3a22f534f9c5a5df": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:24"
+    },
+    "0a9ec5a1915bed17": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:25"
+    },
+    "6e7f5abb4bf2c3fa": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:37"
+    },
+    "7de7ccb131682237": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:40"
+    },
+    "ca84b0f0fa7e0250": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "playwright-setcontent-injection",
+      "location": "brand/tools/make_pack.js:56"
+    },
+    "89ec2697d460fe3e": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:56"
+    },
+    "9f056bd52ff09963": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:90"
+    },
+    "dba2c20b17ebf8a4": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:92"
+    },
+    "ecd48de22aed3abc": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "brand/tools/make_pack.js:94"
+    },
+    "32e28c954474831c": {
+      "status": "false_positive",
+      "reason": "Offline build tool rendering local brand files; no user input.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "playwright-setcontent-injection",
+      "location": "brand/tools/make_pack.js:97"
+    },
+    "9362ecb3e9829655": {
+      "status": "false_positive",
+      "reason": "Example server escapes user data (esc()) before HTML output.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "sdk/node/example/server.js:101"
+    },
+    "20e615bbcbe640e4": {
+      "status": "false_positive",
+      "reason": "Example server escapes user data (esc()) before HTML output.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "html-in-template-string",
+      "location": "sdk/node/example/server.js:40"
+    },
+    "272ab4a1e0171538": {
+      "status": "accepted_risk",
+      "reason": "Local development certificate.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "self-signed-ssl",
+      "location": "127.0.0.1:5443"
+    },
+    "f74a66918f785190": {
+      "status": "false_positive",
+      "reason": "Synthetic token in a unit test.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/LoginApprovalTests.swift:31"
+    },
+    "1875dd016bfbf316": {
+      "status": "false_positive",
+      "reason": "Synthetic token in a unit test.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/LoginApprovalTests.swift:8"
+    },
+    "c1890afec84ab77c": {
+      "status": "false_positive",
+      "reason": "Example server escapes user data (esc()) before HTML output.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "missing-template-string-indicator",
+      "location": "sdk/node/example/server.js:104"
+    },
+    "e27b3cba1917fb7e": {
+      "status": "false_positive",
+      "reason": "Example server escapes user data (esc()) before HTML output.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "missing-template-string-indicator",
+      "location": "sdk/node/example/server.js:40"
+    },
+    "43441a7229d88324": {
+      "status": "false_positive",
+      "reason": "Example server escapes user data (esc()) before HTML output.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "missing-template-string-indicator",
+      "location": "sdk/node/example/server.js:88"
+    },
+    "d7a5c4a91a0b9d74": {
+      "status": "fixed",
+      "reason": "App link now validated to authentic:/https: only (safeAppLink), 2026-12-15.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "js-open-redirect-from-function",
+      "location": "sdk/web/authentic-login.js:130"
+    },
+    "a24161b49f8104c3": {
+      "status": "fixed",
+      "reason": "App link now validated to authentic:/https: only (safeAppLink), 2026-12-15.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "js-open-redirect-from-function",
+      "location": "sdk/web/authentic-login.js:131"
+    },
+    "9e889876f366d87c": {
+      "status": "false_positive",
+      "reason": "SHA-256 hash of the development-only client secret; production rejects development clients.",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "generic-api-key",
+      "location": "server/src/Authentic.Api/appsettings.Development.json:18"
+    },
+    "c2aca2be0c06ef1c": {
+      "status": "accepted_risk",
+      "reason": "Kestrel default CBC suites in TLS 1.2 on the local host. Production TLS terminates at the proxy; restrict to AEAD suites there (NEXT_STEPS.md).",
+      "by": "Claude Code session, 2026-12-15",
+      "rule": "LUCKY13",
+      "location": "localhost/127.0.0.1"
+    }
+  }
+}

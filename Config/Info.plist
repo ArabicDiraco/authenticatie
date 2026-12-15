@@ -15,7 +15,28 @@
 				<string>authentic</string>
 			</array>
 		</dict>
+		<!-- EU Digital Identity Wallet: issuer offers (OpenID4VCI) and verifier requests (OpenID4VP). -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.authic.eudi</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>openid-credential-offer</string>
+				<string>openid4vp</string>
+				<string>eudi-openid4vp</string>
+				<string>mdoc-openid4vp</string>
+				<string>haip-vp</string>
+			</array>
+		</dict>
 	</array>
+	<!-- EU wallet services. Empty = the EU reference TEST services (issuer.eudiw.dev,
+	     wallet-provider.eudiw.dev). Production needs a certified wallet provider: docs/EU_WALLET.md. -->
+	<key>EUDIIssuerURL</key>
+	<string></string>
+	<key>EUDIWalletProviderURL</key>
+	<string></string>
+	<key>EUDIClientId</key>
+	<string></string>
 	<!-- Full-screen launch: a launch screen must exist, otherwise iOS runs the app letterboxed. -->
 	<key>UILaunchScreen</key>
 	<dict>
@@ -25,5 +46,10 @@
 	<!-- logo.dev publishable key (pk_): made for use inside apps and web pages. Never put the secret sk_ key here. -->
 	<key>LogoDevPublishableKey</key>
 	<string>pk_aHOTQAe-T0yRsRMEy1H1qw</string>
+	<key>AUTHENTICPinnedKeys</key>
+	<dict>
+		<!-- api.authic.org: base64 SHA-256 SPKI pins, current key + offline backup key (CERTIFICATES.md).
+		     Empty until the API is hosted; normal TLS applies meanwhile. -->
+	</dict>
 </dict>
 </plist>

@@ -40,6 +40,14 @@ struct SecuritySettingsView: View {
                     RowDivider()
                     SettingsRow(systemImage: "lock.iphone", title: "Code storage",
                                 subtitle: "On this device only, in the iOS Keychain. Never synced.")
+                    RowDivider()
+                    SettingsRow(systemImage: "checkmark.shield", title: "Device integrity",
+                                caption: DeviceIntegrity.isCompromised
+                                    ? CheckCaption(text: "Modified iPhone detected: payments are blocked", state: .failed)
+                                    : CheckCaption(text: "No jailbreak or code injection found", state: .done))
+                    RowDivider()
+                    SettingsRow(systemImage: "clock.badge.checkmark", title: "Payment approvals",
+                                subtitle: "A newly added iPhone can approve logins at once, payments after 24 hours.")
                 }
 
                 GroupedSection("Privacy",

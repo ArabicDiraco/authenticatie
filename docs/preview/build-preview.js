@@ -48,6 +48,7 @@ const status = c => `<div class="status" style="color:${c.text}"><span>9:41</spa
 
 // Extra symbols for the 1:1 design screens
 Object.assign(ic, {
+  wallet: c => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M6 6l9-3 2 3"/><circle cx="16.5" cy="14.5" r="1.2" fill="${c}"/></svg>`,
   lock: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>`,
   bell: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`,
   tri: c => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01" stroke-linecap="round"/></svg>`,
@@ -66,8 +67,8 @@ Object.assign(ic, {
 });
 
 const C = {
-  page: '#F5F6F8', bg: '#FFFFFF', surface: '#FFFFFF', muted: '#F4F5F7', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
-  primary: '#112E40', success: '#00C985', successText: '#00794F', successSoft: '#E5F9F1', danger: '#D92D4A',
+  page: '#FFFFFF', bg: '#FFFFFF', surface: '#FFFFFF', card: '#F4F5F7', muted: '#EBEDF0', sep: '#E9EBEF', text: '#171717', text2: '#858B95',
+  primary: '#0E2A3F', blue: '#2B57A0', tonal: '#CAE3FD', highlight: '#EAF0F9', success: '#00C985', successText: '#00794F', successSoft: '#E5F9F1', danger: '#D92D4A',
   dangerSoft: '#FCEBEE', warning: '#B86E00',
 };
 const c = C;
@@ -75,21 +76,28 @@ const c = C;
 const tabs = active => {
   const items = [['Home', active === 'Home' ? ic.houseFill : ic.house], ['Authenticator', ic.shield], ['Profile', ic.person]];
   return `<div class="fade"></div><div class="glassbar">${items.map(([n, f]) => {
-    const on = n === active, col = on ? c.primary : c.text2;
+    const on = n === active, col = on ? c.blue : c.text2;
     return `<div class="gtab" style="color:${col};${on ? 'background:rgba(0,0,0,.05)' : ''}">${f(col).replace(/width="25" height="25"/, 'width="23" height="23"')}<span>${n}</span></div>`;
   }).join('')}</div>`;
 };
 
 const phone = (label, inner, { tab, page = c.page, dark = false } = {}) =>
-  `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark ? '#fff' : c.text}"></div></div></figure>`;
+  `<figure><figcaption>${label}</figcaption><div class="phone" style="background:${page}">${status(dark ? { text: '#fff' } : c)}<div class="scroll">${inner}</div>${tab ? tabs(tab) : ''}<div class="home" style="background:${dark && tab !== 'Home' ? '#fff' : c.text}"></div></div></figure>`;
 
-const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl">${left === 'x' ? ic.x(c.text) : ic.back(c.text)}</div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
+// Diro-style header: small back link, then a large bold left-aligned title and a grey subtitle.
+const nav = (title, sub, left = 'back') => `<div class="nav">${left ? `<div class="navl"><span class="glassbtn">${left === 'x' ? ic.x(c.text) : ic.back(c.text)}</span></div>` : ''}<div class="navt">${title}</div>${sub ? `<div class="navs">${sub}</div>` : ''}</div>`;
 const cardBox = (inner, pad = '14px 16px', extra = '') => `<div class="card" style="padding:${pad};${extra}">${inner}</div>`;
 const chev = ic.chevron('#B5BAC2');
 const sect = (title, rows) => `<div class="sect">${title}</div>${cardBox(rows.join('<div class="div"></div>'), '0 16px')}`;
 const srow = (icon, title, { cap, capColor = c.successText, value, chevron = false, toggle } = {}) =>
   `<div class="srow">${icon}<div style="flex:1"><div style="font-size:15px">${title}</div>${cap ? `<div class="cap" style="color:${capColor}">${cap}</div>` : ''}</div>${value ? `<span style="color:${c.text2};font-size:12px;white-space:nowrap">${value}</span>` : ''}${toggle !== undefined ? `<div class="toggle ${toggle ? 'on' : ''}"><div></div></div>` : ''}${chevron ? chev : ''}</div>`;
 const btn = (t, style = 'primary') => `<div class="btn ${style}">${t}</div>`;
+// Service logo from logo.dev (fetch-logos.js), on a white tile as in the app; letter tile if not fetched.
+const logoCache = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '.logo-cache.json'), 'utf8')); } catch { return {}; } })();
+const brandIcon = (() => { try { return 'data:image/png;base64,' + fs.readFileSync(path.join(repo, 'Authenticatie/Assets.xcassets/BrandAuthentic.imageset/BrandAuthentic.png')).toString('base64'); } catch { return null; } })();
+const logo = (domain, l, s = 30) => logoCache[domain]
+  ? `<div class="mono" style="width:${s}px;height:${s}px;background:#fff;overflow:hidden"><img src="${logoCache[domain]}" style="width:${Math.round(s * .72)}px;height:${Math.round(s * .72)}px;object-fit:contain"></div>`
+  : mono(l, s);
 const mono = (l, s = 30) => `<div class="mono" style="width:${s}px;height:${s}px;font-size:${s * .45}px">${l}</div>`;
 const capOk = t => `${ic.checkCircle(c.success, 13)} ${t}`;
 const ring = (pct, s, inner, col = c.primary, w = 5) => {
@@ -98,33 +106,38 @@ const ring = (pct, s, inner, col = c.primary, w = 5) => {
 };
 
 // ---------- Sheet 1: Home, Authenticator, Lock, Push approval ----------
-const home = phone('Home (Dashboard)', `<div style="padding:4px 16px 120px">
-  <div class="row" style="justify-content:space-between;margin:6px 0 14px">${wordmark(c, 17)}<div class="row" style="gap:8px"><div class="mono" style="width:32px;height:32px;border-radius:50%">${ic.qrscan(c.text)}</div><div class="avatar" style="width:32px;height:32px">A</div></div></div>
-  <div style="font-size:21px;font-weight:600;margin-bottom:12px">Good morning</div>
-  ${cardBox(`<div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Security Health</div>${chev}</div><div class="row" style="gap:16px;margin-top:10px">${ring(.75, 62, '<b style="font-size:15px">75%</b>')}<div class="bul">${[['Biometrics active', 1], ['Two-factor enabled', 1], ['Email verified', 1], ['Verify your identity', 0]].map(([t, d]) => `<div class="row" style="gap:7px">${ic.dot(d ? c.success : c.sep, 7)}<span style="color:${d ? c.text2 : c.text}">${t}</span></div>`).join('')}</div></div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Connected Accounts</div>${chev}</div><div class="row" style="gap:7px;margin:10px 0 6px">${['G', 'G', 'S', 'F'].map(l => mono(l)).join('')}</div><div class="s">4 accounts linked</div>`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Recent Activity</div>${chev}</div>${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
-  ${cardBox(`<div class="row" style="justify-content:space-between"><div class="b">Trusted Devices</div>${chev}</div>${[[ic.phone(c.text2, 16), 'iPhone (This device)'], [ic.laptop(c.text2), 'iPad']].map(([f, t]) => `<div class="row" style="gap:10px;margin-top:10px;font-size:13px">${f}<span>${t}</span></div>`).join('')}`)}
-</div>`, { tab: 'Home' });
+const qa = (icon, t) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:48px;height:48px;border-radius:50%;background:${c.card};display:flex;align-items:center;justify-content:center">${icon}</div><div style="font-size:10.5px;text-align:center;line-height:1.2">${t}</div></div>`;
+const sh = (t, a) => `<div class="row" style="justify-content:space-between;margin:18px 0 8px"><div style="font-weight:600;font-size:16px">${t}</div>${a ? `<span style="color:${c.blue};font-size:12px;font-weight:600">${a}</span>` : ''}</div>`;
+const sm = (f, col = c.primary) => f(col).replace(/width="\d+" height="\d+"/, 'width="20" height="20"');
+const home = phone('Home', `<div style="padding:6px 16px 0">
+  <div class="row" style="gap:10px"><div style="flex:1">${wordmark(c, 15)}</div><div style="width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #E3E6EA;display:flex;align-items:center;justify-content:center">${ic.qrscan(c.text).replace(/width="\d+" height="\d+"/, 'width="17" height="17"')}</div><div style="width:36px;height:36px;border-radius:50%;background:${c.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600">A</div></div>
+  <div style="font-size:30px;font-weight:700;margin:14px 0 4px">Good morning</div>
+</div>
+<div style="position:relative;background:#fff;padding:12px 16px 120px">
+  <div style="font-weight:600;font-size:16px;margin-bottom:10px">Quick actions</div>
+  <div class="row" style="align-items:flex-start">${qa(sm(ic.qrscan), 'Scan to<br>log in')}${qa(sm(ic.shield), 'Codes')}${qa(ic.phone(c.primary, 20), 'Devices')}${qa(ic.wallet(c.primary), 'EU Wallet')}${qa(sm(ic.person), 'Identity')}</div>
+  <div class="card" style="background:${c.highlight};padding:14px 16px;margin-top:16px"><div class="row" style="align-items:flex-start;gap:10px">${ic.dot(c.warning, 10)}<div style="flex:1;margin-top:-4px"><div class="b" style="color:${c.blue}">Verification submitted</div><div class="s">Not verified yet · waiting for review</div></div>${chev}</div></div>
+  ${sh('Your accounts', 'See all')}${cardBox(`<div class="row" style="justify-content:space-between"><div class="row" style="gap:7px">${[['github.com', 'G'], ['google.com', 'G'], ['slack.com', 'S'], ['figma.com', 'F']].map(([d, l]) => logo(d, l)).join('')}</div>${chev}</div><div class="s" style="margin-top:8px">4 accounts linked</div>`)}
+  ${sh('Recent activity', 'See all')}${cardBox(`${[[ic.person, 'Signed in · This device', '2m ago'], [ic.laptop, 'Device removed · 203.0.113.20', '10:24 AM']].map(([f, t, w], i) => `<div class="row" style="gap:10px;${i ? 'margin-top:10px;' : ''}font-size:13px">${f(c.text2).replace(/width="\d+" height="\d+"/, 'width="16" height="16"')}<span style="flex:1">${t}</span><span class="s">${w}</span></div>`).join('')}`)}
+</div>`, { tab: 'Home', page: '#fff' });
 
-const totp = (l, n, e, code, sec) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${mono(l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
+const totp = (l, n, e, code, sec, d) => cardBox(`<div class="row" style="gap:10px;align-items:flex-start">${logo(d, l, 34)}<div style="flex:1"><div class="b">${n}</div><div class="s">${e}</div></div>${ring(sec / 30, 30, `<span style="font-size:10px;color:${c.successText}">${sec}</span>`, c.success, 2.5)}</div><div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:4px"><div class="code">${code}</div>${ic.copy(c.text2)}</div>`, '14px 16px 10px');
 const auth = phone('Authenticator', `<div style="padding:0 16px 120px"><div style="font-size:30px;font-weight:700;margin:10px 0 12px">Authenticator</div>
   <div class="search">${ic.search(c.text2)}<span>Search accounts…</span></div>
-  ${totp('G', 'GitHub', 'name@example.com', '482 915', 19)}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19)}${totp('S', 'Slack', 'name@example.com', '194 835', 19)}${totp('F', 'Figma', 'name@example.com', '602 489', 19)}
+  ${totp('G', 'GitHub', 'name@example.com', '482 915', 19, 'github.com')}${totp('G', 'Google Workspace', 'name@example.com', '731 062', 19, 'google.com')}${totp('S', 'Slack', 'name@example.com', '194 835', 19, 'slack.com')}${totp('F', 'Figma', 'name@example.com', '602 489', 19, 'figma.com')}
   ${btn(`${ic.plus(c.text, 15)}&nbsp; Add account`, 'outline')}</div>`, { tab: 'Authenticator' });
 
 const approvalScreen = `${nav('Security Approval')}<div style="padding:14px 16px">
   ${cardBox(`<div class="row" style="gap:10px">${mono('D', 30)}<span style="font-weight:500">Diro sign-in attempt</span></div>`, '10px 12px')}
-  <div style="text-align:center;font-size:21px;font-weight:600;margin:18px 0 14px">Are you trying to log in?</div>
+  <div style="text-align:center;font-size:21px;font-weight:600;margin:12px 0 10px">Are you trying to log in?</div>
   ${cardBox(['Code: K7Q-4M2', 'Device: Safari on Mac', 'Location: Amsterdam, NL', 'IP: 203.0.113.24', 'Time: now'].map(t => `<div style="margin:4px 0"><b>${t.split(':')[0]}:</b>${t.split(':').slice(1).join(':')}</div>`).join(''))}
   <div class="s" style="text-align:center;margin:10px 6px 0">Only approve if you started this yourself and the code matches the one on the other screen.</div>
-  <div style="display:flex;justify-content:center;margin:22px 0 26px">${ic.laptop('#B5BAC2', 96)}</div>
+  <div style="display:flex;justify-content:center;margin:6px 0 4px">${ic.laptop('#B5BAC2', 64)}</div>
   ${btn('Yes, Approve with Face ID')}${btn('No, Reject', 'outline')}<div class="s" style="text-align:center;margin-top:10px">Expires in 01:45</div>
 </div>`;
 const approval = phone('Log in with AUTHENTIC (approval)', approvalScreen, { page: c.bg });
 
-const lock = phone('Security Verification (app lock)', `<div class="nav" style="border-bottom:1px solid ${c.sep}"><div class="navt">Security Verification</div></div>
+const lock = phone('Security Verification (app lock)', `<div class="nav"><div class="navt">Security Verification</div></div>
   <div style="display:flex;flex-direction:column;align-items:center;padding:150px 30px 0;text-align:center">${ic.faceid(c.primary).replace('width="17" height="17"', 'width="80" height="80"').replace('stroke-width="2"', 'stroke-width="1"')}
   <div style="font-size:21px;font-weight:600;margin-top:22px">AUTHENTIC is locked</div><div class="s" style="margin-top:6px">Use Face ID, Touch ID or your device passcode to see your codes.</div></div>
   <div style="position:absolute;left:16px;right:16px;bottom:40px">${btn('Confirm Verification')}</div>`, { page: c.bg });
@@ -204,30 +217,31 @@ figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:
 .status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-weight:600;font-size:14px}
 .scroll{position:absolute;top:44px;bottom:0;left:0;right:0;overflow:hidden}.home{position:absolute;bottom:7px;left:50%;width:110px;height:4px;border-radius:3px;transform:translateX(-50%)}
 .row{display:flex;align-items:center}.b{font-weight:600;font-size:14px}.s{color:${c.text2};font-size:12px;line-height:1.4}
-.card{background:#fff;border:1px solid ${c.sep};border-radius:14px;margin-bottom:10px}.div{height:1px;background:${c.sep}}
-.avatar{border-radius:50%;background:${c.primary};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.card{background:${c.card};border-radius:14px;margin-bottom:10px}.div{height:1px;background:#E4E7EB}
+.pill{flex:1;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:13px}
+.avatar{border-radius:50%;background:#fff;color:${c.primary};border:1px solid ${c.sep};display:flex;align-items:center;justify-content:center;font-weight:600}
 .mono{border:1px solid ${c.sep};border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#fff}
 .ringin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.bul{display:flex;flex-direction:column;gap:5px;font-size:12px}
 .fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(to bottom,transparent,${c.page} 70%)}
 .glassbar{position:absolute;left:22px;right:22px;bottom:22px;height:60px;border-radius:30px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:rgba(255,255,255,.7);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 30px rgba(0,0,0,.12)}
 .gtab{flex:1;height:50px;border-radius:25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:500}
-.search{height:40px;border:1px solid ${c.sep};border-radius:10px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;color:${c.text2};margin-bottom:12px}
+.search{height:40px;border-radius:12px;background:${c.card};display:flex;align-items:center;gap:8px;padding:0 10px;color:${c.text2};margin-bottom:12px}
 .code{font-size:30px;font-weight:700;color:${c.primary};letter-spacing:.5px;font-variant-numeric:tabular-nums}
-.btn{height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
-.btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid ${c.sep};color:${c.text}}
-.nav{text-align:center;padding:6px 40px 10px;position:relative;background:#fff;border-bottom:1px solid ${c.sep}}.navl{position:absolute;left:16px;top:10px}
-.navt{font-weight:600;font-size:16px}.navs{font-size:11px;color:${c.text2};margin-top:2px}
+.btn{height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;margin-top:10px}
+.btn.primary{background:${c.primary};color:#fff}.btn.outline{background:#fff;border:1px solid #D5DADD;color:${c.primary}}.btn.secondary{background:${c.tonal};color:${c.primary}}
+.nav{padding:4px 16px 8px;position:relative;background:#fff}.navl{display:flex;align-items:center;margin-bottom:8px;height:38px}.glassbtn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);box-shadow:0 1px 1px rgba(0,0,0,.04),0 4px 14px rgba(14,42,63,.12),inset 0 0 0 .5px rgba(255,255,255,.9);border:.5px solid rgba(14,42,63,.08)}
+.navt{font-weight:700;font-size:26px;letter-spacing:-.3px}.navs{font-size:12px;color:${c.text2};margin-top:2px}
 .sect{font-size:11px;color:${c.text2};text-transform:uppercase;margin:16px 4px 6px;letter-spacing:.3px}
 .srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0}.cap{font-size:12px;display:flex;align-items:center;gap:4px;margin-top:2px}
 .toggle{width:46px;height:28px;border-radius:14px;background:${c.sep};position:relative}.toggle.on{background:${c.success}}.toggle div{position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.toggle.on div{left:20px}
 .chip{margin-top:12px;border-radius:10px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:6px}
-.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px}.fchip{border:1px solid ${c.sep};border-radius:16px;padding:6px 13px;font-size:12px;background:#fff}
+.tag{display:inline-block;font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px}.fchip{border-radius:16px;padding:6px 13px;font-size:12px;background:${c.card}}
 .corner{position:absolute;width:30px;height:30px;border:3px solid ${c.success}}.tl{top:0;left:0;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.tr{top:0;right:0;border-left:0;border-bottom:0;border-radius:0 12px 0 0}.bl{bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 12px}.br{bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 12px 0}
 .qr{position:absolute;inset:26px;border-radius:8px;background:#fff repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/18px 18px;opacity:.85}
 .scanline{position:absolute;left:-10px;right:-10px;top:96px;height:2px;background:linear-gradient(90deg,transparent,${c.success},transparent);box-shadow:0 0 8px ${c.success}}
 .qrinfo{position:absolute;left:16px;right:16px;bottom:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);border-radius:10px;padding:10px 12px;color:#fff;display:flex;gap:10px;font-size:12px}
 .infobox{background:${c.muted};border-radius:12px;padding:10px 12px;display:flex;gap:10px;font-size:12px;margin-bottom:12px}
-.drow{display:flex;align-items:center;gap:10px;border:1px solid ${c.sep};border-radius:12px;padding:7px 10px;margin-bottom:7px}.tile{width:34px;height:34px;border-radius:10px;background:${c.muted};display:flex;align-items:center;justify-content:center}
+.drow{display:flex;align-items:center;gap:10px;background:${c.card};border-radius:12px;padding:7px 10px;margin-bottom:7px}.tile{width:34px;height:34px;border-radius:10px;background:${c.muted};display:flex;align-items:center;justify-content:center}
 .doc{background:linear-gradient(135deg,#F3EEDC,#E4EAD8);border-radius:8px;padding:10px;font-size:7px;color:#4a4a4a}.dhead{font-weight:700;letter-spacing:.5px;margin-bottom:6px}
 .dphoto{width:52px;height:64px;background:linear-gradient(#C9C2B6,#9C948A);border-radius:4px}.dlines{flex:1;display:flex;flex-direction:column;gap:5px}.dlines i{display:block;height:5px;background:rgba(0,0,0,.15);border-radius:2px}
 .mrz{font-family:"OCR B","Courier New",monospace;font-size:7.4px;margin-top:8px;letter-spacing:.2px;color:#222}
@@ -240,16 +254,66 @@ figcaption{font-size:16px;font-weight:500;color:#333;max-width:310px;text-align:
 const sheet = (subtitle, screens) => `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><h1>${wordmark(c, 40)}<span>${subtitle}</span></h1><div class="grid">${screens.join('')}</div>
 <p style="text-align:center;color:#7a808a;font-size:12px;margin-top:26px">Mockup drawn from the app's tokens and layouts, not a device screenshot (the app has not been built in Xcode here). Names, e-mail, IP addresses and the "Utopia" passport are sample data.</p></body></html>`;
 
+// ---------- EU Digital Identity Wallet ----------
+const docCard = (icon, t, sub) => `<div class="card row" style="background:${c.highlight};padding:14px 16px;gap:12px">${`<div style="width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;flex:none">${icon}</div>`}<div style="flex:1"><div class="b" style="color:${c.blue}">${t}</div><div class="s">${sub}</div></div>${chev}</div>`;
+const euWallet = phone('EU Wallet', `${nav('EU Wallet', 'European Digital Identity')}<div style="padding:8px 16px 120px">
+  <div class="card" style="background:${c.highlight};color:${c.blue};font-size:12px;padding:12px 14px">Test environment: documents come from the EU reference issuer and have no legal value.</div>
+  ${sh('Your documents')}${docCard(ic.person(c.blue).replace(/width="\d+" height="\d+"/, 'width="20" height="20"'), 'Personal ID (PID)', 'EUDI Issuer · Valid until 15 Mar 2027')}${docCard(ic.car(c.blue), 'Driving licence (mDL)', 'EUDI Issuer · Valid until 15 Dec 2027')}
+  ${sh('Add a document')}${cardBox([['Personal ID (PID)', 'Name, date of birth, nationality'], ['Driving licence (mDL)', 'ISO 18013-5 mobile driving licence']].map(([t, d]) => `<div class="row" style="gap:12px;padding:6px 0"><div class="tile">${ic.passport(c.text)}</div><div style="flex:1"><div style="font-size:14px">${t}</div><div class="s">${d}</div></div><div style="width:22px;height:22px;border-radius:50%;background:${c.blue};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">+</div></div>`).join('<div class="div"></div>'), '6px 16px')}
+</div>`, { tab: 'Profile' });
+const tg = on => `<div class="toggle ${on ? 'on' : ''}" style="${on ? `background:${c.blue}` : ''}"><div></div></div>`;
+const share = phone('Share data (OpenID4VP)', `${nav('Share data', 'EU Digital Identity Wallet', 'x')}<div style="padding:8px 16px">
+  <div class="card" style="background:${c.highlight};padding:14px 16px"><div class="b" style="color:${c.blue};font-size:16px">Example Car Rental B.V.</div><div style="margin:6px 0"><span class="tag" style="background:${c.successSoft};color:${c.successText}">✓ Verified by the EU trusted list</span></div><div class="s">asks to see the details below. Only share if you started this yourself.</div></div>
+  <div class="sect">Driving licence (mDL)</div>${cardBox([['Family name', 'Required'], ['Driving privileges', 'Required'], ['Portrait', 1], ['Age over 21', 0]].map(([t, r]) => `<div class="row" style="justify-content:space-between;min-height:42px"><span>${t}</span>${typeof r === 'string' ? `<span class="s">${r}</span>` : tg(r)}</div>`).join('<div class="div"></div>'), '2px 16px')}
+  <div style="position:absolute;left:16px;right:16px;bottom:30px">${btn('Share with Face ID')}${btn("Don't share", 'outline')}</div></div>`, { page: c.bg });
+
+// Sign-in: welcome → email → code → passkey (Views/Onboarding). The app shows only the wordmark until
+// the official symbol file is supplied, so the mockup does too.
+const wordOnly = h => fs.readFileSync(path.join(repo, 'brand/wordmark/Wordmark-Indigo.svg'), 'utf8')
+  .replace(/fill="#[0-9A-Fa-f]{6}"/g, `fill="${c.primary}"`)
+  .replace(/width="[^"]+" height="[^"]+"/, `height="${h}" style="display:block;margin:0 auto"`);
+const bottom = inner => `<div style="position:absolute;left:20px;right:20px;bottom:30px">${inner}</div>`;
+const welcome = phone('Welcome', `<div style="height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:80px">${wordOnly(30)}<div class="s" style="margin-top:12px">Your secure sign-in for Diraco</div></div>
+  ${bottom(`${btn('Sign in')}<div class="s" style="text-align:center;font-size:11px;margin-top:14px;padding:0 14px">By signing in, you accept our <b style="color:${c.text}">Terms of Use</b> and <b style="color:${c.text}">Privacy Policy</b>.</div>`)}`);
+const field = (t, ph) => `<div class="card" style="padding:14px 16px;margin-top:16px"><span style="${ph ? `color:${c.text2}` : ''}">${t}</span></div>`;
+const emailStep = phone('Email', `${nav('')}<div style="padding:6px 20px">${wordOnly(16).replace('margin:0 auto', 'margin:0')}<div style="font-size:26px;font-weight:700;margin-top:22px">Let’s verify your email</div><div class="s" style="margin-top:22px">Your email</div>${field('sam@example.com').replace('margin-top:16px', 'margin-top:6px')}</div>${bottom(btn('Continue'))}`);
+const box = d => `<div style="width:42px;height:52px;border-radius:12px;background:${c.card};display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600">${d}</div>`;
+const codeStep = phone('Email code', `${nav('')}<div style="padding:6px 20px"><div style="font-size:26px;font-weight:700">Verify your email</div><div class="s" style="margin-top:6px">Please check your inbox and enter the 6-digit code we’ve just sent to:</div><div class="b" style="margin-top:4px">sam@example.com</div><div class="row" style="gap:8px;margin-top:22px">${['4', '8', '2', '9', '1', '3'].map(box).join('')}</div><div style="color:${c.text2};font-size:13px;font-weight:600;margin-top:18px">Resend a new code in 42s</div></div>`);
+const keyIcon = `<div style="width:104px;height:104px;border-radius:50%;background:${c.tonal};display:flex;align-items:center;justify-content:center;margin:0 auto"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="${c.primary}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 9-5.2"/><circle cx="17" cy="15" r="2.5"/><path d="M17 17.5V22M17 20h2"/></svg></div>`;
+const keyStep = (label, t, m, b) => phone(label, `<div style="height:600px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:0 28px">${keyIcon}<div style="font-size:22px;font-weight:600;margin-top:28px">${t}</div><div class="s" style="margin-top:6px">${m}</div><div class="b" style="margin-top:12px">sam@example.com</div></div>${bottom(btn(b))}`);
+const passkeyCreate = keyStep('Passkey: first sign-in', 'Create your passkey', 'From now on you sign in with your email code and this passkey. It stays on your device, protected by Face ID.', 'Create passkey');
+const passkeyUse = keyStep('Passkey: every sign-in after', 'Confirm with your passkey', 'Your email code is correct. Use your passkey to finish signing in.', 'Use passkey');
+
+// Secure Browser (Views/Browser): government sign-in only, private, sandboxed.
+const govSites = [['digid.nl', 'DigiD', 'digid.nl', 'Sign in to the Dutch government'], ['overheid.nl', 'MijnOverheid', 'mijn.overheid.nl', 'Your messages and personal data'], ['belastingdienst.nl', 'Belastingdienst', 'belastingdienst.nl', 'Taxes and benefits'], ['uwv.nl', 'UWV', 'uwv.nl', 'Work and income']];
+const countryChips = [['🇳🇱', 'Netherlands'], ['🇧🇪', 'Belgium'], ['🇩🇪', 'Germany'], ['🇫🇷', 'France'], ['🇪🇸', 'Spain']].map(([f, n], i) => `<span style="flex:none;height:32px;border-radius:16px;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:12.5px;${i === 0 ? `background:${c.primary};color:#fff;font-weight:600` : `background:${c.card}`}">${f} ${n}</span>`).join('');
+const govRow = ([d, n, u, det], i) => `<div class="row" style="gap:12px;padding:11px 0;${i ? 'border-top:1px solid #E3E6EA' : ''}">${logo(d, n[0], 40)}<div style="flex:1;min-width:0"><div class="b" style="font-size:14px">${n}</div><div style="font-size:12px;color:#00794F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🔒 ${u}</div><div class="s" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${det}</div></div><span style="flex:none;background:${c.tonal};color:${c.primary};border-radius:15px;height:28px;padding:0 11px;display:flex;align-items:center;font-size:12px;font-weight:600">Log in</span></div>`;
+const prot = (icon, t, d) => `<div class="row" style="gap:12px;align-items:flex-start;margin-bottom:12px"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:${c.tonal};color:${c.primary};display:flex;align-items:center;justify-content:center;font-size:15px">${icon}</span><div><div class="b">${t}</div><div class="s">${d}</div></div></div>`;
+const browserTools = `<div style="position:absolute;left:0;right:0;bottom:0;height:78px;background:#fff;border-top:1px solid #E3E6EA;display:flex;justify-content:space-around;padding-top:14px;color:${c.text2};font-size:20px"><span>‹</span><span>›</span><span>⌂</span><span>↻</span><span style="color:${c.text}">⊗</span></div>`;
+const browserStart = phone('Secure Browser', `<div style="padding:6px 16px 0">
+  <div class="row" style="gap:8px"><div style="flex:1;min-width:0">${wordmark(c, 15)}</div><span style="flex:none;background:#E5F9F1;color:#00794F;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:500;display:flex;align-items:center;gap:4px">${ic.checkCircle('#00794F', 13)} Private</span><div style="flex:none;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid #E3E6EA;display:flex;align-items:center;justify-content:center">${ic.x(c.text)}</div></div>
+  <div style="font-size:30px;font-weight:700;margin:14px 0 2px">Secure Browser</div><div class="s" style="font-size:13px;margin-bottom:16px">Government sign-in only. Nothing is saved.</div>
+  <div style="background:${c.card};border-radius:26px;height:50px;display:flex;align-items:center;gap:10px;padding:0 16px;color:${c.text2};font-size:14px">${ic.search(c.text2)}<span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Search or enter address</span>${ic.checkCircle(c.success, 18)}</div>
+  <div style="padding:20px 0 100px"><div style="font-weight:600;font-size:16px;margin-bottom:10px">Government sign-in</div>
+  <div style="display:flex;gap:8px;overflow:hidden;margin:0 -16px 12px 0">${countryChips}</div>
+  <div style="background:${c.card};border-radius:14px;padding:0 14px">${govSites.map(govRow).join('')}</div></div></div>${browserTools}`);
+const browserPage = phone('Secure Browser: page + blocked link', `<div class="row" style="padding:6px 16px 8px;gap:10px">${logo('digid.nl', 'D', 32)}<div style="flex:1"><div class="b" style="font-size:13px"><span style="color:${c.success};font-size:10px">🔒</span> www.digid.nl</div><div class="s" style="font-size:11px">DigiD · Netherlands · private</div></div><span style="width:32px;height:32px;border-radius:50%;background:${c.card};display:flex;align-items:center;justify-content:center">✕</span></div>
+  <div style="background:#F3F6FA;height:560px;padding:26px 20px"><div style="font-size:22px;font-weight:700;margin-bottom:6px">Inloggen bij overheid</div><div class="s" style="margin-bottom:18px">Page content from the government site appears here.</div>${cardBox('<div style="height:120px"></div>')}</div>
+  <div style="position:absolute;left:14px;right:14px;top:290px;background:rgba(255,255,255,.96);border-radius:18px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:flex;gap:10px;font-size:13px"><span style="color:${c.danger}">✋</span><span>Blocked: ads.example.com is not a government sign-in site.</span></div>${browserTools}`);
+
 const sheets = [
   ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Log in with AUTHENTIC &amp; Verification', [home, auth, approval, lock])],
   ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
   ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
+  ['AUTHENTIC-signin-preview.png', sheet('Sign in: email, email code, passkey', [welcome, emailStep, codeStep, passkeyCreate, passkeyUse])],
+  ['AUTHENTIC-browser-preview.png', sheet('Secure Browser: government sign-in only', [browserStart, browserPage])],
+  ['AUTHENTIC-wallet-preview.png', sheet('EU Digital Identity Wallet', [euWallet, share])],
 ];
 
 // App Store / landing screenshots: 1320 x 2868 (iPhone 6.9"), headline above a phone that
 // runs off the bottom edge. Same mockup screens; sample data only.
 const shot = (headline, sub, screen, dark = false) => {
-  const bg = dark ? 'linear-gradient(160deg,#112E40,#271F70)' : '#F5F6F8';
+  const bg = dark ? 'linear-gradient(180deg,#2D69B4,#5F92CC 60%,#B4D3EF)' : '#F4F5F7';
   const fg = dark ? '#FFFFFF' : c.text;
   const mark = wordmark(dark ? { ...c, primary: '#FFFFFF' } : c, 15);
   return `<!doctype html><html><head><meta charset="utf-8"><style>${css}

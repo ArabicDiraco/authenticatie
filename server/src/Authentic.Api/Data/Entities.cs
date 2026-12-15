@@ -16,6 +16,8 @@ public static class UserStatus
 {
     public const string Active = "active";
     public const string Blocked = "blocked";
+    /// <summary>Personal data erased after a deletion request; the id remains for retained records.</summary>
+    public const string Deleted = "deleted";
 }
 
 public sealed class UserEmail

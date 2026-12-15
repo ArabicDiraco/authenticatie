@@ -1,0 +1,99 @@
+# AUTHENTIC security pipeline: runs on every pull request and weekly.
+# Static checks only; no scans of production. Dynamic scans run against an API started inside the job.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: authentic_test
+          POSTGRES_PASSWORD: authentic-test
+          POSTGRES_DB: postgres
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U authentic_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - name: Tests (incl. security regression tests)
+        working-directory: server
+        run: dotnet test --verbosity minimal
+      - name: Vulnerable NuGet packages
+        working-directory: server
+        run: |
+          dotnet list src/Authentic.Api package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  scans:
+    runs-on: ubuntu-latest
+    needs: backend-tests
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: authentic_test
+          POSTGRES_PASSWORD: authentic-test
+          POSTGRES_DB: authentic_e2e
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U authentic_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - uses: actions/setup-go@v5
+        with: { go-version: "stable" }
+      - name: Install scanners
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@latest
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+          go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+          pip install --quiet semgrep
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b "$HOME/go/bin"
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+      - name: Start the API (CI only, synthetic data)
+        working-directory: server
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__Authentic: "Host=127.0.0.1;Port=55432;Username=authentic_test;Password=authentic-test;Database=authentic_e2e"
+          Database__MigrateOnStartup: "true"
+          ASPNETCORE_URLS: "http://127.0.0.1:5097"
+        run: |
+          nohup dotnet run --project src/Authentic.Api --no-launch-profile > api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:5097/health && break; sleep 2; done
+      - name: Scans and release gate
+        run: security/run-scans.sh --dast http://127.0.0.1:5097
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-results
+          path: security/results/
+          retention-days: 30
+
+  # CodeQL is free for public repositories. For a private repository it needs GitHub Advanced
+  # Security (paid). Enable this job only after the owner decides (SECURITY_INTEGRATIONS.md).
+  # codeql:
+  #   runs-on: ubuntu-latest
+  #   permissions: { security-events: write, contents: read }
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: github/codeql-action/init@v3
+  #       with: { languages: "csharp,javascript" }
+  #     - uses: github/codeql-action/autobuild@v3
+  #     - uses: github/codeql-action/analyze@v3

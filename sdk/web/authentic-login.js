@@ -43,6 +43,14 @@
     return e;
   }
 
+  /** Returns the link only if it opens the AUTHENTIC app (authentic:) or an https page. */
+  function safeAppLink(link) {
+    try {
+      var u = new URL(String(link));
+      return u.protocol === 'authentic:' || u.protocol === 'https:' ? u.href : null;
+    } catch (e) { return null; }
+  }
+
   function isPhone() {
     return /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
   }
@@ -116,8 +124,11 @@
       c.appendChild(left);
       root.appendChild(c);
       if (o.channel === 'app') {
-        root.appendChild(button('Open AUTHENTIC', 'outline', function () { location.href = req.appLink; }));
-        location.href = req.appLink;
+        // Only follow an AUTHENTIC app link (or https fallback), never javascript:/data: from a bad response.
+        var appLink = safeAppLink(req.appLink);
+        if (!appLink) return message('Couldn’t start', 'Unexpected sign-in link. Please try again.', 'authentic-err', true);
+        root.appendChild(button('Open AUTHENTIC', 'outline', function () { location.href = appLink; }));
+        location.href = appLink;
       }
       var end = Date.parse(req.expiresAt);
       function countdown() {

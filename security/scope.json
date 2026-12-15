@@ -1,0 +1,35 @@
+{
+  "$comment": "Authorized test scope. Dynamic scans (run-scans.sh --dast) refuse any target not listed here. Adding a target, especially production, needs written authorization from the owner (Arabic Diraco), recorded below.",
+  "version": 1,
+  "targets": [
+    {
+      "id": "local-api",
+      "url": "http://127.0.0.1:5097",
+      "environment": "local",
+      "intrusive": true,
+      "authorizedBy": "Repository owner (development machine, synthetic data only)",
+      "authorizedOn": "2026-12-15"
+    },
+    {
+      "id": "local-api-tls",
+      "url": "https://127.0.0.1:5443",
+      "environment": "local",
+      "intrusive": true,
+      "authorizedBy": "Repository owner (development machine, synthetic data only)",
+      "authorizedOn": "2026-12-15"
+    }
+  ],
+  "excluded": [
+    "https://authic.org",
+    "https://api.authic.org",
+    "https://id.authic.org",
+    "https://auth.diraco.com",
+    "*.diraco.com",
+    "any government site opened by the Secure Browser"
+  ],
+  "rules": [
+    "Never run intrusive tests (sqlmap, fuzzing, active ZAP) against a target with intrusive=false.",
+    "Never test production with real user data.",
+    "No denial-of-service, no social engineering, no physical tests."
+  ]
+}

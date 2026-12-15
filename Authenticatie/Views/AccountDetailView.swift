@@ -35,6 +35,7 @@ struct AccountDetailView: View {
                                 .font(.system(size: 44, weight: .semibold).monospacedDigit())
                                 .kerning(4)
                                 .contentTransition(.numericText())
+                                .concealedWhenCaptured()
                             CountdownRing(remaining: remaining, period: account.period, isExpiring: remaining <= 5)
                             Button {
                                 copy(account.code(at: timeline.date))

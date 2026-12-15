@@ -8,7 +8,7 @@ struct Wordmark: View {
     enum Variant {
         /// Near-black in light mode, near-white in dark mode.
         case adaptive
-        /// Kept for older call sites; same as `adaptive` now that no screen is full-bleed brand colour.
+        /// White, for the blue gradient header on Home.
         case onBrand
     }
 
@@ -24,7 +24,7 @@ struct Wordmark: View {
                 .resizable()
                 .scaledToFit()
                 .frame(height: height)
-                .foregroundStyle(Brand.textPrimary)
+                .foregroundStyle(variant == .onBrand ? Color.white : Brand.textPrimary)
             if showsBadge {
                 Image(systemName: "checkmark.seal.fill")
                     .resizable()

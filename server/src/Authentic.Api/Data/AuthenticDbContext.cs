@@ -1,5 +1,7 @@
 using Authentic.Api.Approvals;
+using Authentic.Api.Passkeys;
 using Authentic.Api.Identity;
+using Authentic.Api.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace Authentic.Api.Data;
@@ -16,6 +18,11 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<VerificationCheck> VerificationChecks => Set<VerificationCheck>();
     public DbSet<DeviceKey> DeviceKeys => Set<DeviceKey>();
     public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
+    public DbSet<Passkey> Passkeys => Set<Passkey>();
+    public DbSet<PasskeyCeremony> PasskeyCeremonies => Set<PasskeyCeremony>();
+    public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
+    public DbSet<UserConsent> UserConsents => Set<UserConsent>();
+    public DbSet<DeletionRequest> DeletionRequests => Set<DeletionRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -101,8 +108,29 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.ToTable("device_keys", "approvals");
             e.Property(x => x.PublicKey).HasMaxLength(65);
             e.Property(x => x.Name).HasMaxLength(64);
+            e.Property(x => x.RevokeReason).HasMaxLength(32);
             e.HasIndex(x => x.PublicKey).IsUnique();
+            e.HasIndex(x => x.SessionId);
             e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<Passkey>(e =>
+        {
+            e.ToTable("passkeys", "auth");
+            e.Property(x => x.CredentialId).HasMaxLength(1023);
+            e.Property(x => x.PublicKey).HasMaxLength(1024);
+            e.Property(x => x.Transports).HasMaxLength(100);
+            e.Property(x => x.Name).HasMaxLength(64);
+            e.HasIndex(x => x.CredentialId).IsUnique();
+            e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<PasskeyCeremony>(e =>
+        {
+            e.ToTable("passkey_ceremonies", "auth");
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
 
         b.Entity<LoginRequest>(e =>
@@ -124,6 +152,41 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.ReturnUrl).HasMaxLength(500);
             e.HasIndex(x => new { x.ClientId, x.CreatedAt });
             e.HasIndex(x => x.UserId);
+        });
+
+        // Profile module (schema "profile"): personal data, names and date of birth encrypted per field.
+        b.Entity<UserProfile>(e =>
+        {
+            e.ToTable("user_profiles", "profile");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.FirstNameEnc).HasMaxLength(400);
+            e.Property(x => x.MiddleNameEnc).HasMaxLength(400);
+            e.Property(x => x.LastNameEnc).HasMaxLength(400);
+            e.Property(x => x.DateOfBirthEnc).HasMaxLength(200);
+            e.Property(x => x.PreferredLanguage).HasMaxLength(35);
+            e.Property(x => x.TimeZone).HasMaxLength(64);
+            e.HasOne<User>().WithOne().HasForeignKey<UserProfile>(x => x.UserId);
+        });
+
+        b.Entity<UserConsent>(e =>
+        {
+            e.ToTable("user_consents", "profile");
+            e.Property(x => x.Id).UseIdentityAlwaysColumn();
+            e.Property(x => x.Purpose).HasMaxLength(32);
+            e.Property(x => x.PolicyVersion).HasMaxLength(32);
+            e.Property(x => x.Ip).HasMaxLength(64);
+            e.HasIndex(x => new { x.UserId, x.Purpose, x.Id });
+        });
+
+        b.Entity<DeletionRequest>(e =>
+        {
+            e.ToTable("deletion_requests", "profile");
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.HasIndex(x => new { x.Status, x.ScheduledFor });
+            // One open request per user, also under concurrent requests.
+            e.HasIndex(x => x.UserId).IsUnique()
+                .HasFilter("status = 'pending'")
+                .HasDatabaseName("ux_deletion_requests_one_pending_per_user");
         });
 
         // snake_case columns

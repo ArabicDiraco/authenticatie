@@ -49,7 +49,35 @@ Rules: codes are valid 10 minutes; a new code invalidates the previous one; code
 | 410 | `code_expired` | No live code: expired, already used, replaced or locked |
 | 429 | `too_many_attempts` | 5th wrong attempt; the code is now invalid |
 
-Creates the account on first verification. Each verification creates a new session.
+Creates the account on first verification.
+
+- **No passkey yet** (new account or never set up): **200** with tokens and `"passkeySetupRequired": true`. The app must create a passkey now.
+- **Account has a passkey:** **200** without a session:
+
+```json
+{ "status": "passkey_required", "ticket": "3f2c…", "options": { "challenge": "…", "rpId": "authic.org", "allowCredentials": [ … ], "userVerification": "required" } }
+```
+
+### `POST /v1/auth/passkey`
+
+Second factor. `{ "ticket": "3f2c…", "credential": { WebAuthn assertion JSON } }` → **200** tokens.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 401 | `passkey_failed` | Wrong passkey, no user verification, or replayed counter (counts as an attempt) |
+| 410 | `passkey_ticket_expired` | Ticket used, expired (5 min) or burned |
+| 429 | `too_many_attempts` | 3rd wrong answer; the ticket is burned, start again with the email |
+
+## Passkeys (Bearer token)
+
+| Endpoint | Result |
+|---|---|
+| `POST /v1/passkeys/register/options` | `{ ceremonyId, options }` (WebAuthn creation options). 409 `too_many_passkeys` at 10 |
+| `POST /v1/passkeys/register` `{ ceremonyId, credential, name }` | 201 passkey. 410 `passkey_ceremony_expired` (other session or expired), 400 `passkey_invalid` |
+| `GET /v1/passkeys` | `[{ id, name, createdAt, lastUsedAt, isSynced }]` |
+| `DELETE /v1/passkeys/{id}` | 204. 409 `last_passkey` |
+
+See `docs/PASSKEYS.md`.
 
 ## Tokens
 
@@ -101,9 +129,13 @@ Active (not revoked) sessions, which the app shows as **trusted devices**, most 
 
 Revokes that session and its refresh tokens immediately; its access token stops working on the next request. **204**. `404 session_not_found` when the session doesn't exist, has already ended or belongs to someone else (the response is the same in all three cases). Audited as `session.revoked`.
 
+### `DELETE /v1/sessions?keepCurrent=true`
+
+"Log out everywhere": ends all the caller's other sessions with their refresh tokens and device keys. `keepCurrent=false` ends this one too. **200** `{ "revokedSessions": 2 }`. Audited as `sessions.revoked_all`.
+
 ### `GET /v1/me/activity?limit=50`
 
-The user's security log, newest first. `limit` is 1–200 (default 50). Only user-facing events are returned: `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.blocked_user_attempt`. **200**
+The user's security log, newest first. `limit` is 1–200 (default 50). Only user-facing events are returned: `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.blocked_user_attempt`, `login.approved`, `login.rejected`, `device_key.registered`, `device_key.revoked`, `profile.updated`, `consent.changed`, `data.exported`, `deletion.requested`, `deletion.cancelled`, `sessions.revoked_all`. **200**
 
 ```json
 [{ "id": 42, "occurredAt": "2026-12-15T10:02:00+00:00", "action": "session.created", "ip": "203.0.113.20", "currentSession": true }]
@@ -129,13 +161,29 @@ Body `{ "documentType": "passport" }`, one of `passport`, `uae_emirates_id`, `eu
 
 The newest case, same shape as above. `404 no_verification` if none.
 
+## User data (`/v1/users/me/…`)
+
+All need `Authorization: Bearer <accessToken>` and act on the caller only; no route accepts a user id. See `docs/PRIVACY.md`.
+
+| Route | Result |
+|---|---|
+| `GET /profile` | `{ firstName, middleName, lastName, dateOfBirth, preferredLanguage, timeZone, updatedAt }` (all null before the first save). `503 profile_unavailable` if a stored value can't be decrypted. |
+| `PUT /profile` | Replaces the whole profile (null clears a field). Names ≤ 100 characters, no control or formatting characters; date of birth 1900-01-01…today; language tag like `nl`, `ar-MA`; IANA time zone. `400` validation problem with `code: invalid_profile` and per-field errors. Audited as `profile.updated` with field names only. |
+| `GET /contacts` | `[{ type: "email", value, primary, verified, prefersContact }]` |
+| `GET /consents` | One entry per purpose (`marketing`, `analytics`, `data_sharing_diraco`): `{ purpose, granted, policyVersion, recordedAt }`; never recorded = not granted. |
+| `PUT /consents` | `{ purpose, granted, policyVersion }` → the new state. `400 unknown_purpose` / `invalid_policy_version`. Appends a record; audited as `consent.changed`. |
+| `GET /export` | JSON download (`Content-Disposition: attachment`). **Step-up:** `403 step_up_required` unless the session was opened in the last 10 minutes. Audited as `data.exported`. |
+| `GET /deletion` | Latest request `{ id, status, requestedAt, scheduledFor, cancelledAt }`, or `404 no_deletion_request`. |
+| `POST /deletion` | **Step-up.** **202** with the request (`scheduledFor` = now + 30 days). `409 deletion_already_requested`. Audited as `deletion.requested`. |
+| `DELETE /deletion` | Cancels a pending request. **204**, or `404 no_deletion_request`. Audited as `deletion.cancelled`. |
+
 ## System
 
 `GET /health` → `{ "status": "ok" }`
 
 ## Audit
 
-Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.email.locked_out`, `user.created`, `auth.email.verified`, `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.email.rate_limited`) is written to `audit.audit_events`. Each row holds the SHA-256 of the previous row; the database rejects `UPDATE`, `DELETE` and `TRUNCATE` on that table.
+Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.email.locked_out`, `user.created`, `auth.email.verified`, `session.created`, `session.logout`, `session.revoked`, `security.refresh_token_reuse`, `auth.email.rate_limited`, the user-data events above and `account.deleted`) is written to `audit.audit_events`. Each row holds the SHA-256 of the previous row; the database rejects `UPDATE`, `DELETE` and `TRUNCATE` on that table.
 
 ## Planned
 
