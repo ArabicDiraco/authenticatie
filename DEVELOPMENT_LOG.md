@@ -2,6 +2,12 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Secure Browser (government sign-in only)
+
+- Private, sandboxed in-app browser that opens only government sign-in sites (DigiD, MijnOverheid, Belastingdienst, UWV, DUO, SVB, Rijksoverheid, eHerkenning, EU Login). Start page modelled on the owner's browser screenshot, in Diro style.
+- Non-persistent data store per session, navigation allow-list plus WebKit content rules (block all, allow list), no pop-ups/downloads/camera/microphone, screen-capture cover, fails closed.
+- `GovBrowserPolicyTests`, `docs/SECURE_BROWSER.md`, mockup `AUTHENTIC-browser-preview.png`. Syntax-checked only.
+
 ## 2026-12-15 — Welcome screen and passkey sign-in
 
 - New first screen: clean white, AUTHENTIC logo, "Sign in", Terms of Use / Privacy Policy footer (own branding, not the GitHub concept's).

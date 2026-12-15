@@ -16,6 +16,7 @@ struct HomeView: View {
     @State private var verification: IdentityVerification?
     @State private var loadError: String?
     @State private var showingScanner = false
+    @State private var showingBrowser = false
     @State private var route: Route?
 
     private enum Route: Hashable { case devices, activity, security, identity, wallet }
@@ -28,6 +29,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: Spacing.l) {
                         quickActions
                         identityCard
+                        secureBrowserCard
                         section("Your accounts", action: "See all", perform: { selection = .authenticator }) {
                             connectedAccountsCard
                         }
@@ -211,6 +213,34 @@ struct HomeView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    private var secureBrowserCard: some View {
+        Button {
+            showingBrowser = true
+        } label: {
+            HomeCard {
+                HStack(spacing: Spacing.s) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Brand.onTonal)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.tonal, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Secure Browser")
+                            .font(Typo.callout.weight(.semibold))
+                            .foregroundStyle(Brand.textPrimary)
+                        Text("Sign in to DigiD and other government sites, privately")
+                            .font(Typo.footnote)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .fullScreenCover(isPresented: $showingBrowser) {
+            SecureBrowserView()
+        }
     }
 
     private var securityHealthCard: some View {

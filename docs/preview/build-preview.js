@@ -286,11 +286,28 @@ const keyStep = (label, t, m, b) => phone(label, `<div style="height:600px;displ
 const passkeyCreate = keyStep('Passkey: first sign-in', 'Create your passkey', 'From now on you sign in with your email code and this passkey. It stays on your device, protected by Face ID.', 'Create passkey');
 const passkeyUse = keyStep('Passkey: every sign-in after', 'Confirm with your passkey', 'Your email code is correct. Use your passkey to finish signing in.', 'Use passkey');
 
+// Secure Browser (Views/Browser): government sign-in only, private, sandboxed.
+const govSites = [['digid.nl', 'DigiD'], ['overheid.nl', 'MijnOverheid'], ['belastingdienst.nl', 'Belastingdienst'], ['uwv.nl', 'UWV'], ['duo.nl', 'DUO'], ['svb.nl', 'SVB'], ['rijksoverheid.nl', 'Rijksoverheid'], ['eherkenning.nl', 'eHerkenning'], ['europa.eu', 'EU Login']];
+const tile = ([d, n]) => `<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div style="width:54px;height:54px;border-radius:15px;border:1px solid #E3E6EA;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden">${logo(d, n[0], 40)}</div><div style="font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n}</div></div>`;
+const prot = (t, d) => `<div style="margin-bottom:10px"><div class="b">${t}</div><div class="s">${d}</div></div>`;
+const browserTools = `<div style="position:absolute;left:0;right:0;bottom:0;height:78px;background:#fff;border-top:1px solid #E3E6EA;display:flex;justify-content:space-around;padding-top:14px;color:${c.text2};font-size:20px"><span>‹</span><span>›</span><span>⌂</span><span>↻</span><span style="color:${c.text}">⊗</span></div>`;
+const browserStart = phone('Secure Browser', `<div style="margin-top:-54px;padding:58px 16px 0;height:250px;background:linear-gradient(#2D69B4,#5F92CC,#B4D3EF);color:#fff">
+  <div class="row" style="justify-content:space-between"><span style="background:rgba(255,255,255,.22);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600">🔒 Private</span><span style="background:rgba(255,255,255,.22);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center">✕</span></div>
+  <div style="font-size:30px;font-weight:700;margin-top:14px">Secure Browser</div><div style="font-size:13px;opacity:.85">Government sign-in only. Nothing is saved.</div></div>
+  <div style="margin:-30px 16px 0;background:#fff;border-radius:18px;height:54px;box-shadow:0 6px 14px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px;padding:0 16px;color:${c.text2};font-size:14px">${ic.checkCircle(c.success, 18)}<span style="width:1px;height:22px;background:#E3E6EA"></span>Search government sites or address</div>
+  <div style="padding:18px 16px 100px"><div style="font-weight:600;font-size:16px;margin-bottom:12px">Government sign-in</div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:16px;column-gap:6px">${govSites.map(tile).join('')}</div>
+  <div style="font-weight:600;font-size:16px;margin:20px 0 10px">How you're protected</div>${cardBox(prot('Only government sites', 'Every other link, tracker and ad is blocked.') + prot('Fully private', 'No history, cookies or cache are kept after you close it.') + prot('No add-ons', 'No extensions, pop-ups, downloads, camera or microphone.'))}</div>${browserTools}`);
+const browserPage = phone('Secure Browser: page + blocked link', `<div class="row" style="padding:6px 16px 8px;gap:8px"><span style="color:${c.success}">🔒</span><div style="flex:1"><div class="b" style="font-size:13px">www.digid.nl</div><div class="s" style="font-size:11px">Government site · private</div></div><span style="width:32px;height:32px;border-radius:50%;background:${c.card};display:flex;align-items:center;justify-content:center">✕</span></div>
+  <div style="background:#F3F6FA;height:560px;padding:26px 20px"><div style="font-size:22px;font-weight:700;margin-bottom:6px">Inloggen bij overheid</div><div class="s" style="margin-bottom:18px">Page content from the government site appears here.</div>${cardBox('<div style="height:120px"></div>')}</div>
+  <div style="position:absolute;left:14px;right:14px;top:290px;background:rgba(255,255,255,.96);border-radius:18px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:flex;gap:10px;font-size:13px"><span style="color:${c.danger}">✋</span><span>Blocked: ads.example.com is not a government sign-in site.</span></div>${browserTools}`);
+
 const sheets = [
   ['AUTHENTIC-app-preview.png', sheet('Home, Authenticator, Log in with AUTHENTIC &amp; Verification', [home, auth, approval, lock])],
   ['AUTHENTIC-security-preview.png', sheet('Security &amp; Settings', [devices, settings, profile, log, qr])],
   ['AUTHENTIC-identity-preview.png', sheet('Identity &amp; Document Verification Flow', [select, scan, review, selfie, processing])],
   ['AUTHENTIC-signin-preview.png', sheet('Sign in: email, email code, passkey', [welcome, emailStep, codeStep, passkeyCreate, passkeyUse])],
+  ['AUTHENTIC-browser-preview.png', sheet('Secure Browser: government sign-in only', [browserStart, browserPage])],
   ['AUTHENTIC-wallet-preview.png', sheet('EU Digital Identity Wallet', [euWallet, share])],
 ];
 

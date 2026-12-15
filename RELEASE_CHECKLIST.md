@@ -23,6 +23,9 @@ Nothing below may be done without the owner's explicit approval where it costs m
 - [ ] Certified wallet provider and production trust lists instead of the EU test services; `statusTrustPolicy` to `.enforce`
 - [ ] Open-source licences screen (Apache-2.0 NOTICE files, CryptoSwift acknowledgment)
 
+## Secure Browser (docs/SECURE_BROWSER.md)
+- [ ] Each government site signs in correctly on a real iPhone with the content rules on; any extra domain added only after review
+
 ## App Store
 - [ ] Apple team, bundle ID decision, publisher name
 - [ ] Official logo symbol and final app icon
