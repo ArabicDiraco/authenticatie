@@ -267,7 +267,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "AUTHENTIC";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "AUTHENTIC uses the camera to scan QR codes for two-step verification.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "AUTHENTIC uses the camera to scan QR codes for two-step verification and, when you verify your identity, the machine-readable lines of your document. Images are processed on your device and not stored.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "AUTHENTIC uses Face ID to protect your verification codes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -299,7 +299,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "AUTHENTIC";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "AUTHENTIC uses the camera to scan QR codes for two-step verification.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "AUTHENTIC uses the camera to scan QR codes for two-step verification and, when you verify your identity, the machine-readable lines of your document. Images are processed on your device and not stored.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "AUTHENTIC uses Face ID to protect your verification codes.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

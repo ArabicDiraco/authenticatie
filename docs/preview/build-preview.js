@@ -223,11 +223,90 @@ ${notes}
 </body></html>`;
 
 fs.writeFileSync(path.join(out, 'preview.html'), html);
+
+// --- Identity verification flow ------------------------------------------
+
+const navTitle = (c, left, title) => `<div class="navbar"><span class="row" style="gap:6px;color:${c.accent};font-size:17px">${left}</span><span style="font-size:17px;font-weight:600;color:${c.text}">${title}</span><span style="width:60px"></span></div>`;
+const num = (c, n, on = true) => `<div class="mono" style="width:28px;height:28px;border-radius:14px;font-size:13px;background:${c.muted};color:${on ? c.text : c.text2}">${n}</div>`;
+const warnBox = (c, t) => `<div style="display:flex;gap:8px;padding:10px 12px;border-radius:14px;background:#FFF4E0;color:#B86E00;font-size:13px;margin-top:10px">⚠︎ <span>${t}</span></div>`;
+
+const idIntro = c => phone('1 · Intro (from Profile)', c, `
+  ${navTitle(c, `${ic.back(c.accent)} Profile`, 'Identity verification')}
+  <div class="pad">
+    <div style="font-size:28px;font-weight:700;color:${c.text};margin-top:10px">Verify your identity</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:6px">Arabic Diraco needs to know it's really you before some services can be used. It takes a few minutes.</div>
+    <div style="margin-top:18px">${card(c, [
+      ['1', 'Choose your document', 'Passport, ID card or residence permit', 1],
+      ['2', 'Scan the document', 'The machine-readable lines are read on this device', 1],
+      ['3', 'Check your details', 'You confirm what was read', 1],
+      ['4', 'Selfie and liveness check', 'Not available yet', 0],
+      ['5', 'Review by AUTHENTIC', "You'll see the result here", 1],
+    ].map(([n, t, d, on], i, a) => row(c, num(c, n, on), `<span style="color:${on ? c.text : c.text2}">${t}</span>`, d, '', i === a.length - 1)).join(''))}</div>
+    <div class="row" style="gap:8px;margin-top:16px;font-size:13px;color:${c.text2}">${ic.shield(c.text2).replace(/25/g, '16')} Camera images are processed on your device and are not stored or uploaded.</div>
+    <div style="margin-top:18px">${button(c, 'Start')}</div>
+  </div>`);
+
+const idChoose = c => phone('2 · Choose document', c, `
+  ${navTitle(c, 'Cancel', '')}
+  <div class="pad">
+    <div style="font-size:28px;font-weight:700;color:${c.text};margin-top:6px">Choose your document</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:6px">Use a valid document in your own name.</div>
+    <div style="margin-top:16px">${card(c, [
+      ['Passport', 'Any country', 1], ['UAE Emirates ID', 'Card issued in the UAE', 1], ['European ID card', 'National ID card from an EU/EEA country', 1],
+      ['Driving licence', "Can't be read automatically yet", 0], ['Residence permit', 'Residence card with a machine-readable zone', 1],
+    ].map(([t, d, on], i, a) => `<div style="opacity:${on ? 1 : .6}">${row(c, tile(c, ic.idcard(c.text)), t, d, on ? ic.chevron(c.text2) : pillTag(c, 'Not supported yet', 'neutral'), i === a.length - 1)}</div>`).join(''))}</div>
+  </div>`);
+
+const idScan = c => phone('3 · Scan (live, on device)', { ...c, bg: '#1b1d20', text: '#fff' }, `
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#3a3d42,#121315)"></div>
+  <div class="navbar" style="position:relative"><span class="row" style="gap:6px;color:#fff;font-size:17px">${ic.back('#fff')} Back</span><span style="font-size:17px;font-weight:600;color:#fff">Passport</span><span style="width:60px"></span></div>
+  <div style="position:absolute;left:34px;right:34px;top:170px;height:300px;border-radius:14px;background:#e9e4d6;box-shadow:0 10px 30px rgba(0,0,0,.4);transform:rotate(-1.5deg);padding:16px;font-family:'Courier New',monospace;color:#2b2b2b">
+    <div style="display:flex;gap:12px"><div style="width:84px;height:104px;background:#cfc7b3;border-radius:6px"></div><div style="font-size:11px;line-height:1.7;font-family:Inter">UTOPIA · PASSPORT<br>Surname: SPECIMEN<br>Given names: TEST PERSON<br>Date of birth: 15 JAN 1990</div></div>
+    <div style="position:absolute;bottom:18px;left:12px;right:12px;font-size:10.3px;letter-spacing:.2px;line-height:1.55">P&lt;UTOSPECIMEN&lt;&lt;TEST&lt;PERSON&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>X123456785UTO9001158F3412318&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;08</div>
+  </div>
+  <div style="position:absolute;left:24px;right:24px;top:405px;height:90px;border:2px dashed rgba(255,255,255,.9);border-radius:14px"></div>
+  <div style="position:absolute;left:16px;right:16px;bottom:40px;background:#fff;border-radius:20px;padding:16px;text-align:center">
+    <div style="font-size:15px;font-weight:500;color:${L.text}">Open the photo page and scan the two lines of letters and &lt;&lt;&lt; at the bottom.</div>
+    <div style="font-size:13px;color:${c.text2};margin-top:6px">Hold steady in good light, without glare.</div>
+    <div style="font-size:13px;font-weight:600;color:${c.accent};margin-top:8px">Type the lines instead</div>
+  </div>`);
+
+const idReview = (c, expired) => phone(expired ? '4b · Review — problems block submitting' : '4 · Check your details', c, `
+  ${navTitle(c, `${ic.back(c.accent)} Back`, '')}
+  <div class="pad">
+    <div style="font-size:28px;font-weight:700;color:${c.text}">Check your details</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:6px">Compare these with your document. If anything is wrong, scan again.</div>
+    ${expired ? warnBox(c, 'This document expired on 15 April 2012. Use a valid document.') : ''}
+    <div style="margin-top:12px">${card(c, [['Surname', expired ? 'ERIKSSON' : 'SPECIMEN'], ['Given names', expired ? 'ANNA MARIA' : 'TEST PERSON'], ['Document number', expired ? 'L898902C3' : 'X12345678'], ['Nationality', 'UTO'], ['Date of birth', expired ? '12 August 1974' : '15 January 1990'], ['Sex', 'Female'], ['Expiry date', expired ? '15 April 2012' : '31 December 2034'], ['Issued by', 'UTO']]
+      .map(([k, v], i, a) => `<div class="row" style="justify-content:space-between;padding:9px 0;${i < a.length - 1 ? `border-bottom:1px solid ${c.sep}` : ''}"><span style="font-size:13px;color:${c.text2}">${k}</span><span style="font-size:15px;font-weight:500;color:${c.text}">${v}</span></div>`).join(''))}</div>
+    ${expired ? '' : `<div style="margin-top:12px;padding:12px;border-radius:14px;background:${c.muted};font-size:12px;color:${c.text2};line-height:1.45"><b style="color:${c.text}">What happens next</b><br>Submitting starts a review of your identity. It does not verify you yet. For now only the document type is sent; the details above stay on this device and are discarded.</div>`}
+    <div class="row" style="gap:12px;margin-top:12px;opacity:${expired ? .45 : 1}"><div class="cb" style="width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:${expired ? c.surface : c.accent};border:1.5px solid ${expired ? c.sep : c.accent}">${expired ? '' : ic.check('#fff', 12)}</div><span style="font-size:13px;color:${c.text}">These details match my document, and it's mine.</span></div>
+    <div style="margin-top:12px;opacity:${expired ? .4 : 1}">${button(c, 'Submit for review')}</div>
+    <div style="margin-top:8px">${button(c, 'Scan again', 'secondary')}</div>
+  </div>`);
+
+const idStatus = c => phone('5 · Submitted (status from server)', c, `
+  ${navTitle(c, `${ic.back(c.accent)} Profile`, 'Identity verification')}
+  <div class="pad"><div style="margin-top:10px">${card(c, `
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div style="font-size:22px;font-weight:600;color:${c.text}">Submitted</div><div style="font-size:13px;color:${c.text2}">Passport</div></div>${pillTag(c, 'Pending', 'neutral')}</div>
+    <div style="font-size:15px;color:${c.text2};margin-top:10px">Your verification is waiting for document processing. Your identity is not verified yet.</div>
+    <div style="margin-top:10px">${['Document is genuine', 'Details are consistent', 'Liveness check', 'Face matches the document'].map((t, i) => `<div class="row" style="gap:10px;padding:10px 0;${i < 3 ? `border-bottom:1px solid ${c.sep}` : ''}">${ic.circle(c.text2)}<span style="flex:1;font-size:15px;color:${c.text}">${t}</span><span style="font-size:13px;color:${c.text2}">Pending</span></div>`).join('')}</div>
+    <div style="font-size:12px;color:${c.text2};margin-top:8px">Started 15 Dec 2026 at 10:41</div>`, '16px')}</div></div>`);
+
+const idHtml = html.replace(/<h1>[\s\S]*<\/body>/, `<h1>${wordmark(L, 20)} <span>Identity verification flow (mockup)</span></h1>
+<ul class="notes"><li>Mockup from the app's tokens and layouts, not a screenshot (no Xcode build yet). Document data shown is the synthetic "Utopia" specimen used in the tests.</li>
+<li>Selfie/liveness is shown as "not available yet": it needs a licensed vendor. Nothing in the app can show "Verified" unless the server reports it with all four checks passed.</li></ul>
+<div class="grid">${idIntro(L)}${idChoose(L)}${idScan(L)}${idReview(L, false)}${idReview(L, true)}${idStatus(L)}</div></body>`);
+fs.writeFileSync(path.join(out, 'identity.html'), idHtml);
+
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1780, height: 1000 }, deviceScaleFactor: 2 });
   await p.goto('file://' + path.join(out, 'preview.html'));
   await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(out, 'AUTHENTIC-app-preview.png'), fullPage: true });
+  await p.goto('file://' + path.join(out, 'identity.html'));
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(out, 'AUTHENTIC-identity-preview.png'), fullPage: true });
   await b.close();
 })();

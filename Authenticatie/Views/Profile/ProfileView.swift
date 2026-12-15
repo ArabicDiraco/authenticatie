@@ -6,12 +6,26 @@ struct ProfileView: View {
     @Environment(AppLock.self) private var lock
     @Environment(AuthSession.self) private var session
     @State private var confirmingSignOut = false
+    @State private var verification: IdentityVerification?
 
     private var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
         return "\(short) (\(build))"
+    }
+
+    private var identitySubtitle: String {
+        guard let verification else { return "Passport or ID card check" }
+        return verification.document?.title ?? "Document check"
+    }
+
+    /// Shows "Verified" only when the server reports a verified case with every check passed.
+    private var identityPill: (text: String, kind: StatusPill.Kind) {
+        guard let verification else { return ("Not verified", .neutral) }
+        if verification.isVerified { return ("Verified", .secure) }
+        if verification.isRejected { return ("Rejected", .warning) }
+        return (verification.status == "manual_review" ? "In review" : "Pending", .neutral)
     }
 
     private var initials: String {
@@ -48,10 +62,20 @@ struct ProfileView: View {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.success)
                         }
                         Divider().overlay(Brand.separator)
-                        InfoRow(systemImage: "person.text.rectangle", title: "Identity document",
-                                subtitle: "Passport or ID card check") {
-                            StatusPill(text: "Not verified", kind: .neutral)
+                        NavigationLink {
+                            IdentityVerificationView()
+                        } label: {
+                            InfoRow(systemImage: "person.text.rectangle", tone: verification?.isVerified == true ? .success : .neutral,
+                                    title: "Identity document", subtitle: identitySubtitle) {
+                                HStack(spacing: Spacing.xs) {
+                                    StatusPill(text: identityPill.text, kind: identityPill.kind)
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(Brand.textSecondary)
+                                }
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
 
                     // Security
@@ -96,6 +120,7 @@ struct ProfileView: View {
             }
             .background(Brand.background.ignoresSafeArea())
             .navigationTitle("Profile")
+            .task { verification = try? await AccountSecurityAPI(session: session).currentVerification() }
             .confirmationDialog("Sign out of AUTHENTIC?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { session.signOut() }
             } message: {

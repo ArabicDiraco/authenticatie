@@ -72,12 +72,56 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
     var tone: IconTile.Tone { category == .alerts ? .danger : .neutral }
 }
 
+/// The user's identity verification case (`/v1/identity/verifications`).
+struct IdentityVerification: Decodable, Identifiable, Hashable {
+    struct Check: Decodable, Hashable {
+        let name: String
+        let result: String
+
+        var title: String {
+            switch name {
+            case "document_authenticity": "Document is genuine"
+            case "data_consistency": "Details are consistent"
+            case "liveness": "Liveness check"
+            case "face_match": "Face matches the document"
+            default: name
+            }
+        }
+
+        var isPassed: Bool { result == "passed" }
+        var isFailed: Bool { result == "failed" }
+    }
+
+    let id: UUID
+    let documentType: String
+    let status: String
+    let createdAt: Date
+    let updatedAt: Date
+    let decidedAt: Date?
+    let checks: [Check]
+
+    /// True only when the server says "verified" *and* every check it returned passed.
+    /// Nothing on the device can make this true.
+    var isVerified: Bool { status == "verified" && !checks.isEmpty && checks.allSatisfy(\.isPassed) }
+    var isRejected: Bool { status == "rejected" }
+    var isOpen: Bool { status == "pending" || status == "manual_review" }
+
+    var document: DocumentKind? { DocumentKind(rawValue: documentType) }
+}
+
 enum AccountSecurityError: LocalizedError {
     /// Debug build running against the on-device stand-in instead of a server.
     case offline
+    /// The server already has an open verification for this user.
+    case verificationInProgress
 
     var errorDescription: String? {
-        "Devices and activity come from the AUTHENTIC server. Set AUTHENTIC_API_URL in the Xcode scheme to use a local server."
+        switch self {
+        case .offline:
+            "This needs the AUTHENTIC server. Set AUTHENTIC_API_URL in the Xcode scheme to use a local server."
+        case .verificationInProgress:
+            "You already have a verification in progress."
+        }
     }
 }
 
@@ -108,16 +152,45 @@ struct AccountSecurityAPI {
         }
     }
 
+    /// The newest verification case, or nil when the user never started one.
+    func currentVerification() async throws -> IdentityVerification? {
+        let (data, response) = try await send(makeRequest("v1/identity/verifications/current"))
+        switch response.statusCode {
+        case 200: return try decode(data)
+        case 404: return nil
+        default: throw EmailAuthError.server
+        }
+    }
+
+    /// Opens a case for review. The server starts it as pending; only document processing and
+    /// reviewers can move it on.
+    func startVerification(_ kind: DocumentKind) async throws -> IdentityVerification {
+        var request = try makeRequest("v1/identity/verifications")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["documentType": kind.rawValue])
+        let (data, response) = try await send(request)
+        switch response.statusCode {
+        case 201: return try decode(data)
+        case 409: throw AccountSecurityError.verificationInProgress
+        default: throw EmailAuthError.server
+        }
+    }
+
     // MARK: - Private
 
-    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
-        let (data, response) = try await send(makeRequest(path, query: query))
-        guard response.statusCode == 200 else { throw EmailAuthError.server }
+    private func decode<T: Decodable>(_ data: Data) throws -> T {
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
             throw EmailAuthError.server
         }
+    }
+
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let (data, response) = try await send(makeRequest(path, query: query))
+        guard response.statusCode == 200 else { throw EmailAuthError.server }
+        return try decode(data)
     }
 
     private func makeRequest(_ path: String, query: [URLQueryItem] = []) throws -> URLRequest {

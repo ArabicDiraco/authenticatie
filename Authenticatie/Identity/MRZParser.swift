@@ -5,10 +5,10 @@ import Foundation
 /// Valid check digits only mean the MRZ was read consistently. They say nothing about whether the
 /// document is genuine or belongs to the person holding it: that needs the chip (NFC, passive
 /// authentication) and a server-side review. A parsed MRZ never marks anyone as verified.
-struct MRZResult: Equatable {
-    enum Format: Equatable { case td1, td3 }
+struct MRZResult: Hashable {
+    enum Format: Hashable { case td1, td3 }
 
-    struct Check: Equatable {
+    struct Check: Hashable {
         let field: String
         let isValid: Bool
     }
@@ -34,6 +34,15 @@ struct MRZResult: Equatable {
 
     /// The expiry date (always 20YY), for showing "expired" before the user goes further.
     var expiry: Date? { MRZParser.date(fromYYMMDD: expiryDate, century: 2000) }
+
+    /// Date of birth. A two-digit year later than this year's is taken as 19YY.
+    func birth(relativeTo now: Date = .now) -> Date? {
+        guard let yy = Int(birthDate.prefix(2)) else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let currentYY = utc.component(.year, from: now) % 100
+        return MRZParser.date(fromYYMMDD: birthDate, century: yy > currentYY ? 1900 : 2000)
+    }
 }
 
 enum MRZParser {

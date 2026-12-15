@@ -11,6 +11,7 @@ struct HomeView: View {
 
     @State private var activity: [ActivityEvent] = []
     @State private var devices: [DeviceSession] = []
+    @State private var verification: IdentityVerification?
     @State private var loadError: String?
 
     var body: some View {
@@ -137,8 +138,15 @@ struct HomeView: View {
             .init(title: "Two-step codes",
                   detail: count == 0 ? "Add your first account" : "\(count) account\(count == 1 ? "" : "s"), stored on this device only",
                   isDone: count > 0),
-            .init(title: "Identity verification", detail: "Not available yet", isDone: false),
+            .init(title: "Identity verification", detail: identityDetail, isDone: verification?.isVerified == true),
         ]
+    }
+
+    private var identityDetail: String {
+        guard let verification else { return "Not started · in Profile" }
+        if verification.isVerified { return "Verified" }
+        if verification.isRejected { return "Not verified · you can start again" }
+        return verification.status == "manual_review" ? "In review" : "Submitted, waiting for review"
     }
 
     private func load() async {
@@ -147,6 +155,7 @@ struct HomeView: View {
             async let events = api.activity(limit: 10)
             async let sessions = api.devices()
             (activity, devices) = try await (events, sessions)
+            verification = try? await api.currentVerification()
             loadError = nil
         } catch is AccountSecurityError {
             loadError = "Not connected to the AUTHENTIC server (development build)."
