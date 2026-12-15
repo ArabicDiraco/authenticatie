@@ -1,3 +1,4 @@
+using Authentic.Api.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Authentic.Api.Data;
@@ -10,6 +11,8 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<VerificationCase> VerificationCases => Set<VerificationCase>();
+    public DbSet<VerificationCheck> VerificationChecks => Set<VerificationCheck>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -66,6 +69,28 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.PrevHash).HasMaxLength(64);
             e.Property(x => x.Hash).HasMaxLength(64);
             e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<VerificationCase>(e =>
+        {
+            e.ToTable("verification_cases", "identity");
+            e.Property(x => x.DocumentType).HasMaxLength(32);
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.DecisionReason).HasMaxLength(500);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            // At most one open case per user, also under concurrent requests.
+            e.HasIndex(x => x.UserId).IsUnique()
+                .HasFilter("status IN ('pending', 'manual_review')")
+                .HasDatabaseName("ux_verification_cases_one_open_per_user");
+            e.HasMany(x => x.Checks).WithOne().HasForeignKey(x => x.CaseId);
+        });
+
+        b.Entity<VerificationCheck>(e =>
+        {
+            e.ToTable("verification_checks", "identity");
+            e.Property(x => x.Name).HasMaxLength(32);
+            e.Property(x => x.Result).HasMaxLength(16);
+            e.HasIndex(x => new { x.CaseId, x.Name }).IsUnique();
         });
 
         // snake_case columns

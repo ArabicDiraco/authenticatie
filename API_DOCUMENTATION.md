@@ -107,6 +107,26 @@ The user's security log, newest first. `limit` is 1–200 (default 50). Only use
 [{ "id": 42, "occurredAt": "2026-12-15T10:02:00+00:00", "action": "session.created", "ip": "203.0.113.20", "currentSession": true }]
 ```
 
+## Identity verification
+
+Both need `Authorization: Bearer <accessToken>`. A case starts as `pending` and moves only through `pending → manual_review → verified | rejected` (or `pending → rejected`). **`verified` requires all four required checks — `document_authenticity`, `data_consistency`, `liveness`, `face_match` — to be `passed`**; the API rules and a database trigger both enforce this. OCR results never change a status. There is no endpoint that changes a status yet: document processing and reviewer tools (with staff authentication) come later.
+
+### `POST /v1/identity/verifications`
+
+Body `{ "documentType": "passport" }`, one of `passport`, `uae_emirates_id`, `european_id`, `driving_licence`, `residence_permit`. **201**:
+
+```json
+{ "id": "…", "documentType": "passport", "status": "pending", "createdAt": "…", "updatedAt": "…", "decidedAt": null,
+  "checks": [{ "name": "document_authenticity", "result": "pending" }, { "name": "data_consistency", "result": "pending" },
+             { "name": "liveness", "result": "pending" }, { "name": "face_match", "result": "pending" }] }
+```
+
+`400 invalid_document_type`; `409 verification_in_progress` when a pending or manual-review case already exists (enforced by a unique index, so also under parallel requests). Audited as `identity.verification_started`.
+
+### `GET /v1/identity/verifications/current`
+
+The newest case, same shape as above. `404 no_verification` if none.
+
 ## System
 
 `GET /health` → `{ "status": "ok" }`

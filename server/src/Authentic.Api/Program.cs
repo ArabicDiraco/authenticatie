@@ -1,3 +1,4 @@
+using Authentic.Api.Identity;
 using Authentic.Api.Audit;
 using Authentic.Api.Auth;
 using Authentic.Api.Data;
@@ -90,6 +91,7 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).WithTags("System");
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
+app.MapVerificationEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
