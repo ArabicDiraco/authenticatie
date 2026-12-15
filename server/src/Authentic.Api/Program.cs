@@ -1,3 +1,4 @@
+using Authentic.Api.Security;
 using Authentic.Api.Approvals;
 using Authentic.Api.Identity;
 using Authentic.Api.Audit;
@@ -99,17 +100,27 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
 });
 
+// Malformed request bodies are always a 400 problem, never a 500 with a stack trace
+// (ASP.NET throws on them in Development by default; ZAP finding AUTH-2026-002).
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
+
+// No "Server: Kestrel" banner.
+builder.WebHost.ConfigureKestrel(k => k.AddServerHeader = false);
+
 var app = builder.Build();
 
 // Fail fast on missing secrets instead of at the first request.
 _ = app.Services.GetRequiredService<AuthKeys>();
 
 app.UseForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!isDevelopment) app.UseHsts();
 
-app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
+// The API description is for developers; production only serves it when OpenApi:Expose is set.
+if (app.Configuration.GetValue("OpenApi:Expose", isDevelopment))
+    app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
 app.UseAuthentication();
 app.UseAuthorization();
 

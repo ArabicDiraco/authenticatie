@@ -2,6 +2,13 @@
 
 Newest entries first. Each entry: what changed, how it was verified, the commit.
 
+## 2026-12-15 — Security testing toolchain (first real scan run)
+
+- Installed and ran: Gitleaks, TruffleHog, Semgrep, Trivy, Nmap, Nuclei, ffuf, sqlmap, Wapiti, testssl.sh, OWASP ZAP (Docker). Against the repository and the local API only (`security/scope.json`).
+- Verified and fixed 4 findings (AUTH-2026-001..004): security headers / no-store on tokens, 500 on malformed JSON in Development, OpenAPI in production, widget app-link scheme. 1 open informational (production TLS policy). 6 new regression tests, mutation-checked; 102 backend tests pass. ZAP rerun: 0 warnings.
+- `security/` (scope check, scan runner, aggregator + release gate, triage), `.github/workflows/security.yml`, SECURITY_* docs, VULNERABILITY_REGISTER.md, CERTIFICATES.md.
+- Brand: 6 stickers and 10 feature icons (SVG + PNG), `brand/tools/make_stickers.js`.
+
 ## 2026-12-15 — Secure Browser (government sign-in only)
 
 - Private, sandboxed in-app browser that opens only government sign-in sites (DigiD, MijnOverheid, Belastingdienst, UWV, DUO, SVB, Rijksoverheid, eHerkenning, EU Login). Start page modelled on the owner's browser screenshot, in Diro style.
