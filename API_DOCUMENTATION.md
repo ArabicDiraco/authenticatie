@@ -1,0 +1,95 @@
+# AUTHENTIC API
+
+Base URL (production, once deployed): `https://api.authic.org`. **Not deployed yet.**
+Machine-readable spec: [`docs/api/openapi-v1.json`](docs/api/openapi-v1.json), also served live at `/openapi/v1.json`.
+
+All requests and responses are JSON. Errors are RFC 9457 problem details with a stable `code`:
+
+```json
+{ "title": "invalid code", "status": 400, "detail": "That code isn't right.", "code": "invalid_code" }
+```
+
+## Email sign-in
+
+### `POST /v1/auth/email/start`
+
+Sends a 6-digit code by email.
+
+```json
+{ "email": "sam@example.com", "preferEmailContact": false }
+```
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 202 | — | Code sent. Identical response whether or not the address already has an account |
+| 400 | `invalid_email` | Not a plausible address |
+| 429 | `rate_limited` | More than 5 codes to this address, or 20 from this IP, in the last hour. `Retry-After` header set |
+| 503 | `email_unavailable` | The email provider failed; try again |
+
+Rules: codes are valid 10 minutes; a new code invalidates the previous one; codes and addresses are stored only as HMAC-SHA256 hashes.
+
+### `POST /v1/auth/email/verify`
+
+```json
+{ "email": "sam@example.com", "code": "482913" }
+```
+
+**200**
+
+```json
+{ "accessToken": "eyJ…", "refreshToken": "q3V…", "expiresIn": 600, "tokenType": "Bearer" }
+```
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `invalid_email`, `invalid_code` | Wrong format, or wrong code (counts as an attempt) |
+| 403 | `account_blocked` | The account is blocked |
+| 410 | `code_expired` | No live code: expired, already used, replaced or locked |
+| 429 | `too_many_attempts` | 5th wrong attempt; the code is now invalid |
+
+Creates the account on first verification. Each verification creates a new session.
+
+## Tokens
+
+- **Access token:** JWT, ES256, 10 minutes. Claims: `sub` (user id), `sid` (session id), `iss` `https://api.authic.org`, `aud` `authentic-ios`. Rejected immediately once its session is revoked.
+- **Refresh token:** opaque, 256-bit, 30 days, stored only as a SHA-256 hash. **Single use:** every refresh returns a new one.
+
+### `POST /v1/auth/token/refresh`
+
+```json
+{ "refreshToken": "q3V…" }
+```
+
+**200**: same body as verify (new access and refresh token).
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | Missing token |
+| 401 | `invalid_token` | Unknown, expired or revoked |
+| 401 | `token_reused` | A token that was already used was presented again. Treated as theft: the whole session is revoked and the user must sign in again |
+
+### `POST /v1/auth/logout`
+
+Header `Authorization: Bearer <accessToken>`. **204**. Revokes the current session and its refresh tokens; other devices stay signed in.
+
+## Identity
+
+### `GET /v1/me`
+
+Header `Authorization: Bearer <accessToken>`. **200**
+
+```json
+{ "userId": "e188e9b1-…", "email": "sam@example.com", "sessionId": "5d2ed080-…" }
+```
+
+## System
+
+`GET /health` → `{ "status": "ok" }`
+
+## Audit
+
+Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.email.locked_out`, `user.created`, `auth.email.verified`, `session.created`, `session.logout`, `security.refresh_token_reuse`, `auth.email.rate_limited`) is written to `audit.audit_events`. Each row holds the SHA-256 of the previous row; the database rejects `UPDATE`, `DELETE` and `TRUNCATE` on that table.
+
+## Planned
+
+Passkeys, recovery codes, devices, push and transaction approvals, identity verification: see `docs/BLUEPRINT.md` §7.
