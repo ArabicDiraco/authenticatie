@@ -1,8 +1,7 @@
 import SwiftUI
 import UIKit
-import VisionKit
 
-/// Add Account (Scan QR), as in the design: dark camera area with corner brackets and a scan
+/// Add Account (Scan code), as in the design: dark camera area with corner brackets and a scan
 /// line, a white panel underneath with manual entry and the torch.
 struct ScannerSheet: View {
     var onScan: (Account) -> Void
@@ -16,7 +15,7 @@ struct ScannerSheet: View {
     @State private var sweep = false
 
     private var scannerAvailable: Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        CodeScannerView.isAvailable
     }
 
     var body: some View {
@@ -26,7 +25,7 @@ struct ScannerSheet: View {
                 bottomPanel
             }
             .background(Brand.background.ignoresSafeArea())
-            .navigationHeader("Scan QR Code", subtitle: "Two-step setup code or AUTHENTIC login code")
+            .navigationHeader("Scan Code", subtitle: "AUTHENTIC sign-in code or two-step setup code")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -51,7 +50,7 @@ struct ScannerSheet: View {
         ZStack {
             Color(hex: 0x2B2F33)
             if scannerAvailable {
-                QRScannerView(onFound: handle)
+                CodeScannerView(onFound: handle)
                 frame
             } else {
                 VStack(spacing: Spacing.s) {
@@ -109,7 +108,7 @@ struct ScannerSheet: View {
 
     private var bottomPanel: some View {
         VStack(spacing: Spacing.m) {
-            Text("Hold your camera up to the QR code provided by the service (GitHub, Google, etc.)")
+            Text("Hold your camera up to the AUTHENTIC code on the sign-in page, or the QR code from the service (GitHub, Google, etc.)")
                 .font(Typo.footnote)
                 .foregroundStyle(Brand.textSecondary)
                 .multilineTextAlignment(.center)
@@ -151,68 +150,12 @@ struct ScannerSheet: View {
             return
         }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a two-step verification or AUTHENTIC login QR code"
+            errorMessage = "This isn't a two-step verification QR code or an AUTHENTIC login code"
             return
         }
         hasScanned = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         onScan(account)
         dismiss()
-    }
-}
-
-private struct QRScannerView: UIViewControllerRepresentable {
-    var onFound: (String) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onFound: onFound)
-    }
-
-    func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: [.qr])],
-            qualityLevel: .balanced,
-            recognizesMultipleItems: false,
-            isHighFrameRateTrackingEnabled: false,
-            isHighlightingEnabled: false
-        )
-        scanner.delegate = context.coordinator
-        return scanner
-    }
-
-    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
-        context.coordinator.onFound = onFound
-        if !scanner.isScanning {
-            try? scanner.startScanning()
-        }
-    }
-
-    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
-        scanner.stopScanning()
-    }
-
-    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        var onFound: (String) -> Void
-
-        init(onFound: @escaping (String) -> Void) {
-            self.onFound = onFound
-        }
-
-        func dataScanner(_ dataScanner: DataScannerViewController,
-                         didAdd addedItems: [RecognizedItem],
-                         allItems: [RecognizedItem]) {
-            for item in addedItems {
-                if case .barcode(let barcode) = item, let payload = barcode.payloadStringValue {
-                    onFound(payload)
-                    return
-                }
-            }
-        }
-
-        func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: RecognizedItem) {
-            if case .barcode(let barcode) = item, let payload = barcode.payloadStringValue {
-                onFound(payload)
-            }
-        }
     }
 }

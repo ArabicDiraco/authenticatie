@@ -135,7 +135,7 @@ struct ContentView: View {
                 .foregroundStyle(Brand.textSecondary)
                 .multilineTextAlignment(.center)
             Spacer()
-            PillButton(title: "Scan QR Code", systemImage: "qrcode.viewfinder") { showingScanner = true }
+            PillButton(title: "Scan Code", systemImage: "qrcode.viewfinder") { showingScanner = true }
             PillButton(title: "Enter Setup Key Manually", style: .outline) { showingManualEntry = true }
         }
         .padding(.horizontal, Spacing.screen)
@@ -150,7 +150,7 @@ struct ContentView: View {
             Button {
                 showingScanner = true
             } label: {
-                Label("Scan QR code", systemImage: "qrcode.viewfinder")
+                Label("Scan code", systemImage: "qrcode.viewfinder")
             }
             Button {
                 showingManualEntry = true

@@ -1,0 +1,10 @@
+{
+  "name": "@authic/dotcode",
+  "version": "1.0.0",
+  "description": "AUTHENTIC Dot Code: encoder and reference reader for the round dot code that replaces the login QR code.",
+  "type": "module",
+  "main": "authentic-dotcode.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": { "test": "node --test test/*.test.js" }
+}

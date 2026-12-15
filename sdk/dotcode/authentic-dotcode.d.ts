@@ -1,0 +1,25 @@
+export interface DotCodeLogin {
+  id: string;
+  token: string;
+  code: string;
+}
+export interface DotCodeCell {
+  x: number;
+  y: number;
+  dark: boolean;
+}
+export interface DotCode {
+  cells: DotCodeCell[];
+  markers: [number, number][];
+  radius: number;
+}
+export const VERSION: number;
+export const RADIUS: number;
+export const MARKER_OUTER: number;
+export const MARKER_INNER: number;
+export const MARKER_DOT: number;
+export function parseLoginLink(link: string): DotCodeLogin | null;
+export function encode(login: DotCodeLogin): DotCode;
+export function layout(): { cells: [number, number][]; count: number; totalBytes: number; ecBytes: number; stride: number };
+export function decodeBits(darkByCell: Uint8Array): DotCodeLogin | null;
+export function readImage(gray: Uint8Array, width: number, height: number): DotCodeLogin | null;
