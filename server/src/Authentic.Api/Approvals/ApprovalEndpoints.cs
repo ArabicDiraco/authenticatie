@@ -21,7 +21,19 @@ public sealed record CreatedLoginRequest(Guid Id, string Link, string AppLink, s
 /// the AUTHENTIC app) or "app" (tapped "Log in with AUTHENTIC" inside a mobile app, such as Diro).</param>
 public sealed record LoginResult(string Subject, string? Email, DateTimeOffset ApprovedAt, string Authenticator,
     string Channel, string DeviceName, string SignedPayload, string Signature, string DevicePublicKey);
-public sealed record LoginRequestState(Guid Id, string Status, string Channel, DateTimeOffset ExpiresAt, LoginResult? Result);
+/// <summary>Who declined a request: their pairwise subject for this client (the same one an approval gives).</summary>
+/// <param name="Signed">Whether the decision was signed with the person's device key.</param>
+public sealed record DecidedBy(string Subject, DateTimeOffset DecidedAt, bool Signed);
+/// <param name="DecidedBy">Set when the request was declined, so the service can count it against that account.</param>
+public sealed record LoginRequestState(Guid Id, string Status, string Channel, DateTimeOffset ExpiresAt, LoginResult? Result,
+    DecidedBy? DecidedBy = null);
+/// <param name="Reason">3 to 40 of a-z and _, for example <c>wireless_blocked</c>.</param>
+/// <param name="Reference">The service's own reference, such as its fraud case number (at most 64 characters).</param>
+/// <param name="Until">When the flag ends on its own; at most (and by default) 30 days from now.</param>
+public sealed record ReportBody(string? Reason, string? Reference, DateTimeOffset? Until);
+public sealed record ReportResponse(bool Flagged, string Subject, DateTimeOffset ExpiresAt);
+public sealed record ClearFlagsBody(string? Subject);
+public sealed record ClearFlagsResponse(int Cleared);
 
 // App side
 public sealed record ClaimBody(string? Token);
@@ -52,6 +64,10 @@ public static class ApprovalEndpoints
         var rp = app.MapGroup("/v1/login-requests").WithTags("Login with AUTHENTIC (services)");
         rp.MapPost("/", Create).Produces<CreatedLoginRequest>(201).ProducesProblem(400).ProducesProblem(401);
         rp.MapGet("/{id:guid}", State).Produces<LoginRequestState>().ProducesProblem(401).ProducesProblem(404);
+        rp.MapPost("/{id:guid}/report", Report).Produces<ReportResponse>().ProducesProblem(400).ProducesProblem(401)
+            .ProducesProblem(404).ProducesProblem(409);
+        app.MapPost("/v1/flags/clear", ClearFlags).Produces<ClearFlagsResponse>().ProducesProblem(400).ProducesProblem(401)
+            .WithTags("Login with AUTHENTIC (services)");
 
         var user = app.MapGroup("/v1/login-requests/{id:guid}").RequireAuthorization().WithTags("Login with AUTHENTIC (app)");
         user.MapPost("/claim", Claim).Produces<LoginRequestDetails>().ProducesProblem(404).ProducesProblem(409).ProducesProblem(410);
@@ -180,8 +196,87 @@ public static class ApprovalEndpoints
                 request.DecidedAt!.Value, "AUTHENTIC", request.Channel, key.Name, ApprovalRules.Payload(request, "approve"),
                 request.Signature!, Convert.ToBase64String(key.PublicKey));
         }
-        return Results.Ok(new LoginRequestState(request.Id, status, request.Channel, request.ExpiresAt, result));
+        DecidedBy? decidedBy = null;
+        if (status == LoginStatus.Rejected && request.UserId is { } rejectedBy && request.DecidedAt is { } decidedAt)
+            decidedBy = new DecidedBy(ApprovalRules.PairwiseSubject(keys.OtpPepper, client.Id, rejectedBy), decidedAt, request.Signature is not null);
+        return Results.Ok(new LoginRequestState(request.Id, status, request.Channel, request.ExpiresAt, result, decidedBy));
     }
+
+    private static readonly System.Text.RegularExpressions.Regex FlagReason = new("^[a-z_]{3,40}$");
+    private static readonly TimeSpan FlagMaxAge = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// POST /v1/login-requests/{id}/report — the service flags the account that approved or declined this request,
+    /// after a security event on its side (for example: Wireless blocked after repeated failed pairings). While the
+    /// flag is active that person can't approve payments for this service. Repeating it extends the end date.
+    /// </summary>
+    private static async Task<IResult> Report(Guid id, ReportBody body, HttpContext http, AuthenticDbContext db, AuthKeys keys,
+        AuditLog audit, IOptions<ApprovalOptions> options, TimeProvider time, CancellationToken ct)
+    {
+        var client = AuthenticateClient(http, options.Value);
+        if (client is null) return ClientUnauthorized();
+        var reason = (body.Reason ?? "").Trim();
+        if (!FlagReason.IsMatch(reason))
+            return Problems.Of(400, "invalid_reason", "Give a reason of 3 to 40 lowercase letters or underscores.");
+        var reference = string.IsNullOrWhiteSpace(body.Reference) ? null : body.Reference.Trim();
+        if (reference is { Length: > 64 }) return Problems.Of(400, "invalid_reference", "The reference is at most 64 characters.");
+
+        var request = await db.LoginRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.ClientId == client.Id, ct);
+        if (request is null) return Problems.Of(404, "login_request_not_found", "No such login request.");
+        if (request.UserId is not { } userId || request.Status is not (LoginStatus.Approved or LoginStatus.Rejected))
+            return Problems.Of(409, "login_request_undecided", "Only a request someone approved or declined can be reported.");
+
+        var now = time.GetUtcNow();
+        var until = body.Until is { } u && u < now + FlagMaxAge ? u : now + FlagMaxAge;
+        if (until <= now) return Problems.Of(400, "invalid_until", "The end date must be in the future.");
+        var subject = ApprovalRules.PairwiseSubject(keys.OtpPepper, client.Id, userId);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var flag = await db.ClientFlags.FirstOrDefaultAsync(f => f.ClientId == client.Id && f.UserId == userId
+            && f.ClearedAt == null && f.ExpiresAt > now, ct);
+        if (flag is null)
+        {
+            flag = new ClientFlag
+            {
+                Id = Guid.NewGuid(), ClientId = client.Id, UserId = userId, Subject = subject, Reason = reason,
+                Reference = reference, LoginRequestId = id, CreatedAt = now, ExpiresAt = until,
+            };
+            db.ClientFlags.Add(flag);
+        }
+        else if (until > flag.ExpiresAt)
+        {
+            flag.ExpiresAt = until;
+        }
+        await db.SaveChangesAsync(ct);
+        await audit.AppendAsync("account.flagged_by_service", userId, null, http.Connection.RemoteIpAddress?.ToString(),
+            new { clientId = client.Id, clientName = client.Name, reason, reference, requestId = id, expiresAt = flag.ExpiresAt }, ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(new ReportResponse(true, subject, flag.ExpiresAt));
+    }
+
+    /// <summary>POST /v1/flags/clear — the service lifts its flags on the account with this pairwise subject.</summary>
+    private static async Task<IResult> ClearFlags(ClearFlagsBody body, HttpContext http, AuthenticDbContext db, AuditLog audit,
+        IOptions<ApprovalOptions> options, TimeProvider time, CancellationToken ct)
+    {
+        var client = AuthenticateClient(http, options.Value);
+        if (client is null) return ClientUnauthorized();
+        var subject = (body.Subject ?? "").Trim();
+        if (subject.Length is 0 or > 64) return Problems.Of(400, "invalid_subject", "Give the account's subject.");
+        var now = time.GetUtcNow();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var flags = await db.ClientFlags.Where(f => f.ClientId == client.Id && f.Subject == subject && f.ClearedAt == null)
+            .ToListAsync(ct);
+        foreach (var f in flags) f.ClearedAt = now;
+        await db.SaveChangesAsync(ct);
+        foreach (var userId in flags.Select(f => f.UserId).Distinct())
+            await audit.AppendAsync("account.flag_cleared_by_service", userId, null, http.Connection.RemoteIpAddress?.ToString(),
+                new { clientId = client.Id, clientName = client.Name, cleared = flags.Count }, ct);
+        await tx.CommitAsync(ct);
+        return Results.Ok(new ClearFlagsResponse(flags.Count));
+    }
+
+    /// <summary>Whether a service has flagged this account (payments for that service can't be approved).</summary>
+    internal static Task<bool> IsFlaggedAsync(AuthenticDbContext db, string clientId, Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        db.ClientFlags.AnyAsync(f => f.ClientId == clientId && f.UserId == userId && f.ClearedAt == null && f.ExpiresAt > now, ct);
 
     private static string EffectiveStatus(LoginRequest r, DateTimeOffset now) =>
         r.Status is LoginStatus.Pending or LoginStatus.Claimed && now >= r.ExpiresAt ? LoginStatus.Expired : r.Status;
@@ -274,6 +369,17 @@ public static class ApprovalEndpoints
                 await tx.CommitAsync(ct);
                 return Problems.Of(403, "device_too_new",
                     $"For your safety, payments can't be approved from a newly added device until {paymentsFrom:yyyy-MM-dd HH:mm} UTC. Logins work right away.");
+            }
+            if (decision == "approve" && request.Amount is not null && await IsFlaggedAsync(db, request.ClientId, userId, now, ct))
+            {
+                // The service reported a security event on this account: no payment approvals until it has reviewed it.
+                // The request stays open so the user can still decline it.
+                await audit.AppendAsync("security.flagged_payment_blocked", userId, sessionId, http.Connection.RemoteIpAddress?.ToString(),
+                    new { requestId = request.Id, clientId = request.ClientId }, ct);
+                await tx.CommitAsync(ct);
+                var flaggedBy = o.Clients.FirstOrDefault(c => c.Id == request.ClientId)?.Name ?? "This service";
+                return Problems.Of(403, "account_flagged",
+                    $"{flaggedBy} has paused payment approvals while its fraud team reviews a security alert on your account. They will contact you.");
             }
             key.LastUsedAt = now;
         }

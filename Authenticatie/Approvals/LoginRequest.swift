@@ -69,6 +69,8 @@ enum LoginApprovalError: LocalizedError, Equatable {
     case notFound, expired, claimedElsewhere, alreadyAnswered, noSecureEnclave, cancelled, rejectedSignature
     /// The server's new-device payment delay; the text says from when payments are possible.
     case deviceTooNew(String)
+    /// The service paused payment approvals after a security alert on this account (logins still work).
+    case accountFlagged(String)
     case keyBelongsToOtherAccount, tooManyDevices
     /// The key isn't bound to this sign-in session (yet); bind it and try again.
     case needsRebind
@@ -87,6 +89,7 @@ enum LoginApprovalError: LocalizedError, Equatable {
         case .cancelled: "Face ID was cancelled. Nothing was approved."
         case .rejectedSignature: "The server didn't accept this device's signature. Try again."
         case .deviceTooNew(let detail): detail
+        case .accountFlagged(let detail): detail
         case .keyBelongsToOtherAccount: "This iPhone's approval key belongs to another account. A new one is set up next time."
         case .tooManyDevices: "You have too many devices for approvals. Remove an old one in Trusted Devices."
         case .needsRebind: "This iPhone needs to confirm its approval key again. Try again."
@@ -108,6 +111,8 @@ enum LoginApprovalError: LocalizedError, Equatable {
         case (400, _): .rejectedSignature
         case (403, "device_too_new"):
             .deviceTooNew(problemDetail ?? "Payments can't be approved from a newly added iPhone for 24 hours. Logins work right away.")
+        case (403, "account_flagged"):
+            .accountFlagged(problemDetail ?? "This service has paused payment approvals while its fraud team reviews a security alert on your account. They will contact you.")
         default: nil
         }
     }

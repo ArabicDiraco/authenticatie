@@ -46,3 +46,32 @@ test('verifySignature rejects malformed keys and signatures', () => {
   assert.equal(verifySignature('AAAA', 'x', 'AAAA'), false);
   assert.equal(verifySignature(raw, 'x', 'AAAA'), false);
 });
+
+test('reportLoginRequest and clearFlags send the service credentials and the right body', async () => {
+  const calls = [];
+  const fake = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith('/report')) return new Response(JSON.stringify({ flagged: true, subject: 's'.repeat(32), expiresAt: '2027-01-15T00:00:00Z' }));
+    if (url.endsWith('/v1/flags/clear')) return new Response(JSON.stringify({ cleared: 1 }));
+    return new Response(JSON.stringify({ code: 'login_request_undecided', detail: 'x' }), { status: 409 });
+  };
+  const client = new AuthenticLogin({ clientId: 'diraco-pay', clientSecret: 'secret', baseUrl: 'http://api.test/', fetch: fake });
+  const flag = await client.reportLoginRequest(id, { reason: 'wireless_blocked', reference: 'FC-20261216-ABCDE', until: new Date('2027-01-15T00:00:00Z') });
+  assert.equal(flag.subject, 's'.repeat(32));
+  assert.equal(calls[0].url, `http://api.test/v1/login-requests/${id}/report`);
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.authorization, 'Basic ' + Buffer.from('diraco-pay:secret').toString('base64'));
+  assert.deepEqual(JSON.parse(calls[0].init.body), { reason: 'wireless_blocked', reference: 'FC-20261216-ABCDE', until: '2027-01-15T00:00:00.000Z' });
+  assert.deepEqual(await client.clearFlags('s'.repeat(32)), { cleared: 1 });
+  assert.deepEqual(JSON.parse(calls[1].init.body), { subject: 's'.repeat(32) });
+
+  assert.throws(() => client.reportLoginRequest(id, { reason: 'Not ok' }), /reason/);
+  assert.throws(() => client.reportLoginRequest('../x', { reason: 'wireless_blocked' }), /invalid login request id/);
+  assert.throws(() => client.clearFlags(''), /invalid subject/);
+  const undecided = await (async () => {
+    const c = new AuthenticLogin({ clientId: 'a', clientSecret: 'b', baseUrl: 'http://api.test', fetch: async () => new Response('{"code":"login_request_undecided"}', { status: 409 }) });
+    return c.reportLoginRequest(id, { reason: 'wireless_blocked' }).catch(e => e);
+  })();
+  assert.equal(undecided.status, 409);
+  assert.equal(undecided.code, 'login_request_undecided');
+});
