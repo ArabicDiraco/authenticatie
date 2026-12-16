@@ -47,8 +47,9 @@ final class AppLock {
         let enabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
         isEnabled = enabled
         autoLock = AutoLock(rawValue: UserDefaults.standard.integer(forKey: Self.autoLockKey)) ?? .immediately
-        isLocked = enabled && AppLock.canAuthenticate
-        shouldPrompt = isLocked
+        let locked = enabled && AppLock.canAuthenticate
+        isLocked = locked
+        shouldPrompt = locked
     }
 
     static var canAuthenticate: Bool {
