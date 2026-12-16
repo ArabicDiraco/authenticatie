@@ -161,7 +161,10 @@ struct ScannerSheet: View {
             return
         }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a two-step verification, AUTHENTIC login or EU wallet code"
+            // Never opened: not in a browser, not in another app. Only a message.
+            let message = ScanRejection(payload: payload).message
+            if errorMessage != message { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+            errorMessage = message
             return
         }
         hasScanned = true

@@ -67,11 +67,9 @@ struct LoginApprovalFlow: View {
     private func load() async {
         do {
             let details = try await AccountSecurityAPI(session: session).claim(link)
-            switch details.status {
-            case "approved": phase = .finished(details, approved: true)
-            case "rejected": phase = .finished(details, approved: false)
-            default: phase = .ready(details)
-            }
+            // Only an open request is shown. A used or expired one is an error, never "logged in".
+            try ApprovalState.checkOpen(details)
+            phase = .ready(details)
         } catch {
             phase = .failed((error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription ?? "")
         }
@@ -101,11 +99,15 @@ struct LoginApprovalFlow: View {
             } else {
                 result = try await api.decide(details, .reject, deviceKeyId: nil, signature: nil)
             }
+            try ApprovalState.checkDecided(result, as: decision)
             UINotificationFeedbackGenerator().notificationOccurred(decision == .approve ? .success : .warning)
             phase = .finished(result, approved: decision == .approve)
         } catch LoginApprovalError.cancelled {
             phase = .ready(details)
             error = LoginApprovalError.cancelled.errorDescription
+        } catch let failure as LoginApprovalError where [.expired, .alreadyAnswered, .notFound, .claimedElsewhere, .unexpectedAnswer].contains(failure) {
+            // The request is over: no buttons any more, only what happened.
+            phase = .failed(failure.errorDescription ?? "")
         } catch {
             phase = .ready(details)
             self.error = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
@@ -209,6 +211,17 @@ struct ApprovalRequestView: View {
                     .foregroundStyle(Brand.textPrimary)
                     .multilineTextAlignment(.center)
 
+                // The service code, large, to compare with the one under the code on the other screen.
+                VStack(spacing: Spacing.xxs) {
+                    Text(details.displayCode)
+                        .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Brand.textPrimary)
+                        .accessibilityLabel("Code \(details.displayCode.map(String.init).joined(separator: " "))")
+                    Text("Same code on the \(details.clientName) screen?")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Brand.textSecondary)
+                }
+
                 if let transaction = details.transaction {
                     VStack(spacing: Spacing.xxs) {
                         Text(transaction.formattedAmount)
@@ -222,9 +235,9 @@ struct ApprovalRequestView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    detail("Code", details.displayCode)
-                    if let device = details.requesterUserAgent { detail("Device", device) }
-                    if let location = details.requesterLocation { detail("Location", location) }
+                    detail("Service", details.clientDomain.map { "\(details.clientName) (\($0))" } ?? details.clientName)
+                    detail("Device", details.requesterDevice ?? "Not shared by \(details.clientName)")
+                    detail("Location", details.requesterLocation ?? "Not shared by \(details.clientName)")
                     if let ip = details.requesterIp { detail("IP", ip) }
                     detail("Time", details.createdAt.formatted(.relative(presentation: .named)))
                 }
@@ -267,7 +280,7 @@ struct ApprovalRequestView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: Spacing.s) {
                 PillButton(title: "Yes, Approve with Face ID", isEnabled: !expired, isLoading: isWorking, action: onApprove)
-                PillButton(title: "No, Reject", style: .outline, isEnabled: !isWorking && !expired, action: onReject)
+                PillButton(title: "No, Reject", style: .outline, isEnabled: !isWorking, action: onReject)
                 Text(expired ? "This request has expired" : String(format: "Expires in %02d:%02d", remaining / 60, remaining % 60))
                     .font(Typo.footnote.monospacedDigit())
                     .foregroundStyle(expired ? Brand.danger : Brand.textSecondary)
