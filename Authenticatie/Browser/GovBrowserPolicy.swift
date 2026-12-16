@@ -29,10 +29,8 @@ enum GovBrowserPolicy {
         let code: String
         let name: String
         var id: String { code }
-        /// Regional-indicator flag; the EU has its own flag emoji.
-        var flag: String {
-            code.unicodeScalars.compactMap { Unicode.Scalar(127_397 + $0.value) }.map(String.init).joined()
-        }
+        /// Flag image in the asset catalog (`Flags/Flag-<code>`, drawn by `brand/tools/make_flags.js`).
+        var flagAsset: String { "Flag-" + code }
     }
 
     private static func site(_ country: String, _ name: String, _ detail: String, _ domain: String, _ start: String) -> Site {

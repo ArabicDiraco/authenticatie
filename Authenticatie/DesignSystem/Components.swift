@@ -346,17 +346,27 @@ struct SearchField: View {
     }
 }
 
-/// SF Symbol on a soft rounded square, for list rows.
+/// SF Symbol, or one of AUTHENTIC's own SVG icons (`asset`), on a soft rounded square.
 struct IconTile: View {
     enum Tone { case neutral, success, warning, danger }
 
-    let systemImage: String
+    var systemImage: String = ""
+    /// Name of a template icon in Assets.xcassets/Icons; used instead of `systemImage`.
+    var asset: String?
     var tone: Tone = .neutral
     var size: CGFloat = Size.rowIcon
 
+    @ViewBuilder private var glyph: some View {
+        if let asset {
+            BrandIcon(asset, size: size * 0.45)
+        } else {
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.45, weight: .semibold))
+        }
+    }
+
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: size * 0.45, weight: .semibold))
+        glyph
             .foregroundStyle(foreground)
             .frame(width: size, height: size)
             .background(background, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
@@ -379,6 +389,27 @@ struct IconTile: View {
         case .warning: Brand.warningSoft
         case .danger: Brand.dangerSoft
         }
+    }
+}
+
+/// One of AUTHENTIC's own icons (SVG template images in Assets.xcassets/Icons), tinted by the
+/// foreground style like text.
+struct BrandIcon: View {
+    let name: String
+    var size: CGFloat
+
+    init(_ name: String, size: CGFloat = 18) {
+        self.name = name
+        self.size = size
+    }
+
+    var body: some View {
+        Image(name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

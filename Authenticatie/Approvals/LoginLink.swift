@@ -30,6 +30,8 @@ struct LoginLink: Hashable, Identifiable {
     }
 
     init?(url: URL) {
+        // Exactly the link the server makes: no port, no user name, no query, no fragment.
+        guard url.port == nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
         let parts: [String]
         switch url.scheme?.lowercased() {
         case "https" where url.host?.lowercased() == Self.webHost:

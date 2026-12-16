@@ -75,7 +75,6 @@ struct SecureBrowserView: View {
             HStack(spacing: Spacing.s) {
                 Wordmark(height: 19)
                 Spacer()
-                StatusPill(text: "Private")
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
@@ -113,11 +112,7 @@ struct SecureBrowserView: View {
                 .keyboardType(.webSearch)
                 .submitLabel(.go)
                 .onSubmit(submit)
-            if query.isEmpty {
-                Image(systemName: "checkmark.shield.fill")
-                    .foregroundStyle(Brand.success)
-                    .accessibilityLabel("Protected")
-            } else {
+            if !query.isEmpty {
                 Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(Brand.textSecondary)
                 }
@@ -160,7 +155,7 @@ struct SecureBrowserView: View {
                     let selected = c.code == country
                     Button { country = c.code } label: {
                         HStack(spacing: 6) {
-                            Text(c.flag)
+                            FlagImage(asset: c.flagAsset)
                             Text(c.name).font(Typo.footnote.weight(selected ? .semibold : .regular))
                         }
                         .padding(.horizontal, Spacing.s)
@@ -350,6 +345,22 @@ struct SecureBrowserView: View {
         } else {
             model.notice = "Only government sign-in sites can be opened here."
         }
+    }
+}
+
+/// A country flag from the asset catalog: 3:2, slightly rounded, with a hairline so white flags stay visible.
+struct FlagImage: View {
+    let asset: String
+    var height: CGFloat = 14
+
+    var body: some View {
+        Image(asset)
+            .resizable()
+            .aspectRatio(3 / 2, contentMode: .fit)
+            .frame(height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Brand.separator, lineWidth: 0.5))
+            .accessibilityHidden(true)
     }
 }
 
