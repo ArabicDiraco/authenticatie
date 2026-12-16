@@ -40,11 +40,11 @@ concurrency:
 
 jobs:
   ipa:
-    # Two runner types: macOS arm64 runners are often short on capacity; whichever starts builds it.
+    # macos-26 has Xcode 26.6; the EU Wallet Kit needs a newer Swift than macos-15 (Xcode 26.3) has.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
