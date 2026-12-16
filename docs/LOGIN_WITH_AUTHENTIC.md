@@ -40,8 +40,18 @@ Base URL `https://api.authic.org` (development: `http://localhost:5080`).
   - `returnUrl` must be registered exactly. AUTHENTIC adds `?authentic_request={id}&authentic_status=approved|rejected`
     when it sends the user back. Treat that as a hint only.
   - `transaction` turns it into a **payment approval**. The app shows the amount and recipient, and the signature covers them.
-- `GET /v1/login-requests/{id}` returns `{ id, status, channel, expiresAt, result }`, with status `pending | claimed | approved | rejected | expired`.
+- `GET /v1/login-requests/{id}` returns `{ id, status, channel, expiresAt, result, decidedBy }`, with status `pending | claimed | approved | rejected | expired`.
   `result` (only when approved) has `{ subject, email, approvedAt, authenticator, channel, deviceName, signedPayload, signature, devicePublicKey }`.
+  `decidedBy` (only when rejected) is `{ subject, decidedAt, signed }`: who declined, with the same pairwise `subject` an
+  approval gives, so you can count a declined sign-in against the right account. `signed` is true when the phone signed the decline.
+- `POST /v1/login-requests/{id}/report` with `{ reason, reference?, until? }` flags the account that approved or declined that
+  request after a security event on your side (sdk: `reportLoginRequest`). `reason` is 3 to 40 of `a-z` and `_` (for example
+  `wireless_blocked`), `reference` your own case number (at most 64 characters), `until` at most and by default 30 days ahead.
+  While the flag lasts that person **can't approve payments for your service** (`approve` answers `403 account_flagged`, the
+  request stays open so they can still decline); logins keep working, and the AUTHENTIC app shows the flag (`GET /v1/me` → `flags`).
+  Repeating it extends the end date. `409 login_request_undecided` for a request nobody decided, `404` for another service's request.
+- `POST /v1/flags/clear` with `{ subject }` lifts your service's flags on that account (sdk: `clearFlags`), for example once your
+  fraud desk has released the person. Returns `{ cleared }`. Other services' flags are untouched; flags also end on their own.
 
 `subject` is the stable user id **for your service** (pairwise: another service sees a different value).
 
@@ -136,3 +146,6 @@ cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api l
   If that phone comes back, it counts as new again.
 - **Modified (jailbroken) iPhones:** the app refuses payment approvals (a heuristic, see `docs/BANK_GRADE_SECURITY.md`).
 - Development uses `NewDevicePaymentDelay: 00:00:00`, so you can test payments right away.
+- **Flagged accounts:** after a service reports a security event (`/report`), payment approvals for that service answer
+  `403 account_flagged` until the service clears the flag or it ends (at most 30 days). Explain it to your customer
+  ("Payments are paused while our fraud team reviews your account") rather than showing a generic error.

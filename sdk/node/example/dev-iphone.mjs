@@ -6,9 +6,14 @@
 //   AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_LOG=/path/to/api.log \
 //     node sdk/node/example/dev-iphone.mjs '<link or appLink>' [--reject] [--email you@example.com]
 //
+// With AUTHENTIC_DEV_STATE=/path/to/file.json the tool stays signed in between runs, as the app does:
+// it keeps the session and the device key per e-mail address in that file (development keys only)
+// and signs in again only when the session has ended. Without it, every run signs in afresh, which
+// the API rate-limits after a few runs with the same address.
+//
 // Never point this at production: it needs the API log, and production does not write codes there.
-import { readFileSync } from 'node:fs';
-import { generateKeyPairSync, sign, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createPrivateKey, generateKeyPairSync, sign, randomUUID } from 'node:crypto';
 
 const base = (process.env.AUTHENTIC_BASE || 'http://127.0.0.1:5080').replace(/\/+$/, '');
 const log = process.env.AUTHENTIC_LOG;
@@ -33,23 +38,41 @@ const call = async (method, path, body, bearer) => {
   return json;
 };
 
-// 1. Sign in with e-mail; Development writes the code to the log.
-await call('POST', '/v1/auth/email/start', { email });
-let code;
-for (let i = 0; i < 20 && !code; i++) {
-  await new Promise(r => setTimeout(r, 250));
-  const re = new RegExp(`To: ${email.replace(/[.+]/g, '\\$&')} \\| Subject: (\\d{6})`, 'g');
-  code = [...readFileSync(log, 'utf8').matchAll(re)].pop()?.[1];
+const statePath = process.env.AUTHENTIC_DEV_STATE;
+const states = statePath && existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : {};
+let saved = states[email];
+let bearer = saved?.accessToken;
+let privateKey = saved ? createPrivateKey(saved.privateKeyPem) : null;
+let key = saved ? { id: saved.deviceKeyId } : null;
+if (bearer && !(await fetch(base + '/v1/me', { headers: { authorization: `Bearer ${bearer}` } })).ok) bearer = null;
+
+if (!bearer) {
+  // 1. Sign in with e-mail; Development writes the code to the log.
+  await call('POST', '/v1/auth/email/start', { email });
+  let code;
+  for (let i = 0; i < 20 && !code; i++) {
+    await new Promise(r => setTimeout(r, 250));
+    const re = new RegExp(`To: ${email.replace(/[.+]/g, '\\$&')} \\| Subject: (\\d{6})`, 'g');
+    code = [...readFileSync(log, 'utf8').matchAll(re)].pop()?.[1];
+  }
+  if (!code) throw new Error('no sign-in code in the API log (is the API in Development?)');
+  ({ accessToken: bearer } = await call('POST', '/v1/auth/email/verify', { email, code }));
+  privateKey = null;
 }
-if (!code) throw new Error('no sign-in code in the API log (is the API in Development?)');
-const { accessToken: bearer } = await call('POST', '/v1/auth/email/verify', { email, code });
 
 // 2. Device key (the app keeps this in the Secure Enclave).
-const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
-const jwk = publicKey.export({ format: 'jwk' });
-const raw = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64');
 const sig = text => sign('sha256', Buffer.from(text), { key: privateKey, dsaEncoding: 'der' }).toString('base64');
-const key = await call('POST', '/v1/device-keys', { publicKey: raw, name: 'Dev iPhone', signature: sig(`AUTHENTIC-DEVICE-KEY-v1\n${raw}`) }, bearer);
+if (!privateKey) {
+  const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  privateKey = pair.privateKey;
+  const jwk = pair.publicKey.export({ format: 'jwk' });
+  const raw = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64');
+  key = await call('POST', '/v1/device-keys', { publicKey: raw, name: 'Dev iPhone', signature: sig(`AUTHENTIC-DEVICE-KEY-v1\n${raw}`) }, bearer);
+}
+if (statePath) {
+  states[email] = { accessToken: bearer, deviceKeyId: key.id, privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+  writeFileSync(statePath, JSON.stringify(states, null, 2), { mode: 0o600 });
+}
 
 // 3. Claim with the link's id and token, then sign the decision.
 const path = link.startsWith('authentic://') ? link.replace('authentic://login', '') : new URL(link).pathname;

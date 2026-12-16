@@ -114,6 +114,28 @@ public sealed class LoginRequest
     public string? ReturnUrl { get; set; }
 }
 
+/// <summary>
+/// A service (client) reported that a person's account is under review after a security event, for example
+/// Diraco Pay blocking its Wireless Gateway after repeated failed pairings. While the flag is active the person
+/// can't approve payments for that service (logins still work). The service clears it after its review, and it
+/// ends on its own at <see cref="ExpiresAt"/>, at most 30 days after it was set.
+/// </summary>
+public sealed class ClientFlag
+{
+    public Guid Id { get; set; }
+    public string ClientId { get; set; } = "";
+    public Guid UserId { get; set; }
+    /// <summary>The person's pairwise subject for this client: the client clears the flag with it.</summary>
+    public string Subject { get; set; } = "";
+    public string Reason { get; set; } = "";
+    /// <summary>The client's own reference, for example its fraud case number.</summary>
+    public string? Reference { get; set; }
+    public Guid? LoginRequestId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? ClearedAt { get; set; }
+}
+
 public static class LoginStatus
 {
     public const string Pending = "pending";

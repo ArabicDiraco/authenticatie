@@ -54,6 +54,8 @@ export class AuthenticLogin {
   /**
    * Current state. status: pending | claimed | approved | rejected | expired.
    * channel tells you how the user approved: "qr" (scanned on the web) or "app" (button in your app).
+   * A rejected state carries `decidedBy: { subject, decidedAt, signed }`: who declined, with the same
+   * pairwise subject an approval gives (`signed` is true when the device signed the decline).
    */
   getLoginRequest(id) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('invalid login request id');
@@ -72,6 +74,35 @@ export class AuthenticLogin {
       if (signal?.aborted) throw signal.reason ?? new Error('aborted');
       await new Promise(r => setTimeout(r, intervalMs));
     }
+  }
+
+  /**
+   * Flags the account that approved or declined this request, after a security event on your side
+   * (for example `wireless_blocked`). While the flag lasts that person can't approve payments for
+   * your service; logins keep working. At most (and by default) 30 days; repeating it extends it.
+   * The request must be decided: a rejected state names who declined in `decidedBy`.
+   * @param {string} id
+   * @param {{ reason: string, reference?: string, until?: string|Date }} details
+   * @returns {Promise<{ flagged: true, subject: string, expiresAt: string }>}
+   */
+  reportLoginRequest(id, { reason, reference, until } = {}) {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('invalid login request id');
+    if (!/^[a-z_]{3,40}$/.test(reason ?? '')) throw new Error('reason must be 3 to 40 of a-z and _');
+    return this.#call('POST', `/v1/login-requests/${encodeURIComponent(id)}/report`, {
+      reason,
+      reference,
+      until: until instanceof Date ? until.toISOString() : until,
+    });
+  }
+
+  /**
+   * Lifts your service's flags on the account with this pairwise subject (for example once your
+   * fraud desk has released the person). Other services' flags are untouched.
+   * @returns {Promise<{ cleared: number }>}
+   */
+  clearFlags(subject) {
+    if (typeof subject !== 'string' || !subject || subject.length > 64) throw new Error('invalid subject');
+    return this.#call('POST', '/v1/flags/clear', { subject });
   }
 
   /**
