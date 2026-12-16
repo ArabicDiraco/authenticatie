@@ -19,9 +19,9 @@ One direct dependency, pinned to an exact version in `Authenticatie.xcodeproj`:
 
 | Package | Version | Licence |
 |---|---|---|
-| [eudi-lib-ios-wallet-kit](https://github.com/eu-digital-identity-wallet/eudi-lib-ios-wallet-kit) (`EudiWalletKit`) | 1.3.2 (exact) | Apache-2.0 |
+| [eudi-lib-ios-wallet-kit](https://github.com/eu-digital-identity-wallet/eudi-lib-ios-wallet-kit) (`EudiWalletKit`) | 1.1.1 (exact) | Apache-2.0 |
 
-Transitive packages, as resolved by the EU reference wallet with the same Wallet Kit 1.3.2. Xcode writes the final list to `Package.resolved` on the first build; compare and update this table then.
+Transitive packages, as resolved by the EU reference wallet with Wallet Kit 1.3.2 (the project pins 1.1.1). Xcode writes the final list to `Package.resolved` on the first build; compare and update this table then.
 
 | Package | Version | Licence |
 |---|---|---|

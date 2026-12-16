@@ -1,6 +1,6 @@
 # EU Digital Identity Wallet in AUTHENTIC
 
-AUTHENTIC holds EU Digital Identity documents (Personal ID / PID, mobile driving licence) and shares them with verifiers. It is built on **EUDI Wallet Kit 1.3.2** (Apache-2.0), the iOS library behind the EU reference wallet. The screens are AUTHENTIC's own, in the Diro style.
+AUTHENTIC holds EU Digital Identity documents (Personal ID / PID, mobile driving licence) and shares them with verifiers. It is built on **EUDI Wallet Kit 1.1.1** (Apache-2.0), the iOS library behind the EU reference wallet. The screens are AUTHENTIC's own, in the Diro style.
 
 The EU reference wallet *app* (`eudi-app-ios-wallet-ui`) is EUPL-1.2 (copyleft). Its code is **not** used. Copying it would require publishing AUTHENTIC's source under EUPL-1.2.
 
@@ -40,9 +40,9 @@ While the test services are configured, the wallet screen shows a banner: test d
 
 ## Not verified yet (must do on a Mac)
 
-This code was written against the Wallet Kit 1.3.2 sources, but it has **not been compiled or run**: there is no Mac in this environment.
+This code was written against the Wallet Kit 1.3.2 sources (pinned to 1.1.1, same API, for Swift 6.3), but it has **not been compiled or run**: there is no Mac in this environment.
 
-1. Open the project in Xcode. Wallet Kit 1.3.2 declares `swift-tools-version: 6.4`, so it needs an Xcode with Swift 6.4 or newer. Let Xcode resolve the packages, fix any compile errors, then commit `Package.resolved` and update `SBOM.md`.
+1. Open the project in Xcode 26.4 or newer. The project pins Wallet Kit 1.1.1 (`swift-tools-version: 6.3.3`): 1.2.0 and later declare 6.4, which no released Xcode 26 has (26.6 ships Swift 6.3.3). 1.1.1 → 1.3.2 is bug fixes only; move up once an Xcode with Swift 6.4 is out. Let Xcode resolve the packages, fix any compile errors, then commit `Package.resolved` and update `SBOM.md`.
 2. `WalletProviderClient` imports `OpenID4VCI` and `JOSESwift`, which come in through Wallet Kit. If Xcode will not import them, add those two products to the target from the resolved packages.
 3. Test against the EU test services:
    - **Add a document:** add a PID. If the issuer rejects the client id `authentic-wallet` or the redirect URI, the EU test issuer needs AUTHENTIC registered as a client. Ask the EUDI team, or run your own issuer from `eudi-srv-pid-issuer`.
