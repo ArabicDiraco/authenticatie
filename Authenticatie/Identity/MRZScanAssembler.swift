@@ -31,23 +31,28 @@ enum MRZScanAssembler {
         return nil
     }
 
+    private static func isMRZCharacter(_ c: Character) -> Bool {
+        if c == "<" { return true }
+        guard let ascii = c.asciiValue else { return false }
+        return (ascii >= 65 && ascii <= 90) || (ascii >= 48 && ascii <= 57) // A–Z, 0–9
+    }
+
     /// Normalised lines that could be MRZ lines: upper-case, no spaces, only A–Z, 0–9 and "<",
     /// exactly 30 or 44 characters. "«" (a common OCR reading of "<<") is expanded.
     static func candidates(from transcripts: [String]) -> [String] {
         var seen = Set<String>()
-        return transcripts
-            .flatMap { $0.split(whereSeparator: \.isNewline) }
-            .map { line in
-                line.uppercased()
-                    .replacingOccurrences(of: "«", with: "<<")
-                    .filter { !$0.isWhitespace }
+        let lines: [Substring] = transcripts.flatMap { $0.split(whereSeparator: \.isNewline) }
+        let normalised: [String] = lines.map { (line: Substring) -> String in
+            String(line).uppercased()
+                .replacingOccurrences(of: "«", with: "<<")
+                .filter { (c: Character) -> Bool in !c.isWhitespace }
+        }
+        return normalised
+            .filter { (line: String) -> Bool in
+                guard line.count == 30 || line.count == 44, line.contains("<") else { return false }
+                return line.allSatisfy(isMRZCharacter)
             }
-            .filter { line in
-                (line.count == 30 || line.count == 44)
-                    && line.allSatisfy { $0 == "<" || ("A"..."Z").contains($0) || ("0"..."9").contains($0) }
-                    && line.contains("<")
-            }
-            .filter { seen.insert($0).inserted }
+            .filter { (line: String) -> Bool in seen.insert(line).inserted }
     }
 
     private static func valid(_ text: String) -> MRZResult? {
