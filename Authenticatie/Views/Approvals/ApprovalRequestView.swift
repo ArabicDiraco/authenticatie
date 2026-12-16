@@ -49,7 +49,7 @@ struct LoginApprovalFlow: View {
                     Button {
                         onDone()
                     } label: {
-                        Image(systemName: "xmark")
+                        BrandIcon("Icon-Close", size: 16)
                     }
                     .accessibilityLabel("Close")
                 }
@@ -133,7 +133,7 @@ struct LoginApprovalFlow: View {
             if approved {
                 VerifiedBadge(size: 110)
             } else {
-                IconTile(systemImage: "xmark", tone: .danger, size: 90)
+                IconTile(asset: "Icon-Close", tone: .danger, size: 90)
             }
             Text(approved ? (details.isPayment ? "Payment approved" : "You're logged in") : "Request rejected")
                 .font(Typo.title2)
@@ -161,7 +161,7 @@ struct LoginApprovalFlow: View {
     private func failed(_ message: String) -> some View {
         VStack(spacing: Spacing.m) {
             Spacer()
-            IconTile(systemImage: "exclamationmark.triangle", tone: .warning, size: 72)
+            IconTile(asset: "Icon-Alert", tone: .warning, size: 72)
             Text("Can't open this request")
                 .font(Typo.title2)
                 .foregroundStyle(Brand.textPrimary)
@@ -260,17 +260,15 @@ struct ApprovalRequestView: View {
                 }
 
                 if DeviceIntegrity.isCompromised {
-                    Label(details.isPayment
-                          ? "This iPhone appears to be modified (jailbroken). Payments can't be approved on it."
-                          : "This iPhone appears to be modified (jailbroken). Approving here is less safe.",
-                          systemImage: "exclamationmark.triangle")
-                        .font(Typo.footnote)
+                    notice(details.isPayment
+                           ? "This iPhone appears to be modified (jailbroken). Payments can't be approved on it."
+                           : "This iPhone appears to be modified (jailbroken). Approving here is less safe.",
+                           icon: "Icon-Alert")
                         .foregroundStyle(Brand.danger)
                 }
 
                 if let error {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(Typo.footnote)
+                    notice(error, icon: "Icon-Error")
                         .foregroundStyle(Brand.danger)
                 }
             }
@@ -289,6 +287,15 @@ struct ApprovalRequestView: View {
             .padding(.vertical, Spacing.s)
             .background(Brand.background)
         }
+    }
+
+    private func notice(_ text: String, icon: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+            BrandIcon(icon, size: 14)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+            Text(text)
+        }
+        .font(Typo.footnote)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {
