@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AUTHENTIC Dot Code: what the computer sees</title>
+<style>html,body{margin:0;background:#05080F}canvas{display:block;width:100vw;height:auto}</style>
+<script src="data/analysis.js"></script>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// "What the computer sees": the Dot Code reader's real steps on three test photos (glare, upside down
+// and tilted, smudge). Every overlay comes from data/analysis.js, written by analyze.mjs with the
+// reader's own functions. render(t) draws the frame at t seconds.
+const W = 1920, H = 1080, DURATION = 46;
+const ctx = document.getElementById('c').getContext('2d');
+const A = window.ANALYSIS;
+const K = { bg: '#05080F', panel: '#0A101C', line: '#1A2436', dim: '#5B6B85', text: '#C9D4E8', white: '#F2F6FF',
+  blue: '#4D7CFF', cyan: '#3FD0FF', green: '#00C985', red: '#FF4D5E', amber: '#FFB020' };
+const MONO = '"DejaVu Sans Mono", Menlo, monospace', SANS = 'Inter, "Helvetica Neue", Arial, sans-serif';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+const lerp = (a, b, x) => a + (b - a) * x;
+
+// ---------- Assets ----------
+const img = {};
+const hist = {};
+function load(key, src) {
+  return new Promise((res) => { const i = new Image(); i.onload = () => { img[key] = i; res(); }; i.src = src; });
+}
+const ready = Promise.all(A.flatMap((a) => [load(`${a.name}-gray`, `data/${a.name}-gray.png`), load(`${a.name}-dark`, `data/${a.name}-dark.png`)]))
+  .then(() => { for (const a of A) hist[a.name] = a.hist; });
+
+// ---------- Helpers ----------
+function txt(s, x, y, { size = 16, color = K.text, align = 'left', font = MONO, weight = 400, alpha = 1, base = 'middle' } = {}) {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = base;
+  ctx.font = `${weight} ${size}px ${font}`;
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+const typed = (s, p) => s.slice(0, Math.round(s.length * clamp(p)));
+function box(x, y, w, h, { stroke = K.line, fill = null, lw = 1 } = {}) {
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lw;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+function brackets(x, y, w, h, L, color, lw = 2) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([a, b, dx, dy]) => {
+    ctx.beginPath(); ctx.moveTo(a, b + dy * L); ctx.lineTo(a, b); ctx.lineTo(a + dx * L, b); ctx.stroke();
+  });
+}
+
+// ---------- Layout ----------
+const VP = { x: 70, y: 130, s: 880 };                 // viewport for the 320 px photo
+const PX = (a) => VP.s / a.w;
+const toV = (a, [x, y]) => [VP.x + x * PX(a), VP.y + y * PX(a)];
+const RX = 1010, RW = 840;                            // right column
+
+// Main read: the glare photo. Then the other two, quicker.
+const MAIN = A[0];
+const STEPS = [
+  ['ACQUIRE', 'luma frame from the camera', 2.5, 5],
+  ['THRESHOLD', 'adaptive, 15% under the local mean', 5, 8],
+  ['FIND BULLSEYES', 'runs of 1 : 1 : 3 : 1 : 1', 8, 12],
+  ['FIND ANCHORS', 'two solid squares', 12, 15],
+  ['PERSPECTIVE', 'four corners, one plane', 15, 18],
+  ['SAMPLE', '943 cells, 5 points each', 18, 23],
+  ['REED–SOLOMON', 'GF(256), 64 check bytes', 23, 28],
+  ['DECODE', 'version, request, token, code', 28, 32.5],
+];
+
+// ---------- Chrome ----------
+function chrome(t) {
+  // Fine grid
+  ctx.strokeStyle = 'rgba(77,124,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+  const boot = seg(t, 0.2, 1.6);
+  txt(typed('AUTHENTIC', boot * 2), 70, 58, { size: 26, font: SANS, weight: 800, color: K.white });
+  txt(typed('DOT CODE READER  v3  ·  VISION PIPELINE', seg(t, 0.6, 1.8)), 238, 60, { size: 16, color: K.dim });
+  const blink = Math.floor(t * 2) % 2 === 0;
+  ctx.fillStyle = blink ? K.red : 'rgba(255,77,94,0.35)';
+  ctx.beginPath(); ctx.arc(1590, 58, 6, 0, Math.PI * 2); ctx.fill();
+  txt('LIVE', 1604, 59, { size: 15, color: K.text, alpha: seg(t, 0.5, 1) });
+  txt(`T+${t.toFixed(2).padStart(6, '0')}s`, 1850, 59, { size: 15, color: K.dim, align: 'right', alpha: seg(t, 0.5, 1) });
+  ctx.fillStyle = K.line;
+  ctx.fillRect(70, 92, 1780, 1);
+}
+
+// ---------- Viewport ----------
+function viewport(t, a, phase) {
+  const s = PX(a);
+  const appear = seg(t, phase.acq, phase.acq + 0.4);
+  box(VP.x - 1, VP.y - 1, VP.s + 2, VP.s + 2, { stroke: K.line, fill: '#02040A' });
+  if (appear > 0) {
+    // Gray frame, revealed row by row like a sensor readout.
+    const rows = Math.round(a.h * easeOut(seg(t, phase.acq, phase.acq + 1.2)));
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img[`${a.name}-gray`], 0, 0, a.w, rows, VP.x, VP.y, VP.s, rows * s);
+    // Threshold wipe left → right, pixelated.
+    const wipe = seg(t, phase.thr, phase.thr + 1.6);
+    if (wipe > 0) {
+      const cols = Math.round(a.w * wipe);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img[`${a.name}-dark`], 0, 0, cols, a.h, VP.x, VP.y, cols * s, VP.s);
+      ctx.imageSmoothingEnabled = true;
+      if (wipe < 1) {
+        // The local window that sets each pixel's threshold.
+        const wx = VP.x + cols * s, wy = VP.y + ((t * 220) % VP.s);
+        const half = 20 * s;
+        ctx.strokeStyle = K.amber;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(wx - half, wy - half, 2 * half, 2 * half);
+        ctx.fillStyle = 'rgba(255,176,32,0.9)';
+        ctx.fillRect(wx - 1, VP.y, 2, VP.s);
+      }
+    }
+    // Later steps: dim the image so the overlays read.
+    const dim = seg(t, phase.dim, phase.dim + 0.8) * 0.7;
+    if (dim > 0) { ctx.fillStyle = `rgba(2,4,10,${dim})`; ctx.fillRect(VP.x, VP.y, VP.s, VP.s); }
+  }
+  // Viewport frame decorations
+  brackets(VP.x - 12, VP.y - 12, VP.s + 24, VP.s + 24, 30, K.blue, 2);
+  for (let i = 0; i <= 8; i++) {
+    const v = (i * a.w) / 8;
+    txt(String(Math.round(v)), VP.x + v * s, VP.y + VP.s + 26, { size: 11, color: K.dim, align: 'center', alpha: appear });
+    txt(String(Math.round(v)), VP.x - 18, VP.y + v * s, { size: 11, color: K.dim, align: 'right', alpha: appear });
+  }
+  txt(`${a.w}×${a.h}  8-bit luma  ·  photo: ${a.name}`, VP.x, VP.y - 30, { size: 14, color: K.dim, alpha: appear });
+}
+
+// ---------- Overlays on the photo ----------
+function overlays(t, a, phase) {
+  const s = PX(a);
+  // Bullseye search: a scanline sweeping down, the row through TL in detail.
+  const sweep = seg(t, phase.mk, phase.mk + 2.4);
+  if (sweep > 0 && sweep < 1) {
+    const y = VP.y + sweep * VP.s;
+    const g = ctx.createLinearGradient(0, y - 60, 0, y);
+    g.addColorStop(0, 'rgba(63,208,255,0)');
+    g.addColorStop(1, 'rgba(63,208,255,0.18)');
+    ctx.fillStyle = g;
+    ctx.fillRect(VP.x, y - 60, VP.s, 60);
+    ctx.fillStyle = K.cyan;
+    ctx.fillRect(VP.x, y - 1, VP.s, 2);
+  }
+  const rowAt = phase.mk + 2.4 * (a.row.y / a.h);
+  const rowShow = seg(t, rowAt, rowAt + 0.2) * (1 - seg(t, phase.an, phase.an + 0.4));
+  if (rowShow > 0 && phase.detail) {
+    // Runs on the row through the top-left bullseye, coloured dark / light.
+    const bits = a.row.bits;
+    const cx = Math.round(a.tl[0]), span = Math.round(a.markers[0].size * 1.1);
+    for (let x = cx - span; x <= cx + span; x++) {
+      if (x < 0 || x >= a.w) continue;
+      ctx.fillStyle = bits[x] === '1' ? `rgba(63,208,255,${0.85 * rowShow})` : `rgba(255,255,255,${0.12 * rowShow})`;
+      ctx.fillRect(VP.x + x * s, VP.y + a.row.y * s - 5, s, 10);
+    }
+  }
+  // Bullseyes found
+  [['TL', a.tl], ['BR', a.br]].forEach(([label, p], i) => {
+    const at = phase.mk + 2.4 * (p[1] / a.h);
+    const k = easeOut(seg(t, at, at + 0.35));
+    if (k <= 0) return;
+    const [x, y] = toV(a, p);
+    const r = a.markers[0].size * s * 0.55 * (1.6 - 0.6 * k);
+    ctx.strokeStyle = K.green;
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = k;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - r - 14, y); ctx.lineTo(x - r + 6, y); ctx.moveTo(x + r - 6, y); ctx.lineTo(x + r + 14, y);
+    ctx.moveTo(x, y - r - 14); ctx.lineTo(x, y - r + 6); ctx.moveTo(x, y + r - 6); ctx.lineTo(x, y + r + 14); ctx.stroke();
+    ctx.globalAlpha = 1;
+    txt(`${label} (${p[0].toFixed(1)}, ${p[1].toFixed(1)})`, x + r + 18, y - r - 6, { size: 13, color: K.green, alpha: k });
+  });
+  // Blobs: every dark region, then the two anchors.
+  const blobsK = seg(t, phase.an, phase.an + 0.8) * (1 - seg(t, phase.hg + 0.5, phase.hg + 1.2));
+  if (blobsK > 0 && phase.detail) {
+    const n = Math.round(a.blobs.length * blobsK);
+    ctx.strokeStyle = 'rgba(255,176,32,0.55)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      const [bx, by, area] = a.blobs[i];
+      const r = Math.max(2.5, Math.sqrt(area) * s * 0.6);
+      const [x, y] = toV(a, [bx, by]);
+      ctx.strokeRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+  [['TR', a.tr], ['BL', a.bl]].forEach(([label, p], i) => {
+    const k = easeOut(seg(t, phase.an + (phase.detail ? 1.4 : 0.2) + i * 0.3, phase.an + (phase.detail ? 1.8 : 0.5) + i * 0.3));
+    if (k <= 0) return;
+    const [x, y] = toV(a, p);
+    const r = 4.2 * a.unit * s * 0.5 * (1.8 - 0.8 * k);
+    ctx.strokeStyle = K.green;
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = k;
+    ctx.strokeRect(x - r, y - r, 2 * r, 2 * r);
+    ctx.globalAlpha = 1;
+    txt(`${label} (${p[0].toFixed(1)}, ${p[1].toFixed(1)})`, x + r + 12, y + r + 12, { size: 13, color: K.green, alpha: k });
+  });
+  // Perspective: the quad and the code plane's grid.
+  const quad = easeOut(seg(t, phase.hg, phase.hg + 0.6));
+  if (quad > 0) {
+    const pts = [a.tl, a.tr, a.br, a.bl].map((p) => toV(a, p));
+    ctx.strokeStyle = K.blue;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = quad;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.stroke();
+    const gridK = seg(t, phase.hg + 0.3, phase.hg + 1.6) * (1 - seg(t, phase.rs, phase.rs + 0.8) * 0.6);
+    ctx.strokeStyle = 'rgba(77,124,255,0.55)';
+    ctx.lineWidth = 1;
+    a.grid.forEach((line, li) => {
+      const k = clamp(gridK * a.grid.length - li * 0.6);
+      if (k <= 0) return;
+      ctx.beginPath();
+      const n = Math.max(2, Math.round(line.length * k));
+      line.slice(0, n).forEach((p, i) => { const [x, y] = toV(a, p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+  // Sampling: every cell, ring by ring (cell order is ring order).
+  const samp = seg(t, phase.sp, phase.sp + phase.spDur);
+  if (samp > 0) {
+    const n = Math.round(a.pts.length * samp);
+    const errs = new Set(a.errCells);
+    for (let i = 0; i < n; i++) {
+      const [x, y] = toV(a, a.pts[i]);
+      const fresh = clamp((n - i) / 40);
+      if (a.bits[i] === '1') {
+        ctx.fillStyle = errs.has(i) ? K.red : `rgba(77,124,255,${0.55 + 0.45 * fresh})`;
+        ctx.fillRect(x - 4, y - 4, 8, 8);
+      } else {
+        ctx.strokeStyle = errs.has(i) ? K.red : 'rgba(201,212,232,0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x - 3, y - 3, 6, 6);
+      }
+    }
+    // Read head
+    if (samp < 1) {
+      const [x, y] = toV(a, a.pts[Math.min(n, a.pts.length - 1)]);
+      ctx.strokeStyle = K.cyan;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Cells the camera got wrong: pulsing rings.
+    const errK = seg(t, phase.sp + phase.spDur, phase.sp + phase.spDur + 0.4) * (1 - seg(t, phase.rsFix, phase.rsFix + 0.6));
+    if (errK > 0) {
+      for (const i of a.errCells) {
+        const [x, y] = toV(a, a.pts[i]);
+        const pulse = 10 + 4 * Math.sin(t * 8);
+        ctx.strokeStyle = `rgba(255,77,94,${errK})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, pulse, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    const fixK = seg(t, phase.rsFix, phase.rsFix + 0.6);
+    if (fixK > 0) {
+      for (const i of a.errCells) {
+        const [x, y] = toV(a, a.pts[i]);
+        ctx.strokeStyle = `rgba(0,201,133,${fixK})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+}
+
+// ---------- Right column ----------
+function pipeline(t) {
+  const y0 = 130;
+  const show = seg(t, 1.2, 2) * (1 - seg(t, 32.6, 33.2));
+  if (show <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = show;
+  txt('PIPELINE', RX, y0, { size: 13, color: K.dim, weight: 700 });
+  STEPS.forEach(([name, sub, a, b], i) => {
+    const y = y0 + 34 + i * 34;
+    const state = t < a ? 'wait' : t < b ? 'run' : 'ok';
+    const col = state === 'ok' ? K.green : state === 'run' ? K.cyan : K.dim;
+    txt(String(i + 1).padStart(2, '0'), RX, y, { size: 15, color: K.dim });
+    txt(name, RX + 44, y, { size: 16, color: state === 'wait' ? K.dim : K.white, weight: 700 });
+    txt(sub, RX + 260, y, { size: 14, color: K.dim });
+    const tag = state === 'ok' ? 'OK' : state === 'run' ? (Math.floor(t * 4) % 2 ? 'RUN' : 'RUN ·') : '···';
+    txt(tag, RX + RW, y, { size: 14, color: col, align: 'right', weight: 700 });
+    if (state === 'run') {
+      ctx.fillStyle = 'rgba(63,208,255,0.08)';
+      ctx.fillRect(RX - 10, y - 15, RW + 20, 30);
+      ctx.fillStyle = K.cyan;
+      ctx.fillRect(RX - 10, y - 15, 3, 30);
+    }
+  });
+  ctx.restore();
+}
+
+const PANEL = { x: RX - 10, y: 452, w: RW + 20, h: 330 };
+function panel(t) {
+  const a = MAIN;
+  const show = seg(t, 2.4, 2.9) * (1 - seg(t, 32.6, 33.2));
+  if (show <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = show;
+  box(PANEL.x, PANEL.y, PANEL.w, PANEL.h, { fill: K.panel });
+  const px = PANEL.x + 24, py = PANEL.y + 30;
+  const step = STEPS.findIndex(([, , s, e]) => t >= s && t < e);
+  const title = step >= 0 ? STEPS[step][0] : '';
+  txt(title, px, py, { size: 13, color: K.cyan, weight: 700 });
+  const h = hist[a.name];
+  if (step === 0 && h) {
+    // Histogram of the luma values
+    const gx = px, gy = py + 40, gw = PANEL.w - 48, gh = 190;
+    const k = easeOut(seg(t, 2.8, 4));
+    h.bins.forEach((v, i) => {
+      const bh = (v / h.max) * gh * k;
+      ctx.fillStyle = i < 26 ? K.blue : 'rgba(201,212,232,0.5)';
+      ctx.fillRect(gx + (i * gw) / 64, gy + gh - bh, gw / 64 - 2, bh);
+    });
+    txt('0', gx, gy + gh + 20, { size: 12, color: K.dim });
+    txt('255', gx + gw, gy + gh + 20, { size: 12, color: K.dim, align: 'right' });
+    txt('luma histogram  ·  ink (left) and paper (right)', gx, gy + gh + 48, { size: 13, color: K.dim });
+  }
+  if (step === 1 && h) {
+    const k = seg(t, 5, 6.6);
+    txt('window       41 × 41 px  (max(8, side/16) each way)', px, py + 50, { size: 15 });
+    txt('rule         dark  ⇔  pixel < 0.85 × local mean', px, py + 80, { size: 15 });
+    txt('integral     O(1) mean per pixel', px, py + 110, { size: 15 });
+    txt(`dark pixels  ${(h.dark * 100 * k).toFixed(1)} %`, px, py + 150, { size: 22, color: K.amber, weight: 700 });
+    txt('uneven light and the glare spot no longer matter', px, py + 190, { size: 14, color: K.dim });
+  }
+  if (step === 2) {
+    // The five runs through TL, as bars, with the 1:1:3:1:1 check.
+    const row = a.row.bits, cx = Math.round(a.tl[0]);
+    const runs = [];
+    let x = cx;
+    while (x > 0 && row[x] === '1') x--;              // to the edge of the centre dot
+    const leftBound = x;
+    let colour = row[x], len = 0, pos = x, collected = [];
+    // walk outward-left two more runs
+    const runsLeft = [];
+    for (let r = 0; r < 2; r++) { let l = 0; const c = row[pos]; while (pos >= 0 && row[pos] === c) { pos--; l++; } runsLeft.unshift(l); }
+    let p2 = leftBound + 1, centre = 0; while (row[p2] === '1') { p2++; centre++; }
+    const runsRight = [];
+    for (let r = 0; r < 2; r++) { let l = 0; const c = row[p2]; while (p2 < row.length && row[p2] === c) { p2++; l++; } runsRight.push(l); }
+    const all = [...runsLeft, centre, ...runsRight];
+    const unit = all.reduce((s, v) => s + v, 0) / 7;
+    const k = seg(t, 9.2, 10.4);
+    const bx = px, by = py + 60, bw = PANEL.w - 48;
+    const total = all.reduce((s, v) => s + v, 0);
+    let cur = bx;
+    all.forEach((v, i) => {
+      const w = (v / total) * bw * k;
+      ctx.fillStyle = i % 2 === 0 ? K.cyan : 'rgba(255,255,255,0.12)';
+      ctx.fillRect(cur, by, w - 2, 50);
+      txt(`${v}px`, cur + w / 2, by + 74, { size: 13, color: K.text, align: 'center', alpha: k });
+      txt((v / unit).toFixed(1), cur + w / 2, by + 98, { size: 15, color: K.white, align: 'center', alpha: k, weight: 700 });
+      cur += w;
+    });
+    txt('expected   1 : 1 : 3 : 1 : 1   (each within 70%, centre within 140%)', px, by + 140, { size: 14, color: K.dim, alpha: k });
+    txt(`row y=${a.row.y}  ·  confirmed down the column and both diagonals`, px, by + 168, { size: 14, color: K.dim, alpha: k });
+    const found = t > 10.6;
+    txt(found ? `2 bullseyes  ·  TL and BR  ·  ${a.markers[0].size.toFixed(1)} px wide` : 'scanning rows…', px, by + 210, { size: 18, color: found ? K.green : K.cyan, weight: 700 });
+  }
+  if (step === 3) {
+    const k = seg(t, 12, 13);
+    txt(`dark regions        ${Math.round(a.blobCount * k)}`, px, py + 50, { size: 16 });
+    txt('size filter         0.2 … 3 × (2.2 u)²', px, py + 80, { size: 16 });
+    txt('position            > 4 u from bullseyes, sides of TL→BR', px, py + 110, { size: 16 });
+    txt(`candidates          TR ${a.candidates[0]}   BL ${a.candidates[1]}`, px, py + 140, { size: 16, alpha: seg(t, 13, 13.4) });
+    txt('anchors  TR  BL  locked', px, py + 190, { size: 20, color: K.green, weight: 700, alpha: seg(t, 13.8, 14.2) });
+  }
+  if (step === 4) {
+    const k = seg(t, 15.4, 16.4);
+    txt('code plane  →  image', px, py + 50, { size: 16, color: K.dim });
+    txt('(−12,−12) TL   (12,−12) TR   (12,12) BR   (−12,12) BL', px, py + 80, { size: 15, alpha: k });
+    txt(`rotation        ${a.angle >= 0 ? '+' : ''}${a.angle.toFixed(1)}°`, px, py + 130, { size: 20, color: K.white, weight: 700, alpha: k });
+    txt(`scale           ${a.unit.toFixed(2)} px per unit`, px, py + 165, { size: 20, color: K.white, weight: 700, alpha: k });
+    txt('8 unknowns, solved from 4 point pairs', px, py + 205, { size: 14, color: K.dim, alpha: k });
+  }
+  if (step === 5) {
+    const k = seg(t, 18, 21.5);
+    const n = Math.round(943 * k);
+    // The bit stream as a matrix, 943 cells, 41 per row
+    const cw = 19.6, ch = 10.4, perRow = 41;
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / perRow), c = i % perRow;
+      const err = a.errCells.includes(i);
+      ctx.fillStyle = err ? K.red : a.bits[i] === '1' ? K.blue : '#1C2740';
+      ctx.fillRect(px + c * cw, py + 30 + r * ch, cw - 3, ch - 3);
+    }
+    txt(`cells read   ${n} / 943`, px, py + 330 - 40, { size: 16, color: K.white, weight: 700 });
+    txt(`disagree with the printed code: ${t > 21.6 ? a.errCells.length : '…'}   (glare)`, px + 330, py + 330 - 40, { size: 15, color: t > 21.6 ? K.red : K.dim });
+  }
+  if (step === 6) {
+    // 117 bytes; bad ones red, then corrected.
+    const fixed = t > 26;
+    const cols = 13, cw = 62, ch = 26;
+    for (let i = 0; i < 117; i++) {
+      const r = Math.floor(i / cols), c = i % cols;
+      const bad = a.badBytes.includes(i);
+      const hex = (fixed ? a.corrected : a.codeword).slice(i * 2, i * 2 + 2).toUpperCase();
+      const col = bad ? (fixed ? K.green : K.red) : i < 53 ? K.text : K.dim;
+      if (bad) { ctx.fillStyle = fixed ? 'rgba(0,201,133,0.15)' : 'rgba(255,77,94,0.18)'; ctx.fillRect(px + c * cw - 4, py + 26 + r * ch, 40, ch - 4); }
+      txt(hex, px + c * cw, py + 37 + r * ch, { size: 15, color: col, weight: bad ? 700 : 400, alpha: seg(t, 23 + i * 0.008, 23.2 + i * 0.008) });
+    }
+    txt(fixed ? `${a.badBytes.length} byte errors located and corrected  ·  capacity 32` : 'syndromes ≠ 0  →  errors present', px, py + 280, { size: 17, color: fixed ? K.green : K.red, weight: 700 });
+    txt('53 data bytes (white) + 64 check bytes (grey)', px, py + 306, { size: 13, color: K.dim });
+  }
+  if (step === 7) {
+    const L = a.login;
+    const rows = [
+      ['version', '03'],
+      ['request', L.id],
+      ['token', `${L.token.slice(0, 22)}…`],
+      ['code', `${L.code.slice(0, 3)}-${L.code.slice(3)}`],
+    ];
+    rows.forEach(([k2, v], i) => {
+      const k = seg(t, 28.2 + i * 0.4, 28.6 + i * 0.4);
+      txt(k2.padEnd(10, ' '), px, py + 50 + i * 32, { size: 16, color: K.dim, alpha: k });
+      txt(typed(v, k), px + 130, py + 50 + i * 32, { size: 16, color: i === 3 ? K.white : K.text, weight: i === 3 ? 700 : 400 });
+    });
+    const k = seg(t, 30, 30.8);
+    txt(typed(a.link.replace(/^(.{58}).*$/, '$1…'), k), px, py + 200, { size: 14, color: K.cyan });
+    txt('host id.authic.org  ·  https  ·  hash OK', px, py + 236, { size: 17, color: K.green, weight: 700, alpha: seg(t, 31, 31.4) });
+    txt('→ open the approval screen', px, py + 272, { size: 17, color: K.white, alpha: seg(t, 31.5, 31.9) });
+  }
+  ctx.restore();
+}
+
+// Terminal log
+const LOG = [
+  [0.4, 'reader v3 · GF(256) 0x11d · 943 cells · 117 bytes'],
+  [2.6, `frame acquired  ${MAIN.w}×${MAIN.h}  luma`],
+  [5.2, 'binarize: adaptive threshold (Bradley)'],
+  [8.2, 'scan rows for 1:1:3:1:1 …'],
+  [10.6, `bullseyes: ${MAIN.markers.length}  TL (${MAIN.tl.map((v) => v.toFixed(0)).join(',')})  BR (${MAIN.br.map((v) => v.toFixed(0)).join(',')})`],
+  [12.2, `blobs: ${MAIN.blobCount} dark regions`],
+  [14.0, `anchors: TR (${MAIN.tr.map((v) => v.toFixed(0)).join(',')})  BL (${MAIN.bl.map((v) => v.toFixed(0)).join(',')})`],
+  [16.2, `homography solved  rot ${MAIN.angle.toFixed(1)}°  ${MAIN.unit.toFixed(2)} px/u`],
+  [21.6, `sampled 943 cells  ${MAIN.errCells.length} misread (glare)`],
+  [24.0, `rs: ${MAIN.badBytes.length} bad bytes`],
+  [26.0, `rs: corrected ${MAIN.badBytes.length}/32  ✓`],
+  [29.0, `payload v3  code ${MAIN.login.code.slice(0, 3)}-${MAIN.login.code.slice(3)}`],
+  [31.0, 'link OK  id.authic.org  → approval'],
+  [32.0, `done in ${MAIN.ms} ms  (${MAIN.tries} attempt)`],
+];
+function terminal(t) {
+  const show = seg(t, 0.3, 0.8) * (1 - seg(t, 32.6, 33.2));
+  if (show <= 0) return;
+  const x = RX - 10, y = 800, w = RW + 20, h = 210;
+  ctx.save();
+  ctx.globalAlpha = show;
+  box(x, y, w, h, { fill: '#03060C' });
+  txt('LOG', x + 16, y + 20, { size: 12, color: K.dim, weight: 700 });
+  const lines = LOG.filter(([at]) => t >= at);
+  lines.slice(-7).forEach(([at, s], i, arr) => {
+    const k = seg(t, at, at + 0.5);
+    const yy = y + 48 + i * 23;
+    txt(`[${at.toFixed(2).padStart(5, '0')}]`, x + 16, yy, { size: 13, color: K.dim });
+    txt(typed(s, k), x + 100, yy, { size: 14, color: s.includes('✓') || s.includes('OK') ? K.green : s.includes('bad') || s.includes('misread') ? K.red : K.text });
+    if (i === arr.length - 1 && Math.floor(t * 3) % 2 === 0) {
+      ctx.fillStyle = K.cyan;
+      ctx.fillRect(x + 100 + typed(s, k).length * 8.45 + 4, yy - 8, 9, 16);
+    }
+  });
+  ctx.restore();
+}
+
+// ---------- Batch: the other two photos ----------
+function batch(t) {
+  const k = seg(t, 33, 33.6) * (1 - seg(t, 42.4, 43));
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = k;
+  txt('BATCH  ·  same reader, harder photos', 70, 130, { size: 15, color: K.dim, weight: 700 });
+  A.forEach((a, i) => {
+    const x = 70 + i * 600, y = 170, s = 540;
+    const st = 33.4 + i * 1.6;                     // staggered starts
+    box(x - 1, y - 1, s + 2, s + 2, { fill: '#02040A' });
+    const sc = s / a.w;
+    const p = (v) => [x + v[0] * sc, y + v[1] * sc];
+    if (t > st) ctx.drawImage(img[`${a.name}-gray`], x, y, s, s);
+    const thr = seg(t, st + 0.5, st + 1.1);
+    if (thr > 0) {
+      ctx.imageSmoothingEnabled = false;
+      const cols = Math.round(a.w * thr);
+      ctx.drawImage(img[`${a.name}-dark`], 0, 0, cols, a.h, x, y, cols * sc, s);
+      ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = `rgba(2,4,10,${0.5 * seg(t, st + 1.1, st + 1.6)})`;
+      ctx.fillRect(x, y, s, s);
+    }
+    const mk = easeOut(seg(t, st + 1.3, st + 1.7));
+    if (mk > 0) {
+      ctx.strokeStyle = K.green; ctx.lineWidth = 2; ctx.globalAlpha = k * mk;
+      for (const m of [a.tl, a.br]) { const [mx, my] = p(m); ctx.beginPath(); ctx.arc(mx, my, a.markers[0].size * sc * 0.55, 0, Math.PI * 2); ctx.stroke(); }
+      for (const m of [a.tr, a.bl]) { const [mx, my] = p(m); const r = 4.2 * a.unit * sc * 0.5; ctx.strokeRect(mx - r, my - r, 2 * r, 2 * r); }
+      ctx.strokeStyle = K.blue;
+      ctx.beginPath(); [a.tl, a.tr, a.br, a.bl].map(p).forEach(([qx, qy], j) => (j ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy))); ctx.closePath(); ctx.stroke();
+      ctx.globalAlpha = k;
+    }
+    const sp = seg(t, st + 1.8, st + 3.2);
+    if (sp > 0) {
+      const n = Math.round(a.pts.length * sp), errs = new Set(a.errCells);
+      for (let j = 0; j < n; j++) {
+        const [cx, cy] = p(a.pts[j]);
+        if (a.bits[j] === '1' || errs.has(j)) { ctx.fillStyle = errs.has(j) ? K.red : K.blue; ctx.fillRect(cx - 2.5, cy - 2.5, 5, 5); }
+      }
+    }
+    const done = seg(t, st + 3.3, st + 3.6);
+    brackets(x - 8, y - 8, s + 16, s + 16, 22, done > 0 ? K.green : K.blue, 2);
+    txt(a.name.replace(/-/g, ' ').toUpperCase(), x, y + s + 34, { size: 15, color: K.white, weight: 700 });
+    const lines = [
+      `rotation ${a.angle >= 0 ? '+' : ''}${a.angle.toFixed(1)}°   scale ${a.unit.toFixed(2)} px/u`,
+      `cells misread ${a.errCells.length}   bytes corrected ${a.badBytes.length}/32`,
+      `attempts ${a.tries}   ${a.ms} ms`,
+    ];
+    lines.forEach((l, j) => txt(l, x, y + s + 66 + j * 26, { size: 14, color: K.text, alpha: done }));
+    txt(`READ  ${a.login.code.slice(0, 3)}-${a.login.code.slice(3)}`, x, y + s + 158, { size: 22, color: K.green, weight: 700, alpha: done });
+  });
+  ctx.restore();
+}
+
+function endCard(t) {
+  const k = ease(seg(t, 42.6, 43.4));
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = k;
+  ctx.fillStyle = K.bg;
+  ctx.fillRect(0, 95, W, H - 95);
+  const total = A.reduce((s, a) => s + a.badBytes.length, 0);
+  txt('3 / 3 READ', W / 2, 430, { size: 96, font: SANS, weight: 800, color: K.white, align: 'center' });
+  txt(`${total} byte errors corrected  ·  rotated up to 180°  ·  tilted  ·  glare  ·  smudge`, W / 2, 530, { size: 24, color: K.text, align: 'center' });
+  txt('Only links to id.authic.org are ever opened. Everything else is refused.', W / 2, 590, { size: 20, color: K.dim, align: 'center', alpha: seg(t, 43.4, 44) });
+  txt('AUTHENTIC', W / 2, 720, { size: 40, font: SANS, weight: 800, color: K.white, align: 'center', alpha: seg(t, 43.8, 44.4) });
+  ctx.fillStyle = K.green;
+  ctx.globalAlpha = k * seg(t, 43.8, 44.4);
+  ctx.fillRect(W / 2 + 112, 702, 8, 8);
+  ctx.restore();
+}
+
+// ---------- Frame ----------
+const PHASE_MAIN = { acq: 2.5, thr: 5.4, dim: 8, mk: 8.2, an: 12, hg: 15, sp: 18, spDur: 3.4, rs: 23, rsFix: 26, detail: true };
+function render(t) {
+  ctx.fillStyle = K.bg;
+  ctx.fillRect(0, 0, W, H);
+  chrome(t);
+  const mainK = 1 - seg(t, 32.6, 33.2);
+  if (mainK > 0) {
+    ctx.save();
+    ctx.globalAlpha = mainK;
+    viewport(t, MAIN, PHASE_MAIN);
+    ctx.beginPath();
+    ctx.rect(VP.x, VP.y, VP.s, VP.s);
+    ctx.save();
+    ctx.clip();
+    overlays(t, MAIN, PHASE_MAIN);
+    ctx.restore();
+    ctx.restore();
+  }
+  pipeline(t);
+  panel(t);
+  terminal(t);
+  batch(t);
+  endCard(t);
+}
+
+window.renderAt = async (t) => { await ready; render(t); };
+window.DURATION = DURATION;
+if (!location.search.includes('record')) {
+  const start = performance.now();
+  const loop = async () => { await window.renderAt(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); };
+  loop();
+}
+</script>
+</body>
+</html>
