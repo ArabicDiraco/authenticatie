@@ -81,3 +81,12 @@ Drawing rules (the reader depends on them):
 5. For each pair of candidates: map the code plane to the image with the perspective transform
    through the four corners, sample each data cell at its centre and four points 0.15 away (dark when
    3 of 5 are dark), and decode. The first that passes Reed–Solomon with version 3 wins.
+
+## Test vectors
+
+`sdk/dotcode/tools/swift-vectors.mjs` makes codes with the encoder (byte-identical to DIRACO's
+`packages/authentic-login-server/authentic-dotcode.js`) and writes them to `AuthenticatieTests/DotCodeVectors`:
+12 codes as cell bits, each also with 31 flipped cells (inside the Reed–Solomon margin), one beyond the margin
+that must not decode, and 6 camera-like pictures (rotated, upside down, tilted, dim, glare, smudge).
+`DotCodeVectorTests.swift` reads them with the Swift reader; `sdk/dotcode/test/vectors.test.js` fails when the
+encoder changes and the vectors aren't regenerated.

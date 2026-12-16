@@ -18,7 +18,9 @@ public sealed record TokenResponse(string AccessToken, string RefreshToken, int 
     bool PasskeySetupRequired = false);
 /// <summary>The email code was right and the account has a passkey: sign-in finishes at /v1/auth/passkey.</summary>
 public sealed record PasskeyRequiredResponse(Guid Ticket, System.Text.Json.JsonElement Options, string Status = "passkey_required");
-public sealed record MeResponse(Guid UserId, string? Email, Guid SessionId);
+/// <param name="Flags">Services that paused payment approvals for this account while they review a security alert.</param>
+public sealed record MeResponse(Guid UserId, string? Email, Guid SessionId, IReadOnlyList<MeFlag>? Flags = null);
+public sealed record MeFlag(string ClientId, string ClientName, string Reason, DateTimeOffset Since, DateTimeOffset Until);
 
 /// <summary>
 /// Email one-time-code sign-in, token refresh with rotation, logout.
@@ -308,13 +310,21 @@ public static class AuthEndpoints
     }
 
     // GET /v1/me
-    private static async Task<IResult> Me(ClaimsPrincipal principal, AuthenticDbContext db, CancellationToken ct)
+    private static async Task<IResult> Me(ClaimsPrincipal principal, AuthenticDbContext db,
+        Microsoft.Extensions.Options.IOptions<Approvals.ApprovalOptions> approvals, TimeProvider time, CancellationToken ct)
     {
         if (!TryGetIds(principal, out var userId, out var sessionId))
             return Problems.Of(401, "invalid_token", "Please sign in again.");
         var email = await db.UserEmails.Where(e => e.UserId == userId && e.IsPrimary)
             .Select(e => e.EmailNormalized).FirstOrDefaultAsync(ct);
-        return Results.Ok(new MeResponse(userId, email, sessionId));
+        var now = time.GetUtcNow();
+        var flags = (await db.ClientFlags.AsNoTracking()
+                .Where(f => f.UserId == userId && f.ClearedAt == null && f.ExpiresAt > now)
+                .ToListAsync(ct))
+            .Select(f => new MeFlag(f.ClientId, approvals.Value.Clients.FirstOrDefault(c => c.Id == f.ClientId)?.Name ?? f.ClientId,
+                f.Reason, f.CreatedAt, f.ExpiresAt))
+            .ToList();
+        return Results.Ok(new MeResponse(userId, email, sessionId, flags));
     }
 
     internal static bool TryGetIds(ClaimsPrincipal principal, out Guid userId, out Guid sessionId)

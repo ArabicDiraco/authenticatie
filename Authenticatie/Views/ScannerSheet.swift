@@ -31,7 +31,7 @@ struct ScannerSheet: View {
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark")
+                        BrandIcon("Icon-Close", size: 16)
                     }
                     .accessibilityLabel("Close")
                 }
@@ -54,8 +54,7 @@ struct ScannerSheet: View {
                 frame
             } else {
                 VStack(spacing: Spacing.s) {
-                    Image(systemName: "camera.slash")
-                        .font(.system(size: 36, weight: .light))
+                    BrandIcon("Icon-CameraOff", size: 36)
                     Text("Camera not available")
                         .font(Typo.headline)
                     Text("Allow AUTHENTIC to use the camera in Settings, or enter the setup key manually.")
@@ -69,7 +68,7 @@ struct ScannerSheet: View {
         }
         .overlay(alignment: .bottom) {
             HStack(alignment: .top, spacing: Spacing.s) {
-                Image(systemName: errorMessage == nil ? "info.circle" : "exclamationmark.triangle")
+                BrandIcon(errorMessage == nil ? "Icon-Info" : "Icon-Alert", size: 16)
                 Text(errorMessage ?? "Scanning will automatically configure your 2FA account")
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -118,8 +117,7 @@ struct ScannerSheet: View {
                     Button {
                         torchOn = Torch.set(!torchOn)
                     } label: {
-                        Image(systemName: torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                            .font(.system(size: 18))
+                        BrandIcon(torchOn ? "Icon-TorchOn" : "Icon-TorchOff", size: 20)
                             .foregroundStyle(Brand.textPrimary)
                             .frame(width: Size.buttonHeight, height: Size.buttonHeight)
                             .background(Brand.surface, in: RoundedRectangle(cornerRadius: Radius.button, style: .continuous))
@@ -161,7 +159,10 @@ struct ScannerSheet: View {
             return
         }
         guard let account = Account(otpauth: payload) else {
-            errorMessage = "This isn't a two-step verification, AUTHENTIC login or EU wallet code"
+            // Never opened: not in a browser, not in another app. Only a message.
+            let message = ScanRejection(payload: payload).message
+            if errorMessage != message { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+            errorMessage = message
             return
         }
         hasScanned = true

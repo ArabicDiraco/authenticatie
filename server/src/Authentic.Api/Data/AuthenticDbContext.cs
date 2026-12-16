@@ -18,6 +18,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<VerificationCheck> VerificationChecks => Set<VerificationCheck>();
     public DbSet<DeviceKey> DeviceKeys => Set<DeviceKey>();
     public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
+    public DbSet<ClientFlag> ClientFlags => Set<ClientFlag>();
     public DbSet<Passkey> Passkeys => Set<Passkey>();
     public DbSet<PasskeyCeremony> PasskeyCeremonies => Set<PasskeyCeremony>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
@@ -152,6 +153,18 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.ReturnUrl).HasMaxLength(500);
             e.HasIndex(x => new { x.ClientId, x.CreatedAt });
             e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<ClientFlag>(e =>
+        {
+            e.ToTable("client_flags", "approvals");
+            e.Property(x => x.ClientId).HasMaxLength(64);
+            e.Property(x => x.Subject).HasMaxLength(64);
+            e.Property(x => x.Reason).HasMaxLength(40);
+            e.Property(x => x.Reference).HasMaxLength(64);
+            e.HasIndex(x => new { x.ClientId, x.UserId });
+            e.HasIndex(x => new { x.ClientId, x.Subject });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
 
         // Profile module (schema "profile"): personal data, names and date of birth encrypted per field.
