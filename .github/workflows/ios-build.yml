@@ -40,7 +40,12 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-latest
+    # Two runner types: macOS arm64 runners are often short on capacity; whichever starts builds it.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       SCHEME: Authenticatie
@@ -137,7 +142,7 @@ jobs:
       - name: Upload .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: Authenticatie-ipa
+          name: Authenticatie-ipa-${{ matrix.runner }}
           path: |
             build/Authenticatie-unsigned.ipa
             build/signed/*.ipa
@@ -148,7 +153,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log
+          name: xcodebuild-log-${{ matrix.runner }}
           path: build/xcodebuild.log
           if-no-files-found: ignore
           retention-days: 7
