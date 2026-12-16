@@ -2,31 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>How the AUTHENTIC Dot Code works</title>
+<title>Sign in to DIRACO with AUTHENTIC</title>
 <style>
-  html, body { margin: 0; background: #F4F5FA; }
-  canvas { display: block; }
+  html, body { margin: 0; background: #fff; }
+  canvas { display: block; width: 100vw; height: auto; }
+  #site { display: none; }
 </style>
-<script src="code.js"></script>
+<script src="recording.js"></script>
 </head>
 <body>
-<canvas id="c" width="1280" height="720"></canvas>
+<canvas id="c" width="1920" height="1080"></canvas>
+<img id="site" alt="">
 <script>
-// Explainer animation: "Sign in to DIRACO" with the AUTHENTIC Dot Code, scanned and approved with Face ID.
-// Deterministic: render(t) draws the frame at t seconds (used by record.mjs); opening the page plays it.
-const W = 1280, H = 720, DURATION = 27;
+// Explainer: the real DIRACO sign-in page (recorded from ArabicDiraco.auth running against the
+// AUTHENTIC Development API, approved for real), with the AUTHENTIC app screens drawn from the app's
+// design tokens and the real request data. render(t) draws the frame at t seconds; record.mjs films it.
+const W = 1920, H = 1080, DURATION = 33;
 const ctx = document.getElementById('c').getContext('2d');
-const BLUE = '#2236D6', BLUE_DARK = '#1B2BB4', PALE = '#D7DCFA', GREEN = '#00C985', INK = '#14172B', GREY = '#6B7088', LINE = '#E3E6F0';
-const FONT = '"Inter", "Helvetica Neue", Arial, sans-serif';
-const { cells, bullseyes, anchors, outer, inner, dot, anchorHalf } = window.CODE;
+const REC = window.RECORDING;
+const FRAMES_DIR = new URLSearchParams(location.search).get('frames') || 'frames';
+const C = {
+  navy: '#0E2A3F', diro: '#2B57A0', green: '#00C985', greenText: '#00794F', text: '#171717', text2: '#858B95',
+  card: '#F4F5F7', sep: '#E9EBEF', bg: '#EEF2F7', indigo: '#2236D6',
+};
+const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
+const MONO = '"DejaVu Sans Mono", Menlo, monospace';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const easeOut = (x) => 1 - Math.pow(1 - x, 3);
 const lerp = (a, b, x) => a + (b - a) * x;
-// Ring index of every cell, for the ring-by-ring reveal and sampling sweep.
-const ringOf = cells.map(([x, y]) => Math.round((Math.hypot(x, y) - 4.2) / 0.98));
 
+// ---------- Assets ----------
+const images = {};
+function load(name, src) {
+  return new Promise((res) => { const i = new Image(); i.onload = () => { images[name] = i; res(); }; i.onerror = res; i.src = src; });
+}
+const ready = Promise.all([
+  load('diraco', 'assets/arabic-diraco-logo.svg'),
+  load('authentic', 'assets/AUTHENTIC-wordmark-navy-green-i.svg'),
+  load('appIcon', 'assets/AppIcon.svg'),
+]);
+
+// ---------- Recording time ----------
+const ev = REC.events;
+// Video time → time in the site recording.
+function recTime(t) {
+  if (t < 4) return 0;
+  if (t < 8.2) return lerp(0, 3.85, (t - 4) / 4.2);       // the page with its Dot Code
+  if (t < 11.2) return 3.85;                               // the phone is scanning
+  if (t < 20.6) return lerp(ev.claimed + 0.25, ev.approved - 0.1, (t - 11.2) / 9.4); // "Opened on your phone"
+  return Math.min(REC.frames.at(-1).t, ev.approved - 0.1 + (t - 20.6));           // approved, signed in
+}
+function frameAt(rt) {
+  let lo = 0, hi = REC.frames.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (REC.frames[m].t <= rt) lo = m; else hi = m - 1; }
+  return REC.frames[lo].file;
+}
+async function prepare(t) {
+  const file = frameAt(recTime(t));
+  const img = document.getElementById('site');
+  if (img.dataset.file !== file) {
+    img.dataset.file = file;
+    await new Promise((res) => { img.onload = res; img.onerror = res; img.src = `${FRAMES_DIR}/${file}`; });
+  }
+}
+// Seconds left on the request at a given recording time (matches the page's own countdown).
+const remainingAt = (rt) => Math.max(0, 118.8 - rt);
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---------- Drawing helpers ----------
 function rr(x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -36,542 +82,765 @@ function rr(x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-function text(s, x, y, { size = 16, weight = 400, color = INK, align = 'left', alpha = 1, mono = false } = {}) {
+function text(s, x, y, { size = 16, weight = 400, color = C.text, align = 'left', alpha = 1, font = FONT, spacing = 0 } = {}) {
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  ctx.font = `${weight} ${size}px ${mono ? '"DejaVu Sans Mono", Menlo, monospace' : FONT}`;
+  ctx.font = `${weight} ${size}px ${font}`;
+  if (spacing) ctx.letterSpacing = `${spacing}px`;
   ctx.fillText(s, x, y);
   ctx.restore();
 }
-function check(x, y, s, color = GREEN, p = 1) {
+function width(s, size, weight = 400, font = FONT) {
+  ctx.save();
+  ctx.font = `${weight} ${size}px ${font}`;
+  const w = ctx.measureText(s).width;
+  ctx.restore();
+  return w;
+}
+function check(x, y, s, color, p = 1, lw = 0.15) {
+  if (p <= 0) return;
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = s * 0.16;
+  ctx.lineWidth = s * lw;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const a = [-0.4, 0.02], b = [-0.12, 0.3], c = [0.42, -0.28];
+  const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), d = p * (l1 + l2);
   ctx.beginPath();
-  const pts = [[-0.42, 0.02], [-0.12, 0.32], [0.45, -0.3]];
-  const len1 = Math.hypot(0.3, 0.3), len2 = Math.hypot(0.57, 0.62), total = len1 + len2;
-  const d = p * total;
-  ctx.moveTo(x + pts[0][0] * s, y + pts[0][1] * s);
-  if (d <= len1) {
-    const k = d / len1;
-    ctx.lineTo(x + lerp(pts[0][0], pts[1][0], k) * s, y + lerp(pts[0][1], pts[1][1], k) * s);
-  } else {
-    const k = (d - len1) / len2;
-    ctx.lineTo(x + pts[1][0] * s, y + pts[1][1] * s);
-    ctx.lineTo(x + lerp(pts[1][0], pts[2][0], k) * s, y + lerp(pts[1][1], pts[2][1], k) * s);
+  ctx.moveTo(x + a[0] * s, y + a[1] * s);
+  if (d <= l1) ctx.lineTo(x + lerp(a[0], b[0], d / l1) * s, y + lerp(a[1], b[1], d / l1) * s);
+  else {
+    ctx.lineTo(x + b[0] * s, y + b[1] * s);
+    const k = (d - l1) / l2;
+    ctx.lineTo(x + lerp(b[0], c[0], k) * s, y + lerp(b[1], c[1], k) * s);
   }
   ctx.stroke();
   ctx.restore();
 }
-
-// ---------- The Dot Code (real cells from the DIRACO encoder) ----------
-function drawCode(cx, cy, unit, { reveal = 1, rot = 0, sample = -1, glare = 0, markHi = 0, anchorHi = 0 } = {}) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(rot);
-  cells.forEach(([x, y, dark], i) => {
-    const appear = clamp(reveal * 18 - ringOf[i]);
-    if (appear <= 0) return;
-    const px = x * unit, py = y * unit;
-    let sampled = sample >= 0 && ringOf[i] <= sample;
-    if (dark) {
-      const h = 0.29 * unit * appear;
-      ctx.fillStyle = sampled ? GREEN : (i % 4 === 0 ? BLUE_DARK : BLUE);
-      ctx.fillRect(px - h, py - h, 2 * h, 2 * h);
-    } else {
-      ctx.fillStyle = sampled ? 'rgba(0,201,133,0.35)' : PALE;
-      ctx.beginPath();
-      ctx.arc(px, py, 0.11 * unit * appear, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-  const mAppear = clamp(reveal * 3);
-  for (const [mx, my] of bullseyes) {
-    ctx.fillStyle = BLUE;
-    ctx.beginPath();
-    ctx.arc(mx * unit, my * unit, outer * unit * mAppear, 0, Math.PI * 2);
-    ctx.arc(mx * unit, my * unit, inner * unit * mAppear, 0, Math.PI * 2, true);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(mx * unit, my * unit, dot * unit * mAppear, 0, Math.PI * 2);
-    ctx.fill();
-    if (markHi > 0) {
-      ctx.strokeStyle = GREEN;
-      ctx.globalAlpha = markHi;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(mx * unit, my * unit, (outer + 1.2 + (1 - markHi) * 3) * unit, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-  }
-  for (const [ax, ay] of anchors) {
-    const h = anchorHalf * unit * mAppear;
-    ctx.fillStyle = BLUE;
-    ctx.fillRect(ax * unit - h, ay * unit - h, 2 * h, 2 * h);
-    if (anchorHi > 0) {
-      ctx.strokeStyle = GREEN;
-      ctx.globalAlpha = anchorHi;
-      ctx.lineWidth = 3;
-      const g = (anchorHalf + 1 + (1 - anchorHi) * 3) * unit;
-      ctx.strokeRect(ax * unit - g, ay * unit - g, 2 * g, 2 * g);
-      ctx.globalAlpha = 1;
-    }
-  }
-  // AUTHENTIC mark in the middle: a ring with a dot.
-  if (mAppear > 0) {
-    ctx.strokeStyle = BLUE;
-    ctx.lineWidth = 0.55 * unit;
-    ctx.beginPath();
-    ctx.arc(0, 0, 2.2 * unit * mAppear, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = GREEN;
-    ctx.beginPath();
-    ctx.arc(0, 0, 0.8 * unit * mAppear, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (glare > 0) {
-    const g = ctx.createRadialGradient(7 * unit, 4 * unit, 0, 7 * unit, 4 * unit, 3.4 * unit);
-    g.addColorStop(0, `rgba(255,255,255,${glare})`);
-    g.addColorStop(0.7, `rgba(255,255,255,${glare * 0.9})`);
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(7 * unit, 4 * unit, 3.4 * unit, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
+function shadow(blur, y, alpha) {
+  ctx.shadowColor = `rgba(14,42,63,${alpha})`;
+  ctx.shadowBlur = blur;
+  ctx.shadowOffsetY = y;
 }
 
-// ---------- Browser with the DIRACO sign-in page ----------
-function browser(t) {
-  const x = 60, y = 70, w = 720, h = 560;
-  const signedIn = seg(t, 23.2, 23.8);
+// ---------- Layout ----------
+const WIN = { x: 110, y: 112, w: 1180 };
+WIN.bar = 46;
+WIN.ch = WIN.w * 900 / 1440;            // content height
+WIN.h = WIN.bar + WIN.ch;
+const PH = { w: 392, h: 850 };
+const PHONE_X = 1418, PHONE_Y = 116;
+const S = WIN.w / 1440;                   // site CSS px → video px
+const site2v = (x, y) => [WIN.x + x * S, WIN.y + WIN.bar + y * S];
+const rect = REC.canvasRect;
+const codeCenterCss = [rect.x + rect.width / 2, rect.y + rect.height / 2];
+const UNIT_CSS = 73 / 12;                 // measured: bullseye centres sit 73 CSS px from the middle
+
+// ---------- Scene: browser window with the recorded site ----------
+function browserWindow(t) {
+  const enter = easeOut(seg(t, 3.4, 4.4));
+  if (enter <= 0) return;
   ctx.save();
-  ctx.shadowColor = 'rgba(20,23,43,0.12)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 10;
+  ctx.globalAlpha = enter;
+  ctx.translate(0, (1 - enter) * 40);
+  ctx.save();
+  shadow(60, 24, 0.16);
   ctx.fillStyle = '#fff';
-  rr(x, y, w, h, 16);
+  rr(WIN.x, WIN.y, WIN.w, WIN.h, 14);
   ctx.fill();
   ctx.restore();
-  // Chrome
-  ctx.fillStyle = '#F7F8FB';
-  rr(x, y, w, 44, 16);
-  ctx.fill();
-  ctx.fillRect(x, y + 28, w, 16);
-  ['#E3E6F0', '#E3E6F0', '#E3E6F0'].forEach((c, i) => {
+  ctx.save();
+  rr(WIN.x, WIN.y, WIN.w, WIN.h, 14);
+  ctx.clip();
+  ctx.fillStyle = '#F6F7F9';
+  ctx.fillRect(WIN.x, WIN.y, WIN.w, WIN.bar);
+  ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, i) => {
     ctx.fillStyle = c;
     ctx.beginPath();
-    ctx.arc(x + 22 + i * 18, y + 22, 6, 0, Math.PI * 2);
+    ctx.arc(WIN.x + 24 + i * 20, WIN.y + WIN.bar / 2, 6.5, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.fillStyle = '#fff';
-  rr(x + 90, y + 10, 420, 24, 12);
+  rr(WIN.x + WIN.w / 2 - 220, WIN.y + 9, 440, 28, 8);
   ctx.fill();
-  text('auth.diraco.com/login', x + 106, y + 22, { size: 13, color: GREY });
-  ctx.fillStyle = LINE;
-  ctx.fillRect(x, y + 44, w, 1);
+  ctx.strokeStyle = C.sep;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  text('DIRACO', WIN.x + WIN.w / 2, WIN.y + 23, { size: 14, color: '#5B6170', align: 'center', weight: 500 });
+  ctx.fillStyle = C.sep;
+  ctx.fillRect(WIN.x, WIN.y + WIN.bar - 1, WIN.w, 1);
+  const img = document.getElementById('site');
+  if (img.complete && img.naturalWidth) ctx.drawImage(img, WIN.x, WIN.y + WIN.bar, WIN.w, WIN.ch);
+  ctx.restore();
+  ctx.restore();
+}
 
-  const cx = x + w / 2;
-  if (signedIn < 1) {
+// Highlights on the real page: the code ring while scanning, the service code while comparing.
+function siteHighlights(t) {
+  const [cx, cy] = site2v(...codeCenterCss);
+  const scanHi = seg(t, 8.4, 8.9) * (1 - seg(t, 11, 11.5));
+  if (scanHi > 0) {
     ctx.save();
-    ctx.globalAlpha = 1 - signedIn;
-    text('DIRACO', x + 32, y + 80, { size: 18, weight: 800, color: INK });
-    text('Sign in to DIRACO', cx, y + 112, { size: 26, weight: 700, align: 'center' });
-    text('Scan with the AUTHENTIC app', cx, y + 142, { size: 15, color: GREY, align: 'center' });
-    // The code
-    drawCode(cx, y + 320, 7.2, { reveal: ease(seg(t, 0.8, 2.6)) });
-    // Service code and countdown
-    const left = Math.max(0, 120 - Math.max(0, t - 1.5) * 1.4);
-    text('K7Q-4M2', cx, y + 498, { size: 28, weight: 700, align: 'center', mono: true });
-    const mm = Math.floor(left / 60), ss = Math.floor(left % 60);
-    text(`Compare this code in the app  ·  valid ${mm}:${String(ss).padStart(2, '0')}`, cx, y + 530, { size: 14, color: GREY, align: 'center' });
+    ctx.strokeStyle = C.green;
+    ctx.globalAlpha = scanHi;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -t * 30;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rect.width * S * 0.56, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   }
-  if (signedIn > 0) {
+  const cmp = seg(t, 12.6, 13.2) * (1 - seg(t, 17.2, 17.6));
+  if (cmp > 0) {
+    // The service code on the page sits about 190 CSS px under the code's centre.
+    const [kx, ky] = site2v(720, codeCenterCss[1] + 190);
     ctx.save();
-    ctx.globalAlpha = signedIn;
-    text('DIRACO', x + 32, y + 80, { size: 18, weight: 800 });
-    ctx.fillStyle = 'rgba(0,201,133,0.12)';
+    ctx.globalAlpha = cmp;
+    ctx.strokeStyle = C.green;
+    ctx.lineWidth = 3;
+    rr(kx - 92, ky - 24, 184, 48, 12);
+    ctx.stroke();
+    // A line from the page's code to the phone's code.
+    const px = PHONE_X + 24, py = PHONE_Y + 300;
+    ctx.setLineDash([2, 9]);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, y + 250, 56, 0, Math.PI * 2);
-    ctx.fill();
-    check(cx, y + 250, 64, GREEN, ease(seg(t, 23.4, 24.2)));
-    text('Signed in to DIRACO', cx, y + 352, { size: 30, weight: 700, align: 'center' });
-    text('Approved on your iPhone with AUTHENTIC', cx, y + 390, { size: 16, color: GREY, align: 'center' });
+    ctx.moveTo(kx + 96, ky);
+    ctx.bezierCurveTo(kx + 300, ky, px - 220, py, px - 8, py);
+    const k = easeOut(seg(t, 13, 14));
+    ctx.save();
+    ctx.globalAlpha = cmp * k;
+    ctx.stroke();
+    ctx.restore();
     ctx.restore();
   }
 }
 
-// ---------- iPhone with AUTHENTIC ----------
+// ---------- Scene: iPhone with AUTHENTIC ----------
 function phone(t) {
-  const enter = ease(seg(t, 3, 4.2));
+  const enter = easeOut(seg(t, 7.4, 8.4));
   if (enter <= 0) return;
-  const pw = 300, ph = 610;
-  const px = lerp(W + 40, 900, enter), py = 55;
+  const x = lerp(W + 40, PHONE_X, enter), y = PHONE_Y;
   ctx.save();
-  ctx.shadowColor = 'rgba(20,23,43,0.25)';
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 16;
-  ctx.fillStyle = '#111320';
-  rr(px, py, pw, ph, 46);
+  shadow(70, 30, 0.28);
+  ctx.fillStyle = '#1C1F24';
+  rr(x, y, PH.w, PH.h, 62);
   ctx.fill();
   ctx.restore();
-  const sx = px + 12, sy = py + 12, sw = pw - 24, sh = ph - 24;
   ctx.save();
-  rr(sx, sy, sw, sh, 36);
+  ctx.strokeStyle = '#3A3F47';
+  ctx.lineWidth = 2;
+  rr(x + 1, y + 1, PH.w - 2, PH.h - 2, 61);
+  ctx.stroke();
+  ctx.restore();
+  const sx = x + 13, sy = y + 13, sw = PH.w - 26, sh = PH.h - 26;
+  ctx.save();
+  rr(sx, sy, sw, sh, 50);
   ctx.clip();
+  ctx.translate(sx, sy);
 
-  const approvalIn = seg(t, 15.2, 15.8);
-  const doneIn = seg(t, 23.2, 23.8);
-  if (approvalIn < 1) cameraScreen(t, sx, sy, sw, sh);
-  if (approvalIn > 0 && doneIn < 1) {
+  const push = ease(seg(t, 11.3, 11.8));           // camera → approval
+  const done = ease(seg(t, 20.75, 21.0));          // approval → logged in
+  if (push < 1) {
     ctx.save();
-    ctx.globalAlpha = approvalIn * (1 - doneIn);
-    approvalScreen(t, sx, sy, sw, sh);
+    ctx.translate(-push * sw * 0.3, 0);
+    cameraScreen(t, sw, sh);
     ctx.restore();
   }
-  if (doneIn > 0) {
+  const leave = seg(t, 20.55, 20.75);            // approval content fades before the result
+  if (push > 0 && leave < 1) {
     ctx.save();
-    ctx.globalAlpha = doneIn;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(sx, sy, sw, sh);
-    ctx.fillStyle = 'rgba(0,201,133,0.12)';
-    ctx.beginPath();
-    ctx.arc(sx + sw / 2, sy + 230, 50, 0, Math.PI * 2);
-    ctx.fill();
-    check(sx + sw / 2, sy + 230, 56, GREEN, ease(seg(t, 23.4, 24.2)));
-    text("You're logged in", sx + sw / 2, sy + 320, { size: 22, weight: 700, align: 'center' });
-    text('Continue on the other screen', sx + sw / 2, sy + 352, { size: 13, color: GREY, align: 'center' });
-    text('at DIRACO.', sx + sw / 2, sy + 372, { size: 13, color: GREY, align: 'center' });
+    ctx.globalAlpha = 1 - leave;
+    ctx.translate((1 - push) * sw, 0);
+    shadow(30, 0, 0.15 * push);
+    approvalScreen(t, sw, sh);
     ctx.restore();
   }
+  if (leave > 0) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, sw, sh); }
+  if (done > 0) {
+    ctx.save();
+    ctx.globalAlpha = done;
+    doneScreen(t, sw, sh);
+    ctx.restore();
+  }
+  statusBar(sw, push > 0 && push < 1 ? (push > 0.5 ? 'dark' : 'light') : push >= 1 ? 'dark' : 'dark');
   ctx.restore();
   // Dynamic Island
   ctx.fillStyle = '#000';
-  rr(px + pw / 2 - 48, py + 22, 96, 28, 14);
+  rr(x + PH.w / 2 - 60, y + 26, 120, 35, 17.5);
   ctx.fill();
 }
 
-function cameraScreen(t, sx, sy, sw, sh) {
-  // Camera view: the code on the monitor, slightly turned, in a dark frame.
+function statusBar(sw, tone) {
+  const col = tone === 'light' ? '#fff' : C.text;
+  text('9:41', 50, 34, { size: 16, weight: 600, color: col, align: 'center' });
+  ctx.fillStyle = col;
+  for (let i = 0; i < 4; i++) ctx.fillRect(sw - 92 + i * 5, 38 - (i + 1) * 3, 3, (i + 1) * 3);
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.2;
+  rr(sw - 62, 28, 25, 12, 3.5);
+  ctx.stroke();
+  ctx.fillStyle = col;
+  rr(sw - 60, 30, 19, 8, 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function navHeader(title, subtitle, sw, { close = true } = {}) {
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(36, 84, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.strokeStyle = C.sep;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.strokeStyle = C.text;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  if (close) { ctx.moveTo(30, 78); ctx.lineTo(42, 90); ctx.moveTo(42, 78); ctx.lineTo(30, 90); }
+  else { ctx.moveTo(39, 77); ctx.lineTo(32, 84); ctx.lineTo(39, 91); }
+  ctx.stroke();
+  ctx.restore();
+  text(title, 20, 130, { size: 28, weight: 700 });
+  if (subtitle) text(subtitle, 20, 160, { size: 13, color: C.text2 });
+}
+
+function cameraScreen(t, sw, sh) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, sw, sh);
+  navHeader('Scan Code', 'AUTHENTIC sign-in, two-step setup or EU wallet code', sw);
+  // Camera: the real page's Dot Code, from the recording, as the phone sees it.
+  const camY = 182, camH = 430;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, camY, sw, camH);
+  ctx.clip();
   ctx.fillStyle = '#2B2F33';
-  ctx.fillRect(sx, sy, sw, sh);
-  ctx.fillStyle = '#E9EAEE';
-  ctx.fillRect(sx, sy + 70, sw, 360);
-  const ccx = sx + sw / 2, ccy = sy + 250;
-  const drift = Math.sin(t * 1.7) * 2;
-  const sampleRing = t < 10 ? -1 : Math.min(16, (t - 10) * 6.5);
-  drawCode(ccx + drift, ccy, 5.6, {
-    rot: -0.16,
-    sample: sampleRing,
-    glare: 0.95 * seg(t, 10.6, 11.2),
-    markHi: ease(seg(t, 7, 7.6)),
-    anchorHi: ease(seg(t, 8.2, 8.8)),
-  });
-  // Perspective grid once all four corners are found.
-  const grid = seg(t, 9, 9.6) * (1 - seg(t, 11.5, 12));
-  if (grid > 0) {
+  ctx.fillRect(0, camY, sw, camH);
+  const img = document.getElementById('site');
+  const cx = sw / 2 + Math.sin(t * 1.3) * 3, cy = camY + camH / 2 - 10 + Math.cos(t * 1.1) * 2;
+  const zoom = 0.9;                                  // video px per CSS px inside the camera
+  const rot = -0.12 + Math.sin(t * 0.7) * 0.01;
+  if (img.complete && img.naturalWidth) {
     ctx.save();
-    ctx.translate(ccx + drift, ccy);
-    ctx.rotate(-0.16);
-    ctx.strokeStyle = `rgba(0,201,133,${0.7 * grid})`;
-    ctx.lineWidth = 1.5;
-    const u = 5.6;
-    ctx.beginPath();
-    ctx.moveTo(-12 * u, -12 * u); ctx.lineTo(12 * u, -12 * u); ctx.lineTo(12 * u, 12 * u); ctx.lineTo(-12 * u, 12 * u); ctx.closePath();
-    ctx.moveTo(-12 * u, -12 * u); ctx.lineTo(12 * u, 12 * u);
-    ctx.moveTo(12 * u, -12 * u); ctx.lineTo(-12 * u, 12 * u);
-    ctx.stroke();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.scale(1, 0.93);                               // a little tilt
+    const srcW = 330, srcH = 330;                     // CSS px around the code
+    const dsf = REC.viewport.dsf;
+    ctx.filter = 'brightness(0.93) contrast(1.05)';
+    ctx.drawImage(img, (codeCenterCss[0] - srcW / 2) * dsf, (codeCenterCss[1] - srcH / 2) * dsf, srcW * dsf, srcH * dsf,
+      -srcW / 2 * zoom, (-srcH / 2) * zoom, srcW * zoom, srcH * zoom);
+    ctx.filter = 'none';
+    // Detection overlays in code coordinates.
+    const u = UNIT_CSS * zoom;
+    const markHi = easeOut(seg(t, 9.2, 9.6)), anchorHi = easeOut(seg(t, 9.7, 10.1));
+    ctx.strokeStyle = C.green;
+    ctx.lineWidth = 3;
+    for (const [mx, my] of [[-12, -12], [12, 12]]) {
+      if (markHi <= 0) break;
+      ctx.globalAlpha = markHi;
+      ctx.beginPath();
+      ctx.arc(mx * u, my * u, (4.6 + (1 - markHi) * 4) * u, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const [ax, ay] of [[12, -12], [-12, 12]]) {
+      if (anchorHi <= 0) break;
+      ctx.globalAlpha = anchorHi;
+      const g = (2.6 + (1 - anchorHi) * 3) * u;
+      ctx.strokeRect(ax * u - g, ay * u - g, 2 * g, 2 * g);
+    }
+    const grid = seg(t, 10.1, 10.4) * (1 - seg(t, 11, 11.2));
+    if (grid > 0) {
+      ctx.globalAlpha = grid * 0.8;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-12 * u, -12 * u); ctx.lineTo(12 * u, -12 * u); ctx.lineTo(12 * u, 12 * u); ctx.lineTo(-12 * u, 12 * u); ctx.closePath();
+      ctx.stroke();
+      // Rings read from the inside out.
+      const k = seg(t, 10.2, 10.95);
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = grid;
+      ctx.beginPath();
+      ctx.arc(0, 0, lerp(4.2, 19, k) * u, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,201,133,0.10)';
+      ctx.beginPath();
+      ctx.arc(0, 0, lerp(4.2, 19, k) * u, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
   }
-  // Scan frame corners and sweep line
-  const side = 220, fx = ccx - side / 2, fy = ccy - side / 2;
-  const found = seg(t, 12.6, 13);
-  ctx.strokeStyle = found > 0 ? GREEN : '#fff';
-  ctx.lineWidth = 3;
+  // Vignette
+  const v = ctx.createRadialGradient(sw / 2, camY + camH / 2, 120, sw / 2, camY + camH / 2, 330);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, camY, sw, camH);
+  // Frame corners + scan line
+  const side = 270, fx = sw / 2 - side / 2, fy = camY + camH / 2 - side / 2 - 18;
+  ctx.strokeStyle = C.green;
+  ctx.lineWidth = 4;
   ctx.lineCap = 'round';
-  const L = 28;
+  const L = 36;
   [[fx, fy, 1, 1], [fx + side, fy, -1, 1], [fx, fy + side, 1, -1], [fx + side, fy + side, -1, -1]].forEach(([x, y, dx, dy]) => {
     ctx.beginPath();
     ctx.moveTo(x, y + dy * L); ctx.lineTo(x, y); ctx.lineTo(x + dx * L, y);
     ctx.stroke();
   });
-  if (t < 7) {
-    const k = (Math.sin((t - 4) * 2.2) + 1) / 2;
-    const ly = fy + 8 + k * (side - 16);
+  if (t < 9.2) {
+    const k = (Math.sin((t - 8) * 2.4) + 1) / 2;
+    const ly = fy + 10 + k * (side - 20);
     const g = ctx.createLinearGradient(fx, 0, fx + side, 0);
     g.addColorStop(0, 'rgba(0,201,133,0)');
-    g.addColorStop(0.5, GREEN);
+    g.addColorStop(0.5, C.green);
     g.addColorStop(1, 'rgba(0,201,133,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(fx - 10, ly, side + 20, 2);
+    ctx.fillRect(fx - 10, ly, side + 20, 2.5);
   }
-  // Header and bottom panel
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(sx, sy, sw, 70);
-  text('Scan Code', sx + sw / 2, sy + 52, { size: 15, weight: 700, align: 'center' });
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(sx, sy + 430, sw, sh - 430);
-  const status = t < 7 ? 'Looking for a code' : t < 9 ? 'Corners found' : t < 12.6 ? 'Reading 943 dots' : 'id.authic.org  ·  official host';
-  text(status, sx + sw / 2, sy + 470, { size: 14, weight: 600, align: 'center', color: t >= 12.6 ? GREEN : INK });
-  if (t >= 12.6) check(sx + 32, sy + 470, 16, GREEN, ease(seg(t, 12.6, 13)));
-  text('AUTHENTIC sign-in, two-step setup', sx + sw / 2, sy + 508, { size: 11, color: GREY, align: 'center' });
-  text('or EU wallet code', sx + sw / 2, sy + 524, { size: 11, color: GREY, align: 'center' });
-}
-
-function approvalScreen(t, sx, sy, sw, sh) {
-  ctx.fillStyle = '#F6F7FB';
-  ctx.fillRect(sx, sy, sw, sh);
-  const cx = sx + sw / 2;
-  text('Security Approval', cx, sy + 52, { size: 15, weight: 700, align: 'center' });
-  // Service row
-  ctx.fillStyle = '#fff';
-  rr(sx + 14, sy + 76, sw - 28, 44, 12);
+  // Info banner over the camera
+  const found = t >= 10.95;
+  const msg = t < 9.2 ? 'Hold the camera up to the code' : t < 10.1 ? 'Found the code' : !found ? 'Reading the code' : 'Sign-in request from id.authic.org';
+  ctx.fillStyle = found ? 'rgba(0,201,133,0.92)' : 'rgba(255,255,255,0.14)';
+  rr(16, camY + camH - 62, sw - 32, 46, 12);
   ctx.fill();
-  ctx.fillStyle = INK;
-  rr(sx + 24, sy + 86, 24, 24, 6);
-  ctx.fill();
-  text('D', sx + 36, sy + 98, { size: 13, weight: 800, color: '#fff', align: 'center' });
-  text('DIRACO sign-in attempt', sx + 58, sy + 98, { size: 13, weight: 600 });
-  text('Are you trying to log in?', cx, sy + 146, { size: 17, weight: 700, align: 'center' });
-  text('K7Q-4M2', cx, sy + 184, { size: 28, weight: 700, align: 'center', mono: true });
-  text('Same code on the DIRACO screen?', cx, sy + 212, { size: 11, color: GREY, align: 'center' });
+  if (!found) { ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke(); }
+  if (found) check(40, camY + camH - 39, 20, '#06281B', easeOut(seg(t, 10.95, 11.25)), 0.16);
+  text(msg, found ? 58 : 30, camY + camH - 39, { size: 14, weight: 600, color: found ? '#06281B' : '#fff' });
+  ctx.restore();
   ctx.fillStyle = '#fff';
-  rr(sx + 14, sy + 232, sw - 28, 118, 12);
-  ctx.fill();
-  [['Service', 'DIRACO (diraco.com)'], ['Device', 'Chrome on macOS'], ['Location', 'Amsterdam, NL'], ['IP', '203.0.113.9']].forEach(([k, v], i) => {
-    text(k + ':', sx + 28, sy + 256 + i * 25, { size: 12, weight: 700 });
-    text(v, sx + 96, sy + 256 + i * 25, { size: 12 });
-  });
-  // Buttons
-  const press = seg(t, 17.6, 17.8) * (1 - seg(t, 18.1, 18.3));
-  ctx.fillStyle = press > 0 ? BLUE_DARK : BLUE;
-  rr(sx + 14, sy + 440, sw - 28, 46, 23);
-  ctx.fill();
-  text('Yes, Approve with Face ID', cx, sy + 463, { size: 14, weight: 700, color: '#fff', align: 'center' });
-  ctx.strokeStyle = LINE;
+  ctx.fillRect(0, camY + camH, sw, sh - camY - camH);
+  text('Hold your camera up to the AUTHENTIC code', sw / 2, camY + camH + 40, { size: 13, color: C.text2, align: 'center' });
+  text('on the sign-in page.', sw / 2, camY + camH + 60, { size: 13, color: C.text2, align: 'center' });
+  ctx.strokeStyle = C.sep;
   ctx.lineWidth = 1.5;
-  rr(sx + 14, sy + 496, sw - 28, 46, 23);
+  rr(20, camY + camH + 92, sw - 20 - 78, 52, 26);
   ctx.stroke();
-  text('No, Reject', cx, sy + 519, { size: 14, weight: 700, align: 'center' });
-  const left = Math.max(0, 120 - Math.max(0, t - 1.5) * 1.4);
-  text(`Expires in 0${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, cx, sy + 562, { size: 12, color: GREY, align: 'center' });
-  // Finger tap
-  const tap = seg(t, 17.1, 17.6) * (1 - seg(t, 18.4, 18.8));
-  if (tap > 0) {
-    ctx.fillStyle = `rgba(20,23,43,${0.18 * tap})`;
-    ctx.beginPath();
-    ctx.arc(cx + 30, sy + 463, 22 + 6 * press, 0, Math.PI * 2);
+  text('Enter Setup Key Manually', 20 + (sw - 98) / 2, camY + camH + 118, { size: 14, weight: 600, align: 'center' });
+  rr(sw - 70, camY + camH + 92, 52, 52, 26);
+  ctx.stroke();
+}
+
+function approvalScreen(t, sw, sh) {
+  const d = REC.details;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, sw, sh);
+  navHeader('Security Approval', null, sw, { close: true });
+  // Service row
+  ctx.fillStyle = C.card;
+  rr(20, 160, sw - 40, 56, 14);
+  ctx.fill();
+  if (images.diraco) {
+    ctx.fillStyle = '#fff';
+    rr(32, 172, 32, 32, 8);
     ctx.fill();
+    ctx.save();
+    rr(32, 172, 32, 32, 8);
+    ctx.clip();
+    // The mark only (left part of the logo).
+    ctx.drawImage(images.diraco, 0, 0, 340, 320, 34, 174, 28, 28 * 320 / 340);
+    ctx.restore();
+  }
+  text(`${d.clientName} sign-in attempt`, 76, 188, { size: 15, weight: 600 });
+  text('Are you trying to log in?', sw / 2, 252, { size: 22, weight: 700, align: 'center' });
+  text(d.displayCode, sw / 2, 300, { size: 36, weight: 700, align: 'center', font: MONO });
+  text(`Same code on the ${d.clientName} screen?`, sw / 2, 334, { size: 12.5, color: C.text2, align: 'center' });
+  ctx.fillStyle = C.card;
+  rr(20, 356, sw - 40, 150, 14);
+  ctx.fill();
+  const rows = [
+    ['Service', `${d.clientName} (${d.clientDomain})`],
+    ['Device', 'Chrome on macOS'],
+    ['Location', d.requesterLocation ?? `Not shared by ${d.clientName}`],
+    ['IP', d.requesterIp],
+    ['Time', 'now'],
+  ];
+  rows.forEach(([k, v], i) => {
+    text(`${k}:`, 36, 380 + i * 25.5, { size: 14, weight: 700 });
+    text(v, 36 + width(`${k}: `, 14, 700), 380 + i * 25.5, { size: 14 });
+  });
+  text('Only approve if you started this yourself and', sw / 2, 530, { size: 12, color: C.text2, align: 'center' });
+  text('the code matches the one on the other screen.', sw / 2, 547, { size: 12, color: C.text2, align: 'center' });
+  // Buttons
+  const press = seg(t, 17.55, 17.7) * (1 - seg(t, 17.9, 18.05));
+  const working = t >= 17.75 && t < 20.7;
+  ctx.fillStyle = press > 0 ? '#0A1F2F' : C.navy;
+  rr(20, 640, sw - 40, 54, 27);
+  ctx.fill();
+  if (working) {
+    ctx.save();
+    ctx.translate(sw / 2, 667);
+    ctx.rotate(t * 6);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 1.4);
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    text('Yes, Approve with Face ID', sw / 2, 667, { size: 16, weight: 600, color: '#fff', align: 'center' });
+  }
+  ctx.strokeStyle = C.sep;
+  ctx.lineWidth = 1.5;
+  rr(20, 704, sw - 40, 54, 27);
+  ctx.stroke();
+  text('No, Reject', sw / 2, 731, { size: 16, weight: 600, align: 'center', alpha: working ? 0.4 : 1 });
+  const rt = recTime(t);
+  text(`Expires in ${mmss(remainingAt(rt))}`, sw / 2, 784, { size: 13, color: C.text2, align: 'center' });
+  // Finger
+  const tap = seg(t, 17.1, 17.5) * (1 - seg(t, 18.1, 18.4));
+  if (tap > 0) {
+    ctx.fillStyle = `rgba(14,42,63,${0.16 * tap})`;
+    ctx.beginPath();
+    ctx.arc(sw / 2 + 40, 667, 26 + 8 * press, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.7 * tap})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
 }
 
-// ---------- Face ID: an illustrated woman (original drawing) ----------
-function face(t) {
-  const show = ease(seg(t, 18.6, 19.2)) * (1 - ease(seg(t, 22.6, 23.2)));
+function doneScreen(t, sw, sh) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, sw, sh);
+  text('Security Approval', 20, 130, { size: 28, weight: 700 });
+  const p = easeOut(seg(t, 20.9, 21.5));
+  ctx.fillStyle = 'rgba(0,201,133,0.14)';
+  ctx.beginPath();
+  ctx.arc(sw / 2, 330, 70 * p, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = C.green;
+  ctx.beginPath();
+  ctx.arc(sw / 2, 330, 46 * p, 0, Math.PI * 2);
+  ctx.fill();
+  check(sw / 2, 330, 52, '#06281B', ease(seg(t, 21.2, 21.8)), 0.13);
+  text("You're logged in", sw / 2, 448, { size: 24, weight: 700, align: 'center' });
+  text(`Continue on the other screen at ${REC.details.clientName}.`, sw / 2, 482, { size: 14, color: C.text2, align: 'center' });
+  ctx.fillStyle = C.navy;
+  rr(20, 704, sw - 40, 54, 27);
+  ctx.fill();
+  text('Done', sw / 2, 731, { size: 16, weight: 600, color: '#fff', align: 'center' });
+}
+
+// ---------- Face ID: an original illustration of a woman ----------
+function faceID(t) {
+  const show = ease(seg(t, 17.9, 18.4)) * (1 - ease(seg(t, 20.4, 20.9)));
   if (show <= 0) return;
   ctx.save();
-  ctx.fillStyle = `rgba(244,245,250,${0.97 * show})`;
-  ctx.fillRect(0, 0, 860, H);
+  // Dim the browser, keep the phone visible.
+  ctx.fillStyle = `rgba(238,242,247,${0.9 * show})`;
+  ctx.fillRect(0, 0, 1360, H);
   ctx.globalAlpha = show;
-  const cx = 420, cy = 350, s = 1 + 0.03 * (1 - show);
+  const cx = 700, cy = 455;
   ctx.translate(cx, cy);
-  ctx.scale(s, s);
-
-  // Hair, back
-  ctx.fillStyle = '#3A2A24';
-  ctx.beginPath();
-  ctx.moveTo(-120, -40);
-  ctx.bezierCurveTo(-140, -190, 140, -190, 120, -40);
-  ctx.bezierCurveTo(140, 60, 150, 150, 120, 210);
-  ctx.lineTo(-120, 210);
-  ctx.bezierCurveTo(-150, 150, -140, 60, -120, -40);
-  ctx.fill();
-  // Neck and shoulders
-  ctx.fillStyle = '#C98F6E';
-  ctx.fillRect(-34, 90, 68, 80);
-  ctx.fillStyle = BLUE;
-  ctx.beginPath();
-  ctx.moveTo(-170, 260);
-  ctx.bezierCurveTo(-160, 180, -90, 160, -40, 156);
-  ctx.lineTo(40, 156);
-  ctx.bezierCurveTo(90, 160, 160, 180, 170, 260);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#C98F6E';
-  ctx.beginPath();
-  ctx.moveTo(-40, 156);
-  ctx.quadraticCurveTo(0, 196, 40, 156);
-  ctx.fill();
-  // Face
-  ctx.fillStyle = '#E0A884';
-  ctx.beginPath();
-  ctx.moveTo(0, -130);
-  ctx.bezierCurveTo(78, -130, 96, -60, 92, -10);
-  ctx.bezierCurveTo(88, 60, 50, 118, 0, 122);
-  ctx.bezierCurveTo(-50, 118, -88, 60, -92, -10);
-  ctx.bezierCurveTo(-96, -60, -78, -130, 0, -130);
-  ctx.fill();
-  // Ears
-  ctx.beginPath();
-  ctx.ellipse(-92, 0, 12, 22, 0, 0, Math.PI * 2);
-  ctx.ellipse(92, 0, 12, 22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Hair, front fringe swept to one side
-  ctx.fillStyle = '#3A2A24';
-  ctx.beginPath();
-  ctx.moveTo(-96, -20);
-  ctx.bezierCurveTo(-100, -120, -30, -150, 20, -140);
-  ctx.bezierCurveTo(80, -132, 104, -90, 98, -20);
-  ctx.bezierCurveTo(80, -80, 30, -96, -10, -98);
-  ctx.bezierCurveTo(-50, -92, -78, -60, -96, -20);
-  ctx.fill();
-  // Brows
-  ctx.strokeStyle = '#3A2A24';
+  const sc = 1.25 * (0.96 + 0.04 * show);
+  ctx.scale(sc, sc);
+  drawWoman(t);
+  // Brackets, scan, result
+  const scan = seg(t, 18.5, 19.8), ok = seg(t, 19.8, 20.1);
+  ctx.strokeStyle = ok > 0 ? C.green : C.diro;
   ctx.lineWidth = 5;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-58, -42); ctx.quadraticCurveTo(-40, -52, -20, -44);
-  ctx.moveTo(20, -44); ctx.quadraticCurveTo(40, -52, 58, -42);
-  ctx.stroke();
-  // Eyes (blink once during the scan)
-  const blink = Math.max(0, 1 - Math.abs(t - 20.3) * 10);
-  ctx.fillStyle = '#2A1E1A';
-  [[-38, -16], [38, -16]].forEach(([ex, ey]) => {
-    ctx.beginPath();
-    ctx.ellipse(ex, ey, 9, 9 * (1 - 0.9 * blink), 0, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.fillStyle = '#fff';
-  [[-35, -19], [41, -19]].forEach(([ex, ey]) => {
-    if (blink < 0.5) { ctx.beginPath(); ctx.arc(ex, ey, 2.4, 0, Math.PI * 2); ctx.fill(); }
-  });
-  // Nose
-  ctx.strokeStyle = '#B57A5A';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(2, -8); ctx.quadraticCurveTo(10, 24, -4, 30);
-  ctx.stroke();
-  // Smile (wider once approved)
-  const happy = ease(seg(t, 21.6, 22.2));
-  ctx.strokeStyle = '#A3484A';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(-26 - 4 * happy, 62);
-  ctx.quadraticCurveTo(0, 74 + 10 * happy, 26 + 4 * happy, 62);
-  ctx.stroke();
-  // Cheeks
-  ctx.fillStyle = 'rgba(214,110,100,0.18)';
-  ctx.beginPath();
-  ctx.ellipse(-56, 34, 16, 10, 0, 0, Math.PI * 2);
-  ctx.ellipse(56, 34, 16, 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Earrings
-  ctx.fillStyle = GREEN;
-  ctx.beginPath();
-  ctx.arc(-94, 30, 5, 0, Math.PI * 2);
-  ctx.arc(94, 30, 5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Face ID: brackets, scanning dot mesh, then a check.
-  const scan = seg(t, 19.2, 21.4);
-  const ok = seg(t, 21.4, 21.8);
-  const col = ok > 0 ? GREEN : BLUE;
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 6;
-  const B = 175, L = 46;
-  [[-B, -B, 1, 1], [B, -B, -1, 1], [-B, B, 1, -1], [B, B, -1, -1]].forEach(([x, y, dx, dy]) => {
+  const B = 168, L = 40;
+  [[-B, -B - 20, 1, 1], [B, -B - 20, -1, 1], [-B, B - 20, 1, -1], [B, B - 20, -1, -1]].forEach(([x, y, dx, dy]) => {
     ctx.beginPath();
     ctx.moveTo(x, y + dy * L); ctx.lineTo(x, y); ctx.lineTo(x + dx * L, y);
     ctx.stroke();
   });
   if (scan > 0 && ok < 1) {
-    const yLine = lerp(-150, 140, scan);
-    for (let gy = -140; gy <= 120; gy += 14) {
-      for (let gx = -90; gx <= 90; gx += 14) {
-        const inside = (gx / 95) ** 2 + ((gy + 4) / 130) ** 2 < 1;
-        if (!inside || gy > yLine) continue;
-        const near = Math.max(0, 1 - Math.abs(gy - yLine) / 60);
-        ctx.fillStyle = `rgba(34,54,214,${0.25 + 0.6 * near})`;
+    const yLine = lerp(-160, 130, scan);
+    for (let gy = -150; gy <= 120; gy += 11) {
+      for (let gx = -96; gx <= 96; gx += 11) {
+        if ((gx / 92) ** 2 + ((gy + 6) / 128) ** 2 >= 1 || gy > yLine) continue;
+        const near = Math.max(0, 1 - Math.abs(gy - yLine) / 50);
+        ctx.fillStyle = `rgba(43,87,160,${0.18 + 0.6 * near})`;
         ctx.beginPath();
-        ctx.arc(gx, gy, 2 + near * 1.5, 0, Math.PI * 2);
+        ctx.arc(gx, gy, 1.6 + near * 1.4, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
   ctx.restore();
-
+  // Label
   ctx.save();
   ctx.globalAlpha = show;
-  if (ok > 0) {
-    ctx.fillStyle = GREEN;
+  const okP = seg(t, 19.8, 20.1);
+  const label = okP > 0 ? 'Face ID recognised' : 'Face ID';
+  ctx.fillStyle = '#fff';
+  shadow(24, 8, 0.12);
+  const lw = width(label, 20, 600) + (okP > 0 ? 64 : 40);
+  rr(cx - lw / 2, 812, lw, 52, 26);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = show;
+  if (okP > 0) {
+    ctx.fillStyle = C.green;
     ctx.beginPath();
-    ctx.arc(cx + 150, cy - 150, 30 * ease(ok), 0, Math.PI * 2);
+    ctx.arc(cx - lw / 2 + 28, 838, 13, 0, Math.PI * 2);
     ctx.fill();
-    check(cx + 150, cy - 150, 34, '#fff', ease(seg(t, 21.5, 22)));
+    check(cx - lw / 2 + 28, 838, 16, '#06281B', easeOut(okP), 0.16);
   }
-  text(ok > 0 ? 'Face ID recognised' : 'Face ID', cx, 640, { size: 20, weight: 700, align: 'center', color: ok > 0 ? GREEN : INK });
+  text(label, okP > 0 ? cx + 14 : cx, 838, { size: 20, weight: 600, align: 'center', color: okP > 0 ? C.greenText : C.text });
   ctx.restore();
 }
 
+function drawWoman(t) {
+  const skin = ctx.createLinearGradient(-90, -130, 90, 120);
+  skin.addColorStop(0, '#E9B794');
+  skin.addColorStop(1, '#CF9671');
+  const hair = ctx.createLinearGradient(0, -190, 0, 230);
+  hair.addColorStop(0, '#4A342B');
+  hair.addColorStop(1, '#2A1C17');
+  // Hair, back
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.moveTo(-118, -30);
+  ctx.bezierCurveTo(-132, -186, 132, -186, 118, -30);
+  ctx.bezierCurveTo(134, 70, 150, 160, 128, 232);
+  ctx.lineTo(-128, 232);
+  ctx.bezierCurveTo(-150, 160, -134, 70, -118, -30);
+  ctx.fill();
+  // Neck, shoulders (a navy top)
+  ctx.fillStyle = '#C48A66';
+  ctx.fillRect(-32, 92, 64, 80);
+  const top = ctx.createLinearGradient(0, 150, 0, 280);
+  top.addColorStop(0, '#1A3A55');
+  top.addColorStop(1, C.navy);
+  ctx.fillStyle = top;
+  ctx.beginPath();
+  ctx.moveTo(-182, 280);
+  ctx.bezierCurveTo(-172, 196, -100, 170, -44, 162);
+  ctx.quadraticCurveTo(0, 200, 44, 162);
+  ctx.bezierCurveTo(100, 170, 172, 196, 182, 280);
+  ctx.closePath();
+  ctx.fill();
+  // Face
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.moveTo(0, -132);
+  ctx.bezierCurveTo(76, -132, 94, -64, 90, -12);
+  ctx.bezierCurveTo(86, 58, 48, 116, 0, 120);
+  ctx.bezierCurveTo(-48, 116, -86, 58, -90, -12);
+  ctx.bezierCurveTo(-94, -64, -76, -132, 0, -132);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(-89, 2, 11, 20, 0, 0, Math.PI * 2);
+  ctx.ellipse(89, 2, 11, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Soft jaw shadow
+  const jaw = ctx.createRadialGradient(0, 40, 40, 0, 60, 120);
+  jaw.addColorStop(0, 'rgba(160,96,64,0)');
+  jaw.addColorStop(1, 'rgba(160,96,64,0.18)');
+  ctx.fillStyle = jaw;
+  ctx.beginPath();
+  ctx.moveTo(0, -132);
+  ctx.bezierCurveTo(76, -132, 94, -64, 90, -12);
+  ctx.bezierCurveTo(86, 58, 48, 116, 0, 120);
+  ctx.bezierCurveTo(-48, 116, -86, 58, -90, -12);
+  ctx.bezierCurveTo(-94, -64, -76, -132, 0, -132);
+  ctx.fill();
+  // Hair, front: a side part with a sweep
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.moveTo(-96, -6);
+  ctx.bezierCurveTo(-104, -124, -36, -156, 18, -146);
+  ctx.bezierCurveTo(84, -136, 106, -90, 98, -10);
+  ctx.bezierCurveTo(84, -76, 44, -102, 8, -106);
+  ctx.bezierCurveTo(-34, -102, -74, -66, -96, -6);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,190,0.14)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-60, -112); ctx.bezierCurveTo(-30, -136, 30, -140, 70, -110);
+  ctx.moveTo(-108, 40); ctx.bezierCurveTo(-118, 100, -116, 160, -104, 210);
+  ctx.stroke();
+  // Brows
+  ctx.strokeStyle = '#3A2820';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-58, -44); ctx.quadraticCurveTo(-40, -54, -19, -46);
+  ctx.moveTo(19, -46); ctx.quadraticCurveTo(40, -54, 58, -44);
+  ctx.stroke();
+  // Eyes, with a blink
+  const blink = Math.max(0, 1 - Math.abs(t - 19.2) * 9);
+  [[-38, -18], [38, -18]].forEach(([ex, ey]) => {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 15, 9 * (1 - 0.92 * blink), 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (blink < 0.6) {
+      ctx.fillStyle = '#5B3A26';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1B120E';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(ex + 2.5, ey - 2.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#2A1C17';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 15, 9 * (1 - 0.92 * blink), 0, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+  });
+  // Nose
+  ctx.strokeStyle = 'rgba(150,90,60,0.7)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(3, -6); ctx.quadraticCurveTo(10, 22, -3, 28);
+  ctx.stroke();
+  // Lips, smiling once recognised
+  const happy = ease(seg(t, 19.9, 20.3));
+  ctx.fillStyle = '#B4545A';
+  ctx.beginPath();
+  ctx.moveTo(-24 - 3 * happy, 58);
+  ctx.quadraticCurveTo(0, 50, 24 + 3 * happy, 58);
+  ctx.quadraticCurveTo(0, 74 + 8 * happy, -24 - 3 * happy, 58);
+  ctx.fill();
+  // Cheeks
+  ctx.fillStyle = 'rgba(214,110,100,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(-54, 30, 17, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(54, 30, 17, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Small earrings in the brand green
+  ctx.fillStyle = C.green;
+  ctx.beginPath();
+  ctx.arc(-90, 28, 4.5, 0, Math.PI * 2);
+  ctx.arc(90, 28, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 // ---------- Captions ----------
-const CAPTIONS = [
-  [0.0, 3.0, 'Sign in to DIRACO', 'The page shows the AUTHENTIC Dot Code and a service code. Valid for 2 minutes.'],
-  [3.0, 7.0, '1  Scan', 'Open AUTHENTIC and point the camera at the code. Plain QR codes work too.'],
-  [7.0, 10.0, '2  Find the corners', 'Two bullseyes and two squares give the position, angle and tilt.'],
-  [10.0, 12.6, '3  Read 943 dots', 'Ring by ring. Reed–Solomon repairs glare and smudges.'],
-  [12.6, 15.4, '4  Check the address', 'Only sign-in requests from id.authic.org are opened. Anything else is refused.'],
-  [15.4, 18.6, '5  Compare', 'Service DIRACO, code K7Q-4M2, browser and location: same as on the screen?'],
-  [18.6, 23.0, '6  Approve with Face ID', 'Face ID unlocks the Secure Enclave key. It signs this one request only.'],
-  [23.0, 27.0, 'Signed in', 'The browser is logged in. Used or expired codes never work again.'],
+const STEPS = [
+  [4.4, 8.2, 'DIRACO shows a one-time code', 'A round AUTHENTIC Dot Code and the service code, valid for 2 minutes.'],
+  [8.2, 11.4, 'Scan it with AUTHENTIC', 'Two bullseyes and two squares fix the angle; 943 dots carry the request.'],
+  [11.4, 17.4, 'Check before you approve', 'Only requests from id.authic.org open. Service, code and browser match the screen.'],
+  [17.4, 20.8, 'Approve with Face ID', 'The Secure Enclave signs this one request. Nothing else can use the signature.'],
+  [20.8, 28.2, 'Signed in to DIRACO', 'No password. The code is used up and can never sign in again.'],
 ];
 function captions(t) {
-  for (const [a, b, title, body] of CAPTIONS) {
-    const k = seg(t, a, a + 0.35) * (1 - seg(t, b - 0.3, b));
-    if (k <= 0) continue;
-    const y = 676 + (1 - k) * 8;
-    ctx.save();
-    ctx.globalAlpha = k;
-    ctx.fillStyle = 'rgba(255,255,255,0.96)';
-    rr(60, y - 30, 790, 56, 14);
-    ctx.fill();
-    ctx.restore();
-    text(title, 80, y - 2, { size: 17, weight: 800, color: BLUE, alpha: k });
-    ctx.save();
-    ctx.font = `800 17px ${FONT}`;
-    const tw = ctx.measureText(title).width;
-    ctx.restore();
-    text(body, 96 + tw, y - 2, { size: 15, color: INK, alpha: k });
+  const baseY = 1000;
+  STEPS.forEach(([a, b, title, body], i) => {
+    const k = seg(t, a, a + 0.4) * (1 - seg(t, b - 0.3, b));
+    if (k <= 0) return;
+    const dy = (1 - easeOut(k)) * 14;
+    text(`${i + 1}`, WIN.x + 14, baseY + dy, { size: 30, weight: 700, color: C.diro, alpha: k, align: 'center' });
+    text(title, WIN.x + 52, baseY - 15 + dy, { size: 24, weight: 700, color: C.navy, alpha: k });
+    text(body, WIN.x + 52, baseY + 17 + dy, { size: 18, color: '#4C5563', alpha: k });
+  });
+  // Progress: five short segments, right aligned under the browser.
+  const vis = seg(t, 4.2, 4.8) * (1 - seg(t, 27.8, 28.3));
+  if (vis > 0) {
+    for (let i = 0; i < STEPS.length; i++) {
+      const [a, b] = STEPS[i];
+      const p = seg(t, a, b);
+      const x = WIN.x + WIN.w - 5 * 54 + i * 54, y = baseY;
+      ctx.save();
+      ctx.globalAlpha = vis;
+      ctx.fillStyle = '#D5DBE5';
+      rr(x, y - 2, 44, 4, 2);
+      ctx.fill();
+      ctx.fillStyle = C.diro;
+      if (p > 0) { rr(x, y - 2, 44 * p, 4, 2); ctx.fill(); }
+      ctx.restore();
+    }
   }
 }
 
-function render(t) {
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#F4F5FA';
+// ---------- Titles ----------
+function intro(t) {
+  const out = ease(seg(t, 3.2, 3.9));
+  if (out >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = 1 - out;
+  ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
-  text('AUTHENTIC', 64, 36, { size: 15, weight: 800, color: BLUE });
-  text('How the Dot Code sign-in works', 172, 36, { size: 15, color: GREY });
-  browser(t);
-  face(t);
+  const a = easeOut(seg(t, 0.2, 1.0)), b = easeOut(seg(t, 0.9, 1.7)), c = easeOut(seg(t, 1.5, 2.3));
+  if (images.diraco) {
+    ctx.save();
+    ctx.globalAlpha *= a;
+    const w = 420, h = w * 320 / 1218;
+    ctx.drawImage(images.diraco, W / 2 - w / 2, 300 - h / 2 + (1 - a) * 20, w, h);
+    ctx.restore();
+  }
+  text('Sign in to DIRACO', W / 2, 470 + (1 - b) * 20, { size: 72, weight: 800, color: C.navy, align: 'center', alpha: b, spacing: -1 });
+  text('with one look, using the AUTHENTIC app', W / 2, 548 + (1 - b) * 20, { size: 30, color: '#4C5563', align: 'center', alpha: b });
+  if (images.authentic) {
+    ctx.save();
+    ctx.globalAlpha *= c;
+    const w = 300, h = w * 1538 / 12812;
+    ctx.drawImage(images.authentic, W / 2 - w / 2, 660, w, h);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function outro(t) {
+  const k = ease(seg(t, 28.2, 29.0));
+  if (k <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = k;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  const a = easeOut(seg(t, 28.6, 29.4)), b = easeOut(seg(t, 29.2, 30));
+  if (images.authentic) {
+    ctx.save();
+    ctx.globalAlpha *= a;
+    const w = 560, h = w * 1538 / 12812;
+    ctx.drawImage(images.authentic, W / 2 - w / 2, 380 + (1 - a) * 16, w, h);
+    ctx.restore();
+  }
+  text('Log in with one look. No passwords. No codes to type.', W / 2, 520, { size: 32, color: '#4C5563', align: 'center', alpha: b });
+  if (images.diraco) {
+    ctx.save();
+    ctx.globalAlpha *= b;
+    const w = 260, h = w * 320 / 1218;
+    ctx.drawImage(images.diraco, W / 2 - w / 2, 650, w, h);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------- Frame ----------
+function render(t) {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#F3F6FA');
+  bg.addColorStop(1, '#E6ECF4');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  browserWindow(t);
+  siteHighlights(t);
+  faceID(t);
   phone(t);
   captions(t);
+  intro(t);
+  outro(t);
 }
-window.render = render;
-window.DURATION = DURATION;
 
+window.renderAt = async (t) => { await ready; await prepare(t); render(t); };
+window.DURATION = DURATION;
 if (!location.search.includes('record')) {
   const start = performance.now();
-  const loop = () => { render(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); };
+  const loop = async () => { await window.renderAt(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); };
   loop();
-} else {
-  render(0);
 }
 </script>
 </body>
