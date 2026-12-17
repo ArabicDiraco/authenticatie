@@ -24,6 +24,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<UserConsent> UserConsents => Set<UserConsent>();
     public DbSet<DeletionRequest> DeletionRequests => Set<DeletionRequest>();
+    public DbSet<Gov.GovAccess> GovAccess => Set<Gov.GovAccess>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -179,6 +180,15 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.PreferredLanguage).HasMaxLength(35);
             e.Property(x => x.TimeZone).HasMaxLength(64);
             e.HasOne<User>().WithOne().HasForeignKey<UserProfile>(x => x.UserId);
+        });
+
+        b.Entity<Gov.GovAccess>(e =>
+        {
+            e.ToTable("gov_access", "identity");
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.IrpId).HasMaxLength(64);
+            e.Property(x => x.GrantedBy).HasMaxLength(128);
+            e.HasOne<User>().WithOne().HasForeignKey<Gov.GovAccess>(x => x.UserId);
         });
 
         b.Entity<UserConsent>(e =>

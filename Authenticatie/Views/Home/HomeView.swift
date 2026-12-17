@@ -14,12 +14,14 @@ struct HomeView: View {
     @State private var activity: [ActivityEvent] = []
     @State private var devices: [DeviceSession] = []
     @State private var verification: IdentityVerification?
+    /// Set only for accounts with government status: the Gov Connect card is shown to them alone.
+    @State private var gov: GovStatus?
     @State private var loadError: String?
     @State private var showingScanner = false
     @State private var showingBrowser = false
     @State private var route: Route?
 
-    private enum Route: Hashable { case devices, activity, security, identity, wallet }
+    private enum Route: Hashable { case devices, activity, security, identity, wallet, gov }
 
     var body: some View {
         NavigationStack {
@@ -29,6 +31,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: Spacing.l) {
                         quickActions
                         identityCard
+                        if gov != nil { govConnectCard }
                         secureBrowserCard
                         section("Your accounts", action: "See all", perform: { selection = .authenticator }) {
                             connectedAccountsCard
@@ -57,6 +60,7 @@ struct HomeView: View {
                 case .security: SecuritySettingsView()
                 case .identity: IdentityVerificationView()
                 case .wallet: WalletView()
+                case .gov: GovConnectView(initial: gov)
                 }
             }
             .sheet(isPresented: $showingScanner) {
@@ -144,6 +148,31 @@ struct HomeView: View {
                             .font(Typo.callout.weight(.semibold))
                             .foregroundStyle(Brand.textPrimary)
                         Text(identity.detail)
+                            .font(Typo.footnote)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var govConnectCard: some View {
+        Button {
+            route = .gov
+        } label: {
+            HomeCard {
+                HStack(spacing: Spacing.s) {
+                    Image(systemName: "building.columns")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Brand.onTonal)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.tonal, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gov Connect")
+                            .font(Typo.callout.weight(.semibold))
+                            .foregroundStyle(Brand.textPrimary)
+                        Text("For accounts with government status")
                             .font(Typo.footnote)
                             .foregroundStyle(Brand.textSecondary)
                     }
@@ -351,6 +380,7 @@ struct HomeView: View {
             async let sessions = api.devices()
             (activity, devices) = try await (events, sessions)
             verification = try? await api.currentVerification()
+            gov = try? await api.govStatus()
             loadError = nil
         } catch is AccountSecurityError {
             loadError = "Not connected to the AUTHENTIC server (development build)."

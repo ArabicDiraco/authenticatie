@@ -1,3 +1,4 @@
+using Authentic.Api.Gov;
 using Authentic.Api.Security;
 using Authentic.Api.Approvals;
 using Authentic.Api.Identity;
@@ -145,6 +146,7 @@ app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapPasskeyEndpoints();
 app.MapUserEndpoints();
+app.MapGovEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

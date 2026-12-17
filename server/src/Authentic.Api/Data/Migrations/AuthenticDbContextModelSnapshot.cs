@@ -539,6 +539,36 @@ namespace Authentic.Api.Data.Migrations
                     b.ToTable("user_emails", "identity");
                 });
 
+            modelBuilder.Entity("Authentic.Api.Gov.GovAccess", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<string>("GrantedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("granted_by");
+
+                    b.Property<string>("IrpId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("irp_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("gov_access", "identity");
+                });
+
             modelBuilder.Entity("Authentic.Api.Identity.VerificationCase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -927,6 +957,15 @@ namespace Authentic.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Authentic.Api.Gov.GovAccess", b =>
+                {
+                    b.HasOne("Authentic.Api.Data.User", null)
+                        .WithOne()
+                        .HasForeignKey("Authentic.Api.Gov.GovAccess", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Authentic.Api.Identity.VerificationCheck", b =>
