@@ -31,7 +31,7 @@ The server **refuses to start** outside Development if any of these is missing:
 | `ConnectionStrings__Authentic` | PostgreSQL connection string |
 | `Auth__SigningKeyPem` | ECDSA P-256 private key in PEM (`openssl ecparam -name prime256v1 -genkey -noout`) |
 | `Auth__OtpPepper` | Base64 random secret, ≥ 32 bytes (`openssl rand -base64 32`) |
-| `Email__Provider` = `Smtp`, `Email__Smtp__Host`, `__Port`, `__UserName`, `__Password` | Email provider (SMTP) |
+| `Email__Smtp__Password` | Password of the `no-reply@authic.org` mailbox (Namecheap Private Email). Host `mail.privateemail.com`, port 587 (STARTTLS) and the user name are already in `appsettings.json`; see `docs/EMAIL.md` |
 
 Keep these in a secrets manager, never in the repository. Apply migrations as a deploy step:
 

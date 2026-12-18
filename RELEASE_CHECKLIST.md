@@ -12,7 +12,7 @@ Nothing below may be done without the owner's explicit approval where it costs m
 ## Backend production
 - [ ] Hosting chosen and approved (cost) — `api.authic.org` DNS, TLS
 - [ ] `Auth:SigningKeyPem` (P-256) and `Auth:OtpPepper` in a secret store, never in git
-- [ ] SMTP provider; SPF, DKIM, DMARC on authic.org; sender `no-reply@authic.org`
+- [ ] SMTP: Namecheap Private Email configured (`docs/EMAIL.md`); `Email__Smtp__Password` in the secret store; SPF, DKIM, DMARC live on authic.org
 - [ ] Database backups + restore test; audit chain verification job
 - [ ] Rate limits behind the real proxy (forwarded client IP configured)
 - [ ] Monitoring, alerting, log retention; incident process
