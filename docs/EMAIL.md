@@ -24,6 +24,14 @@ Already in `server/src/Authentic.Api/appsettings.json`:
 The **password is never committed**. Set it on the host as the secret environment variable
 `Email__Smtp__Password`. Outside Development the server refuses to start without it.
 
+## Send-only address
+
+no-reply@authic.org only sends. The email says replies are not read, and every message carries
+`Auto-Submitted: auto-generated` so other servers don't send out-of-office replies back.
+Keep the MX records: many receivers reject mail from a domain without them, and bounce reports
+need them. To drop anything that still arrives, add a filter in Private Email webmail
+(Settings → Filters: all incoming mail → delete).
+
 ## DNS records for authic.org (at the domain's DNS provider)
 
 | Host | Type | Priority | Value |

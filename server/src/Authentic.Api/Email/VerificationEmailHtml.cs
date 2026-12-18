@@ -60,6 +60,9 @@ public static class VerificationEmailHtml
               <tr><td align="center" style="font-size:14px;line-height:24px;color:#6B7480;">
                 If you have any questions, visit <a href="https://authic.org" style="color:#6B7480;text-decoration:underline;">authic.org</a>
               </td></tr>
+              <tr><td align="center" style="font-size:12px;line-height:20px;color:#9AA1A9;padding-top:8px;">
+                This is an automated message from a send-only address. Replies are not read.
+              </td></tr>
             </table>
           </td></tr>
         </table>
