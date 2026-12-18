@@ -55,7 +55,7 @@ public static class VerificationEmailHtml
               </td></tr>
               <tr><td style="border-top:1px solid #DADDE0;font-size:0;line-height:0;">&nbsp;</td></tr>
               <tr><td align="center" style="padding:28px 0 16px;">
-                <img src="cid:{{WordmarkId}}" width="140" alt="AUTHENTIC" style="display:block;border:0;width:140px;height:auto;">
+                <img src="cid:{{WordmarkId}}" width="160" alt="Authentic" style="display:block;border:0;width:160px;height:auto;">
               </td></tr>
               <tr><td align="center" style="font-size:14px;line-height:24px;color:#6B7480;">
                 If you have any questions, visit <a href="https://authic.org" style="color:#6B7480;text-decoration:underline;">authic.org</a>

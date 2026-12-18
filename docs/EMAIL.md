@@ -5,7 +5,7 @@ The API sends verification codes from **no-reply@authic.org** through Namecheap 
 ## Design
 
 HTML email (`server/src/Authentic.Api/Email/VerificationEmailHtml.cs`) after the owner's template:
-lock illustration, title, code in a grey box, the lifetime, a divider, the AUTHENTIC wordmark and
+lock illustration, title, code in a grey box, the lifetime, a divider, the verified badge with "Authentic" and
 a link to authic.org. The images (`Email/Assets/`) are attached inline, so mail apps show them
 without loading anything from the internet. A plain-text part is sent too.
 
