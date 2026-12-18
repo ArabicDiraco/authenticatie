@@ -4,6 +4,8 @@
 # Two kinds of .ipa:
 #  - Unsigned (always): Authenticatie-unsigned.ipa. Install it with Sideloadly or AltStore using your
 #    own Apple ID; they sign it on your computer. With a free Apple ID it runs for 7 days.
+#    A free Apple ID can't have Associated Domains, so passkeys can't work: this test build
+#    (PASSKEY_OPTIONAL) lets the tester skip creating one. The signed build below stays strict.
 #  - Signed (only when the signing secrets below are set): Authenticatie.ipa, installable on the
 #    iPhones in your provisioning profile (ad hoc / development), no extra tools needed.
 #
@@ -73,6 +75,7 @@ jobs:
             -clonedSourcePackagesDirPath build/spm -skipMacroValidation -skipPackagePluginValidation \
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) PASSKEY_OPTIONAL' \
             | tee build/xcodebuild.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build/xcodebuild.log
 

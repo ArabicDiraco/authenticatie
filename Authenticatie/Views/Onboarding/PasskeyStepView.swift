@@ -69,11 +69,12 @@ struct PasskeyStepView: View {
                     PillButton(title: buttonTitle, systemImage: "person.badge.key",
                                isLoading: isWorking, action: run)
                 }
-                #if DEBUG
+                #if DEBUG || PASSKEY_OPTIONAL
                 if case .create(let tokens) = mode, errorMessage != nil {
-                    // Development builds only: no associated domain yet, so iOS can't create the passkey.
-                    // Release builds have no way past this step.
-                    Button("Skip (development build)") { onSignedIn(tokens) }
+                    // Development and test builds only (PASSKEY_OPTIONAL: the unsigned CI .ipa, installed with a
+                    // free Apple ID, which can't have the associated domain, so iOS can't create the passkey).
+                    // App Store builds have no way past this step.
+                    Button(skipTitle) { onSignedIn(tokens) }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Brand.textSecondary)
                         .padding(.top, Spacing.m)
@@ -102,6 +103,12 @@ struct PasskeyStepView: View {
             "Your email code is correct. Use your passkey to finish signing in."
         }
     }
+
+    #if DEBUG
+    private let skipTitle = "Skip (development build)"
+    #else
+    private let skipTitle = "Skip for now (test build)"
+    #endif
 
     private var buttonTitle: String {
         switch mode {

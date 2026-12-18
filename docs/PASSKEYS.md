@@ -40,7 +40,9 @@ iOS only creates passkeys for `authic.org` when the app and the domain point at 
 4. Server config: `Passkeys:RpId=authic.org`, `Passkeys:Origins=["https://authic.org"]` (defaults).
 
 Until then, iOS refuses with "Passkeys aren't available for this app yet". Release builds can't
-continue past that step. Development builds show "Skip (development build)" for testing the rest of the app.
+continue past that step. Development builds show "Skip (development build)", and the unsigned test
+.ipa from the `ios-build` workflow (compiled with `PASSKEY_OPTIONAL`) shows "Skip for now (test build)",
+so the rest of the app can be tested on a phone with a free Apple ID. The signed and App Store builds have no skip.
 
 ## Not built yet (open)
 
