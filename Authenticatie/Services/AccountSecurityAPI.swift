@@ -40,6 +40,16 @@ struct DeviceSession: Decodable, Identifiable, Hashable {
     }
 }
 
+/// Government status (`GET /v1/gov/me`). Only accounts with it can use Gov Connect.
+struct GovStatus: Decodable, Hashable {
+    let status: String
+    /// Shown as "IRP-ID: …" on the Gov Connect screen.
+    let irpId: String
+    /// From the profile; nil when the user has not set one.
+    let firstName: String?
+    let grantedAt: Date
+}
+
 /// One entry of the user's security log (`GET /v1/me/activity`).
 struct ActivityEvent: Decodable, Identifiable, Hashable {
     enum Category: String, CaseIterable, Identifiable {
@@ -204,6 +214,16 @@ struct AccountSecurityAPI {
         switch response.statusCode {
         case 200: return try decode(data)
         case 404: return nil
+        default: throw EmailAuthError.server
+        }
+    }
+
+    /// The signed-in user's gov status, or nil when the account has none (403 `gov_status_required`).
+    func govStatus() async throws -> GovStatus? {
+        let (data, response) = try await send(makeRequest("v1/gov/me"))
+        switch response.statusCode {
+        case 200: return try decode(data)
+        case 403: return nil
         default: throw EmailAuthError.server
         }
     }
