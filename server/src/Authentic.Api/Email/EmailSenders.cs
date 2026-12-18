@@ -29,7 +29,7 @@ public sealed class EmailOptions
     }
 }
 
-internal static class VerificationEmail
+public static class VerificationEmail
 {
     public static string Subject(string code) => $"{code} is your AUTHENTIC verification code";
 
@@ -69,9 +69,10 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSend
         {
             From = new MailAddress(o.From),
             Subject = VerificationEmail.Subject(code),
-            Body = VerificationEmail.Body(code, validFor),
+            SubjectEncoding = System.Text.Encoding.UTF8,
         };
         message.To.Add(to);
+        VerificationEmailHtml.AddTo(message, code, validFor);
 
         using var client = new SmtpClient(o.Smtp.Host, o.Smtp.Port) { EnableSsl = o.Smtp.EnableSsl };
         if (!string.IsNullOrEmpty(o.Smtp.UserName))
