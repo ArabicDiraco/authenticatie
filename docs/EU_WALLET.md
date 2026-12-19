@@ -32,7 +32,7 @@ The EU reference wallet *app* (`eudi-app-ios-wallet-ui`) is EUPL-1.2 (copyleft).
 |---|---|---|
 | `EUDIIssuerURL` | `https://issuer.eudiw.dev` | Issuer behind "Add a document" |
 | `EUDIWalletProviderURL` | `https://wallet-provider.eudiw.dev` | Issues the wallet instance and key attestations the issuer requires |
-| `EUDIClientId` | `authentic-wallet` | OAuth client id sent to issuers |
+| `EUDIClientId` | `eudiw-abca` | OAuth client id sent to issuers. Must equal the `sub` in the wallet provider's attestation; the EU test wallet provider always uses `eudiw-abca`. With your own wallet provider, use the id it signs |
 
 The authorization redirect is `authentic://eudi-authorization`, on AUTHENTIC's existing URL scheme. The trust anchors are `Authenticatie/Resources/EUDI/pidissuerca02_*.der`, the EU reference development CA.
 
@@ -45,7 +45,7 @@ This code was written against the Wallet Kit 1.3.2 sources (pinned to 1.1.1, sam
 1. Open the project in Xcode 26.4 or newer. The project pins Wallet Kit 1.1.1 (`swift-tools-version: 6.3.3`): 1.2.0 and later declare 6.4, which no released Xcode 26 has (26.6 ships Swift 6.3.3). 1.1.1 → 1.3.2 is bug fixes only; move up once an Xcode with Swift 6.4 is out. Let Xcode resolve the packages, fix any compile errors, then commit `Package.resolved` and update `SBOM.md`.
 2. `WalletProviderClient` imports `OpenID4VCI` and `JOSESwift`, which come in through Wallet Kit. If Xcode will not import them, add those two products to the target from the resolved packages.
 3. Test against the EU test services:
-   - **Add a document:** add a PID. If the issuer rejects the client id `authentic-wallet` or the redirect URI, the EU test issuer needs AUTHENTIC registered as a client. Ask the EUDI team, or run your own issuer from `eudi-srv-pid-issuer`.
+   - **Add a document:** add a PID. If the issuer answers `invalid_client` ("Client Attestation subject ('sub') must match the request 'client_id'"), the client id doesn't match the wallet provider's attestation. If it rejects the redirect URI, the EU test issuer needs AUTHENTIC registered as a client. Ask the EUDI team, or run your own issuer from `eudi-srv-pid-issuer`.
    - **Credential offer:** scan an offer QR from <https://issuer.eudiw.dev/credential_offer>.
    - **Share:** scan a request QR from <https://verifier.eudiw.dev>. Then check the verifier name, the trust badge and the optional toggles, that Face ID appears, and that the verifier shows the result.
 4. Run `WalletLinkTests`.

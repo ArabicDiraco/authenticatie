@@ -51,9 +51,11 @@ final class EUWallet {
         URL(string: plist("EUDIWalletProviderURL") ?? "https://wallet-provider.eudiw.dev")!
     }
 
-    /// OAuth client id this wallet presents to issuers.
+    /// OAuth client id this wallet presents to issuers. It must equal the `sub` of the wallet
+    /// attestation the wallet provider signs, or the issuer answers `invalid_client`.
+    /// The EU reference wallet provider (wallet-provider.eudiw.dev) always signs `eudiw-abca`.
     static var clientId: String {
-        plist("EUDIClientId") ?? "authentic-wallet"
+        plist("EUDIClientId") ?? "eudiw-abca"
     }
 
     /// Where the issuer's login page returns to; `authentic` is AUTHENTIC's own URL scheme.
