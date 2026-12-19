@@ -70,10 +70,16 @@ enum DeviceIntegrity {
     }
 }
 
-/// Hides secret content (codes, approval details) while the screen is recorded, mirrored or
-/// AirPlayed, so it can't end up in a recording or on a shared screen.
+/// Hides the app's content while the screen is recorded, mirrored or AirPlayed, so codes,
+/// approvals, documents and personal details can't end up in a recording or on a shared screen.
+/// Applied once at the root of the app; sheets and full-screen covers inherit it. A nested use
+/// only redacts, so the notice shows once per screen. A sheet's root passes `ownScreen: true` to
+/// show the notice on top of itself, since the sheet covers the root's notice.
 struct ConcealWhenCaptured: ViewModifier {
+    var ownScreen = false
     @State private var captured = ConcealWhenCaptured.isCaptured
+    @Environment(\.concealedForCapture) private var inherited
+    private var alreadyConcealed: Bool { inherited && !ownScreen }
 
     static var isCaptured: Bool {
         UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.screen.isCaptured == true }
@@ -82,13 +88,17 @@ struct ConcealWhenCaptured: ViewModifier {
     func body(content: Content) -> some View {
         content
             .redacted(reason: captured ? .placeholder : [])
-            .overlay {
-                if captured {
+            .allowsHitTesting(!captured)
+            .environment(\.concealedForCapture, captured || alreadyConcealed)
+            .overlay(alignment: .center) {
+                // One notice per screen: a nested use inside hidden content only redacts.
+                if captured && !alreadyConcealed {
                     Label("Hidden while your screen is recorded", systemImage: "eye.slash")
                         .font(Typo.footnote)
                         .foregroundStyle(Brand.textSecondary)
-                        .padding(.horizontal, Spacing.xs)
-                        .background(Brand.surface)
+                        .padding(.horizontal, Spacing.m)
+                        .padding(.vertical, Spacing.s)
+                        .floatingGlass(in: Capsule())
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
@@ -97,6 +107,20 @@ struct ConcealWhenCaptured: ViewModifier {
     }
 }
 
+private struct ConcealedForCaptureKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside content that a `ConcealWhenCaptured` above it is already hiding.
+    var concealedForCapture: Bool {
+        get { self[ConcealedForCaptureKey.self] }
+        set { self[ConcealedForCaptureKey.self] = newValue }
+    }
+}
+
 extension View {
-    func concealedWhenCaptured() -> some View { modifier(ConcealWhenCaptured()) }
+    /// Hides this content while the screen is recorded or mirrored. `ownScreen`: this is the root
+    /// of a sheet or cover, which shows its own notice.
+    func concealedWhenCaptured(ownScreen: Bool = false) -> some View {
+        modifier(ConcealWhenCaptured(ownScreen: ownScreen))
+    }
 }

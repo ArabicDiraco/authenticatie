@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Signed-in shell: Home, Authenticator and Profile, as in the design. Trusted devices, the
 /// security log and the security settings live under Profile (and are linked from Home).
-/// Built with the iOS 26 SDK this is the floating Liquid Glass tab bar, which shrinks while
-/// scrolling; on iOS 17–18 it is the classic tab bar.
+/// Built with the iOS 26 SDK this is the floating Liquid Glass tab bar. It always stays at full
+/// size, as in a native app; on iOS 17–18 it is the classic tab bar.
 struct RootTabView: View {
     enum Tab: Hashable { case home, authenticator, profile }
 
@@ -39,7 +39,6 @@ struct RootTabView: View {
                 .tag(Tab.profile)
         }
         .tint(Brand.interactive)
-        .minimizesTabBarOnScroll()
         .sheet(item: approval) { link in
             LoginApprovalFlow(link: link) { router.pending = nil }
                 .interactiveDismissDisabled()

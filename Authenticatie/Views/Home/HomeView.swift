@@ -52,6 +52,7 @@ struct HomeView: View {
             .background(Brand.groupedBackground.ignoresSafeArea())
             .refreshable { await load() }
             .task { await load() }
+            .statusBarScrim()
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $route) { route in
                 switch route {

@@ -31,7 +31,7 @@ struct SecureBrowserView: View {
         }
         .background(Brand.groupedBackground.ignoresSafeArea())
         .overlay(alignment: .top) { noticeBanner }
-        .concealedWhenCaptured()
+        .concealedWhenCaptured(ownScreen: true)
         .task { await model.prepare() }
         .onDisappear { model.close() }
         .animation(Motion.screen, value: model.isOnStartPage)

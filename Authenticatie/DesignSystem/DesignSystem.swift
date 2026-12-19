@@ -233,13 +233,13 @@ extension View {
         }
     }
 
-    /// iOS 26: the floating tab bar shrinks while scrolling down and returns when scrolling up.
-    @ViewBuilder
-    func minimizesTabBarOnScroll() -> some View {
-        if #available(iOS 26.0, *) {
-            tabBarMinimizeBehavior(.onScrollDown)
-        } else {
-            self
+    /// Screens without a navigation bar: a frosted strip behind the status bar, so content that
+    /// scrolls up slides under it (as in native apps) instead of running into the clock.
+    func statusBarScrim() -> some View {
+        overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 0)
+                .background(.bar, ignoresSafeAreaEdges: .top)
         }
     }
 }
