@@ -233,20 +233,16 @@ extension View {
         }
     }
 
-    /// Screens without a navigation bar: the status-bar area is painted in the screen's own
-    /// background, with a short fade below it, so content scrolling up slides away under the
-    /// clock (as in native apps) and there is no visible band while the screen is at rest.
-    func statusBarScrim() -> some View {
-        overlay(alignment: .top) {
-            VStack(spacing: 0) {
-                Color.clear
-                    .frame(height: 0)
-                    .background(Brand.groupedBackground, ignoresSafeAreaEdges: .top)
-                LinearGradient(colors: [Brand.groupedBackground, Brand.groupedBackground.opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 12)
-            }
-            .allowsHitTesting(false)
+}
+
+extension ToolbarContent {
+    /// iOS 26: no Liquid Glass bubble behind this item (for the wordmark, which is not a button).
+    @ToolbarContentBuilder
+    func hidesSharedBackground() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }
