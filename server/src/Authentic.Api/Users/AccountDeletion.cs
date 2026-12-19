@@ -43,6 +43,7 @@ public sealed class AccountDeletion(AuthenticDbContext db, AuditLog audit, TimeP
             await db.PasskeyCeremonies.Where(c => c.UserId == userId).ExecuteDeleteAsync(ct);
             await db.Passkeys.Where(p => p.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync(ct);
+            await db.GovAccess.Where(g => g.UserId == userId).ExecuteDeleteAsync(ct);
             await db.UserEmails.Where(e => e.UserId == userId).ExecuteDeleteAsync(ct);
             await db.Users.Where(u => u.Id == userId)
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.Status, UserStatus.Deleted), ct);

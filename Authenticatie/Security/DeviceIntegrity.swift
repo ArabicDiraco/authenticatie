@@ -70,33 +70,95 @@ enum DeviceIntegrity {
     }
 }
 
-/// Hides secret content (codes, approval details) while the screen is recorded, mirrored or
-/// AirPlayed, so it can't end up in a recording or on a shared screen.
-struct ConcealWhenCaptured: ViewModifier {
-    @State private var captured = ConcealWhenCaptured.isCaptured
+/// Knows whether the screen is being recorded, mirrored or AirPlayed. One shared instance, so
+/// every screen agrees. Checks three ways, because no single signal is reliable on every iOS
+/// version: the capture notification, the scene's capture trait (iOS 17+) and a once-a-second
+/// check while the app is active (a missed notification is then corrected within a second).
+@MainActor @Observable
+final class ScreenCaptureMonitor {
+    static let shared = ScreenCaptureMonitor()
 
-    static var isCaptured: Bool {
-        UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.screen.isCaptured == true }
+    private(set) var isCaptured = ScreenCaptureMonitor.currentlyCaptured()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            UIScreen.capturedDidChangeNotification,
+            UIApplication.didBecomeActiveNotification,
+            UIApplication.willEnterForegroundNotification,
+        ]
+        observers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { ScreenCaptureMonitor.shared.refresh() }
+            }
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { ScreenCaptureMonitor.shared.refresh() }
+        }
     }
 
+    func refresh() {
+        let now = Self.currentlyCaptured()
+        if now != isCaptured { isCaptured = now }
+    }
+
+    static func currentlyCaptured() -> Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            guard let windowScene = scene as? UIWindowScene else { return false }
+            if windowScene.traitCollection.sceneCaptureState == .active { return true }
+            if windowScene.windows.contains(where: { $0.traitCollection.sceneCaptureState == .active }) { return true }
+            return windowScene.screen.isCaptured
+        }
+    }
+}
+
+/// Hides the app's content while the screen is recorded, mirrored or AirPlayed, so codes,
+/// approvals, documents and personal details can't end up in a recording or on a shared screen.
+/// Applied once at the root of the app; sheets and full-screen covers inherit it. A nested use
+/// only redacts, so the notice shows once per screen. A sheet's root passes `ownScreen: true` to
+/// show the notice on top of itself, since the sheet covers the root's notice.
+struct ConcealWhenCaptured: ViewModifier {
+    var ownScreen = false
+    @State private var monitor = ScreenCaptureMonitor.shared
+    @Environment(\.concealedForCapture) private var inherited
+    private var alreadyConcealed: Bool { inherited && !ownScreen }
+
     func body(content: Content) -> some View {
+        let captured = monitor.isCaptured
         content
             .redacted(reason: captured ? .placeholder : [])
-            .overlay {
-                if captured {
+            .allowsHitTesting(!captured)
+            .environment(\.concealedForCapture, captured || alreadyConcealed)
+            .overlay(alignment: .center) {
+                // One notice per screen: a nested use inside hidden content only redacts.
+                if captured && !alreadyConcealed {
                     Label("Hidden while your screen is recorded", systemImage: "eye.slash")
                         .font(Typo.footnote)
                         .foregroundStyle(Brand.textSecondary)
-                        .padding(.horizontal, Spacing.xs)
-                        .background(Brand.surface)
+                        .padding(.horizontal, Spacing.m)
+                        .padding(.vertical, Spacing.s)
+                        .floatingGlass(in: Capsule())
                 }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
-                captured = Self.isCaptured
             }
     }
 }
 
+private struct ConcealedForCaptureKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// True inside content that a `ConcealWhenCaptured` above it is already hiding.
+    var concealedForCapture: Bool {
+        get { self[ConcealedForCaptureKey.self] }
+        set { self[ConcealedForCaptureKey.self] = newValue }
+    }
+}
+
 extension View {
-    func concealedWhenCaptured() -> some View { modifier(ConcealWhenCaptured()) }
+    /// Hides this content while the screen is recorded or mirrored. `ownScreen`: this is the root
+    /// of a sheet or cover, which shows its own notice.
+    func concealedWhenCaptured(ownScreen: Bool = false) -> some View {
+        modifier(ConcealWhenCaptured(ownScreen: ownScreen))
+    }
 }

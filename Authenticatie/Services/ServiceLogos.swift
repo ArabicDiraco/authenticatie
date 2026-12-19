@@ -94,7 +94,7 @@ actor LogoCache {
 
     private let memory = NSCache<NSString, UIImage>()
     private var misses: Set<String> = []
-    private enum Fetch { case logo(UIImage), none, failed }
+    private enum Fetch { case logo(UIImage), missing, failed }
     private var inFlight: [String: Task<Fetch, Never>] = [:]
     private let directory: URL = {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -111,7 +111,10 @@ actor LogoCache {
             memory.setObject(image, forKey: domain as NSString)
             return image
         }
-        if let running = inFlight[domain] { return await running.value }
+        if let running = inFlight[domain] {
+            if case .logo(let image) = await running.value { return image }
+            return nil
+        }
 
         if let asset = ServiceLogos.bundledLogos[domain] {
             return UIImage(named: asset) // our own brands; nil (monogram) if the asset isn't added
@@ -123,7 +126,7 @@ actor LogoCache {
             request.timeoutInterval = 10
             guard let (data, response) = try? await URLSession.shared.data(for: request),
                   let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
-            if status == 404 { return .none }
+            if status == 404 { return .missing }
             guard status == 200, let image = UIImage(data: data) else { return .failed }
             try? data.write(to: file, options: [.atomic, .completeFileProtection])
             return .logo(image)
@@ -135,7 +138,7 @@ actor LogoCache {
         case .logo(let image):
             memory.setObject(image, forKey: domain as NSString)
             return image
-        case .none:
+        case .missing:
             misses.insert(domain)
             return nil
         case .failed:

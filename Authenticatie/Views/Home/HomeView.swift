@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home, laid out like the Diro app's home screen: a blue gradient header with the greeting, the
+/// Home, with a standard iOS navigation bar (large greeting title, wordmark, scan and profile),
+/// laid out like the Diro app's home screen: the greeting, the
 /// security score in place of the balance and two capsule actions; then a white rounded sheet with
 /// round quick actions and the identity, accounts, activity and device sections.
 /// Everything shown is real: local state from this device, or data from the AUTHENTIC server.
@@ -14,21 +15,23 @@ struct HomeView: View {
     @State private var activity: [ActivityEvent] = []
     @State private var devices: [DeviceSession] = []
     @State private var verification: IdentityVerification?
+    /// Set only for accounts with government status: the Gov Connect card is shown to them alone.
+    @State private var gov: GovStatus?
     @State private var loadError: String?
     @State private var showingScanner = false
     @State private var showingBrowser = false
     @State private var route: Route?
 
-    private enum Route: Hashable { case devices, activity, security, identity, wallet }
+    private enum Route: Hashable { case devices, activity, security, identity, wallet, gov }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
-                    header
                     VStack(alignment: .leading, spacing: Spacing.l) {
                         quickActions
                         identityCard
+                        if gov != nil { govConnectCard }
                         secureBrowserCard
                         section("Your accounts", action: "See all", perform: { selection = .authenticator }) {
                             connectedAccountsCard
@@ -49,15 +52,23 @@ struct HomeView: View {
             .background(Brand.groupedBackground.ignoresSafeArea())
             .refreshable { await load() }
             .task { await load() }
-            .toolbar(.hidden, for: .navigationBar)
+            // A standard iOS navigation bar: the greeting is the large title, which shrinks into
+            // the bar while scrolling; the bar, wordmark and buttons always stay in place.
+            .navigationTitle(greeting)
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar { homeToolbar }
             .navigationDestination(item: $route) { route in
-                switch route {
-                case .devices: DevicesView()
-                case .activity: SecurityLogView()
-                case .security: SecuritySettingsView()
-                case .identity: IdentityVerificationView()
-                case .wallet: WalletView()
+                Group {
+                    switch route {
+                    case .devices: DevicesView()
+                    case .activity: SecurityLogView()
+                    case .security: SecuritySettingsView()
+                    case .identity: IdentityVerificationView()
+                    case .wallet: WalletView()
+                    case .gov: GovConnectView(initial: gov)
+                    }
                 }
+                .concealedWhenCaptured()
             }
             .sheet(isPresented: $showingScanner) {
                 // Login QR codes open the approval screen; 2FA setup codes are added as accounts.
@@ -69,37 +80,29 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - Header (original AUTHENTIC style: wordmark, scan, profile, greeting)
+    // MARK: - Navigation bar (wordmark, scan, profile)
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack(spacing: Spacing.s) {
-                Wordmark(height: 19)
-                Spacer()
-                Button {
-                    showingScanner = true
-                } label: {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 18, weight: .regular))
-                        .foregroundStyle(Brand.textPrimary)
-                        .frame(width: 40, height: 40)
-                        .background(Brand.surface, in: Circle())
-                        .overlay(Circle().strokeBorder(Brand.separator, lineWidth: 1))
-                }
-                .accessibilityLabel("Scan a code to log in or add an account")
-                Button {
-                    selection = .profile
-                } label: {
-                    AvatarInitial(email: session.email, size: 40, style: .filled)
-                }
-                .accessibilityLabel("Profile")
-            }
-            Text(greeting)
-                .font(Typo.largeTitle)
-                .foregroundStyle(Brand.textPrimary)
+    @ToolbarContentBuilder
+    private var homeToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Wordmark(height: 17)
+                .accessibilityAddTraits(.isHeader)
         }
-        .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.xs)
+        .hidesSharedBackground()
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                showingScanner = true
+            } label: {
+                Image(systemName: "qrcode.viewfinder")
+            }
+            .accessibilityLabel("Scan a code to log in or add an account")
+            Button {
+                selection = .profile
+            } label: {
+                AvatarInitial(email: session.email, size: 30, style: .filled)
+            }
+            .accessibilityLabel("Profile")
+        }
     }
 
     // MARK: - Quick actions (Diro round buttons)
@@ -144,6 +147,31 @@ struct HomeView: View {
                             .font(Typo.callout.weight(.semibold))
                             .foregroundStyle(Brand.textPrimary)
                         Text(identity.detail)
+                            .font(Typo.footnote)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var govConnectCard: some View {
+        Button {
+            route = .gov
+        } label: {
+            HomeCard {
+                HStack(spacing: Spacing.s) {
+                    Image(systemName: "building.columns")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Brand.onTonal)
+                        .frame(width: 40, height: 40)
+                        .background(Brand.tonal, in: Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Gov Connect")
+                            .font(Typo.callout.weight(.semibold))
+                            .foregroundStyle(Brand.textPrimary)
+                        Text("For accounts with government status")
                             .font(Typo.footnote)
                             .foregroundStyle(Brand.textSecondary)
                     }
@@ -351,6 +379,7 @@ struct HomeView: View {
             async let sessions = api.devices()
             (activity, devices) = try await (events, sessions)
             verification = try? await api.currentVerification()
+            gov = try? await api.govStatus()
             loadError = nil
         } catch is AccountSecurityError {
             loadError = "Not connected to the AUTHENTIC server (development build)."

@@ -29,7 +29,7 @@ public sealed class EmailOptions
     }
 }
 
-internal static class VerificationEmail
+public static class VerificationEmail
 {
     public static string Subject(string code) => $"{code} is your AUTHENTIC verification code";
 
@@ -43,6 +43,8 @@ internal static class VerificationEmail
         AUTHENTIC will never ask you for it by phone or chat.
 
         If you didn't try to sign in, you can ignore this email.
+
+        This is an automated message from a send-only address. Replies are not read.
         """;
 }
 
@@ -69,9 +71,13 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSend
         {
             From = new MailAddress(o.From),
             Subject = VerificationEmail.Subject(code),
-            Body = VerificationEmail.Body(code, validFor),
+            SubjectEncoding = System.Text.Encoding.UTF8,
         };
         message.To.Add(to);
+        // Send-only address: tell mail servers not to send auto-replies (out-of-office) back (RFC 3834).
+        message.Headers.Add("Auto-Submitted", "auto-generated");
+        message.Headers.Add("X-Auto-Response-Suppress", "All");
+        VerificationEmailHtml.AddTo(message, code, validFor);
 
         using var client = new SmtpClient(o.Smtp.Host, o.Smtp.Port) { EnableSsl = o.Smtp.EnableSsl };
         if (!string.IsNullOrEmpty(o.Smtp.UserName))

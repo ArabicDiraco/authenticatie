@@ -84,12 +84,14 @@ enum SPKI {
 
     /// base64(SHA-256(SPKI)) for a raw key of a known type, else nil (unknown key types never match).
     static func pin(rawKey: Data, type: String, bits: Int) -> String? {
+        let ec = kSecAttrKeyTypeECSECPrimeRandom as String
+        let rsa = kSecAttrKeyTypeRSA as String
         let name: String
-        switch (type, bits) {
-        case (kSecAttrKeyTypeECSECPrimeRandom as String, 256): name = "ec256"
-        case (kSecAttrKeyTypeECSECPrimeRandom as String, 384): name = "ec384"
-        case (kSecAttrKeyTypeRSA as String, 2048): name = "rsa2048"
-        case (kSecAttrKeyTypeRSA as String, 4096): name = "rsa4096"
+        switch bits {
+        case 256 where type == ec: name = "ec256"
+        case 384 where type == ec: name = "ec384"
+        case 2048 where type == rsa: name = "rsa2048"
+        case 4096 where type == rsa: name = "rsa4096"
         default: return nil
         }
         guard let header = headers[name] else { return nil }

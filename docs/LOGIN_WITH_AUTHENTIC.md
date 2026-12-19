@@ -40,8 +40,18 @@ Base URL `https://api.authic.org` (development: `http://localhost:5080`).
   - `returnUrl` must be registered exactly. AUTHENTIC adds `?authentic_request={id}&authentic_status=approved|rejected`
     when it sends the user back. Treat that as a hint only.
   - `transaction` turns it into a **payment approval**. The app shows the amount and recipient, and the signature covers them.
-- `GET /v1/login-requests/{id}` returns `{ id, status, channel, expiresAt, result }`, with status `pending | claimed | approved | rejected | expired`.
+- `GET /v1/login-requests/{id}` returns `{ id, status, channel, expiresAt, result, decidedBy }`, with status `pending | claimed | approved | rejected | expired`.
   `result` (only when approved) has `{ subject, email, approvedAt, authenticator, channel, deviceName, signedPayload, signature, devicePublicKey }`.
+  `decidedBy` (only when rejected) is `{ subject, decidedAt, signed }`: who declined, with the same pairwise `subject` an
+  approval gives, so you can count a declined sign-in against the right account. `signed` is true when the phone signed the decline.
+- `POST /v1/login-requests/{id}/report` with `{ reason, reference?, until? }` flags the account that approved or declined that
+  request after a security event on your side (sdk: `reportLoginRequest`). `reason` is 3 to 40 of `a-z` and `_` (for example
+  `wireless_blocked`), `reference` your own case number (at most 64 characters), `until` at most and by default 30 days ahead.
+  While the flag lasts that person **can't approve payments for your service** (`approve` answers `403 account_flagged`, the
+  request stays open so they can still decline); logins keep working, and the AUTHENTIC app shows the flag (`GET /v1/me` → `flags`).
+  Repeating it extends the end date. `409 login_request_undecided` for a request nobody decided, `404` for another service's request.
+- `POST /v1/flags/clear` with `{ subject }` lifts your service's flags on that account (sdk: `clearFlags`), for example once your
+  fraud desk has released the person. Returns `{ cleared }`. Other services' flags are untouched; flags also end on their own.
 
 `subject` is the stable user id **for your service** (pairwise: another service sees a different value).
 
@@ -83,8 +93,34 @@ login because a browser presents a request id. See `sdk/node/example/server.js`.
 
 Add it to `Approvals:Clients` in the API configuration: `Id`, `Name` (shown in the app), `Domain` (logo), `SecretSha256`
 (SHA-256 hex of a random secret; the secret itself goes only to the service), and exact `ReturnUrls`.
-Development has `diraco-dev` / `dev-only-diraco-secret` with `diro://authentic/return` and
-`http://localhost:5173/authentic/return`. Production clients need new secrets, created by the owner.
+Development has three clients (secrets are for development only):
+
+| Client id | Dev secret | Return URLs | Used by |
+|---|---|---|---|
+| `diraco-dev` | `dev-only-diraco-secret` | `diro://authentic/return`, `http://localhost:5173/authentic/return` | `sdk/node/example`, SDK tests |
+| `diraco-pay` | `dev-only-diraco-pay-secret` | `http://localhost:3003/authentic/return`, `diro://authentic/return` | Diraco Pay website and the Diro app through it |
+| `diraco-auth` | `dev-only-diraco-auth-secret` | `http://localhost:4200/authentic/return` | auth.diraco.com (ArabicDiraco.auth) |
+
+Production clients need new secrets, created by the owner. They are not in the repository: set them on the
+API server as configuration, for example as environment variables (ASP.NET Core binds `__` to `:` and list indexes):
+
+```
+Approvals__Clients__0__Id=diraco-pay
+Approvals__Clients__0__Name=Diraco Pay
+Approvals__Clients__0__Domain=diraco.com
+Approvals__Clients__0__SecretSha256=<sha256 hex of the Diraco Pay secret>
+Approvals__Clients__0__ReturnUrls__0=https://pay.diraco.com/authentic/return
+Approvals__Clients__0__ReturnUrls__1=diro://authentic/return
+Approvals__Clients__1__Id=diraco-auth
+Approvals__Clients__1__Name=DIRACO
+Approvals__Clients__1__Domain=diraco.com
+Approvals__Clients__1__SecretSha256=<sha256 hex of the auth.diraco.com secret>
+Approvals__Clients__1__ReturnUrls__0=https://auth.diraco.com/authentic/return
+```
+
+Make a secret with `openssl rand -base64 32`, give it only to that service (`AUTHENTIC_CLIENT_SECRET`), and store
+`printf %s "<secret>" | sha256sum` on the API. No CORS setting is needed: services call the API from their
+server with HTTP Basic, never from the browser.
 
 ## Try it locally
 
@@ -93,6 +129,8 @@ Development has `diraco-dev` / `dev-only-diraco-secret` with `diro://authentic/r
 # 2. Demo website
 AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_CLIENT_ID=diraco-dev AUTHENTIC_CLIENT_SECRET=dev-only-diraco-secret \
   node sdk/node/example/server.js           # http://localhost:5173
+#    or play the iPhone yourself against any page that shows a request (Development API only):
+AUTHENTIC_BASE=http://127.0.0.1:5080 AUTHENTIC_LOG=<api log> node sdk/node/example/dev-iphone.mjs '<link or appLink>' [--reject]
 # 3. Tests
 cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api log> npm test
 ```
@@ -108,3 +146,6 @@ cd sdk/node && AUTHENTIC_E2E_BASE=http://127.0.0.1:5080 AUTHENTIC_E2E_LOG=<api l
   If that phone comes back, it counts as new again.
 - **Modified (jailbroken) iPhones:** the app refuses payment approvals (a heuristic, see `docs/BANK_GRADE_SECURITY.md`).
 - Development uses `NewDevicePaymentDelay: 00:00:00`, so you can test payments right away.
+- **Flagged accounts:** after a service reports a security event (`/report`), payment approvals for that service answer
+  `403 account_flagged` until the service clears the flag or it ends (at most 30 days). Explain it to your customer
+  ("Payments are paused while our fraud team reviews your account") rather than showing a generic error.

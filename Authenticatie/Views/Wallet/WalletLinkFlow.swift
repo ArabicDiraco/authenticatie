@@ -206,7 +206,7 @@ private struct PresentationRequestView: View {
         }
         .background(Brand.groupedBackground.ignoresSafeArea())
         .navigationHeader("Share data", subtitle: "EU Digital Identity Wallet")
-        .concealedWhenCaptured()
+        .concealedWhenCaptured(ownScreen: true)
         .interactiveDismissDisabled(sending)
         .task { await load() }
     }

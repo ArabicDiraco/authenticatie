@@ -233,11 +233,14 @@ extension View {
         }
     }
 
-    /// iOS 26: the floating tab bar shrinks while scrolling down and returns when scrolling up.
-    @ViewBuilder
-    func minimizesTabBarOnScroll() -> some View {
+}
+
+extension ToolbarContent {
+    /// iOS 26: no Liquid Glass bubble behind this item (for the wordmark, which is not a button).
+    @ToolbarContentBuilder
+    func hidesSharedBackground() -> some ToolbarContent {
         if #available(iOS 26.0, *) {
-            tabBarMinimizeBehavior(.onScrollDown)
+            sharedBackgroundVisibility(.hidden)
         } else {
             self
         }

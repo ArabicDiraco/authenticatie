@@ -42,6 +42,7 @@ struct VerificationFlowView: View {
                     }
                 }
                 .navigationDestination(for: Step.self) { step in
+                    Group {
                     switch step {
                     case .scan(let kind):
                         DocumentScanView(kind: kind) { capture in path.append(.review(kind, capture)) }
@@ -54,6 +55,8 @@ struct VerificationFlowView: View {
                     case .submitted(let verification):
                         VerificationSubmittedView(verification: verification) { onFinished(verification) }
                     }
+                    }
+                    .concealedWhenCaptured()
                 }
         }
         .tint(Brand.textPrimary)

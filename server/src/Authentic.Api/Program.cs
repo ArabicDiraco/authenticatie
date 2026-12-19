@@ -1,3 +1,4 @@
+using Authentic.Api.Gov;
 using Authentic.Api.Security;
 using Authentic.Api.Approvals;
 using Authentic.Api.Identity;
@@ -68,6 +69,12 @@ var emailProvider = builder.Configuration[$"{EmailOptions.Section}:Provider"] ??
 switch (emailProvider)
 {
     case "Smtp":
+        // The password only comes from the secret store (env var Email__Smtp__Password), never from git.
+        var smtp = builder.Configuration.GetSection($"{EmailOptions.Section}:Smtp");
+        if (string.IsNullOrWhiteSpace(smtp["Host"]))
+            throw new InvalidOperationException("Email:Smtp:Host is not configured.");
+        if (!string.IsNullOrWhiteSpace(smtp["UserName"]) && string.IsNullOrEmpty(smtp["Password"]))
+            throw new InvalidOperationException("Email:Smtp:Password is not configured (set Email__Smtp__Password).");
         builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
         break;
     case "Log" when isDevelopment:
@@ -145,6 +152,7 @@ app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapPasskeyEndpoints();
 app.MapUserEndpoints();
+app.MapGovEndpoints();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

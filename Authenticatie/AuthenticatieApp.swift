@@ -36,6 +36,8 @@ struct AuthenticatieApp: App {
                     }
                 }
                 .animation(Motion.screen, value: session.isSignedIn)
+                // Every screen of the app is hidden while the screen is recorded or mirrored.
+                .concealedWhenCaptured()
 
                 if showingSplash {
                     SplashView()

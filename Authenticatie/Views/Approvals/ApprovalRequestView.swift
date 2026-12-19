@@ -244,7 +244,7 @@ struct ApprovalRequestView: View {
                 .padding(Spacing.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .cardStyle(radius: Radius.field)
-                .concealedWhenCaptured()
+                .concealedWhenCaptured(ownScreen: true)
 
                 Text("Only approve if you started this yourself and the code matches the one on the other screen.")
                     .font(Typo.footnote)

@@ -23,6 +23,67 @@ namespace Authentic.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Authentic.Api.Approvals.ClientFlag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cleared_at");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid?>("LoginRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("login_request_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reference");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("subject");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ClientId", "Subject");
+
+                    b.HasIndex("ClientId", "UserId");
+
+                    b.ToTable("client_flags", "approvals");
+                });
+
             modelBuilder.Entity("Authentic.Api.Approvals.DeviceKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -478,6 +539,36 @@ namespace Authentic.Api.Data.Migrations
                     b.ToTable("user_emails", "identity");
                 });
 
+            modelBuilder.Entity("Authentic.Api.Gov.GovAccess", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<string>("GrantedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("granted_by");
+
+                    b.Property<string>("IrpId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("irp_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("gov_access", "identity");
+                });
+
             modelBuilder.Entity("Authentic.Api.Identity.VerificationCase", b =>
                 {
                     b.Property<Guid>("Id")
@@ -826,6 +917,15 @@ namespace Authentic.Api.Data.Migrations
                     b.ToTable("user_profiles", "profile");
                 });
 
+            modelBuilder.Entity("Authentic.Api.Approvals.ClientFlag", b =>
+                {
+                    b.HasOne("Authentic.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Authentic.Api.Data.RefreshToken", b =>
                 {
                     b.HasOne("Authentic.Api.Data.Session", "Session")
@@ -857,6 +957,15 @@ namespace Authentic.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Authentic.Api.Gov.GovAccess", b =>
+                {
+                    b.HasOne("Authentic.Api.Data.User", null)
+                        .WithOne()
+                        .HasForeignKey("Authentic.Api.Gov.GovAccess", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Authentic.Api.Identity.VerificationCheck", b =>

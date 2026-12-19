@@ -12,6 +12,7 @@ public class ProductionSafetyTests
         {
             b.UseEnvironment("Production");
             b.UseSetting("ConnectionStrings:Authentic", AuthenticApiFactory.ServerConnectionString + ";Database=postgres");
+            b.UseSetting("Email:Smtp:Password", "test-only-not-a-real-password");
             foreach (var (key, value) in settings) b.UseSetting(key, value);
         });
 
@@ -21,6 +22,14 @@ public class ProductionSafetyTests
         using var factory = ProductionFactory(new() { ["Email:Provider"] = "Log" });
         var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
         Assert.Contains("Email:Provider", ex.ToString());
+    }
+
+    [Fact]
+    public void Production_WithoutSmtpPassword_DoesNotStart()
+    {
+        using var factory = ProductionFactory(new() { ["Email:Provider"] = "Smtp", ["Email:Smtp:Password"] = "" });
+        var ex = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("Email:Smtp:Password", ex.ToString());
     }
 
     [Theory]

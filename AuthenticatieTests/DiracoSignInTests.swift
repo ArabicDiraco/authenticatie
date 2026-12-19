@@ -59,6 +59,8 @@ final class DiracoSignInTests: XCTestCase {
         XCTAssertEqual(LoginApprovalError.forResponse(status: 400, problemCode: "invalid_signature"), .rejectedSignature)
         XCTAssertEqual(LoginApprovalError.forResponse(status: 400, problemCode: "unknown_device_key"), .needsRebind)
         XCTAssertEqual(LoginApprovalError.forResponse(status: 403, problemCode: "device_too_new", problemDetail: "Wait"), .deviceTooNew("Wait"))
+        XCTAssertEqual(LoginApprovalError.forResponse(status: 403, problemCode: "account_flagged", problemDetail: "Paused"), .accountFlagged("Paused"))
+        XCTAssertNotNil(LoginApprovalError.forResponse(status: 403, problemCode: "account_flagged")?.errorDescription)
         XCTAssertNil(LoginApprovalError.forResponse(status: 500, problemCode: nil), "unknown: general server error")
     }
 

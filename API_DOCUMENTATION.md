@@ -161,6 +161,25 @@ Body `{ "documentType": "passport" }`, one of `passport`, `uae_emirates_id`, `eu
 
 The newest case, same shape as above. `404 no_verification` if none.
 
+## Gov Connect (Bearer token)
+
+Gov Connect is only for accounts with government status. The app shows its Gov Connect card and screen only after this call answers 200.
+
+### `GET /v1/gov/me`
+
+`200 { status: "active", irpId, firstName, grantedAt }`: `firstName` comes from the profile (null if not set). `403 gov_status_required` for every account without an active gov status (never granted, revoked, or a blocked user).
+
+There is no endpoint that grants or revokes gov status. An operator checks the person's government role, then adds a row to `identity.gov_access`:
+
+```sql
+INSERT INTO identity.gov_access (user_id, irp_id, granted_at, granted_by)
+VALUES ('<user id>', '<IRP-ID>', now(), '<operator or ticket>');
+-- revoke:
+UPDATE identity.gov_access SET revoked_at = now() WHERE user_id = '<user id>';
+```
+
+The row is deleted with the account (account deletion).
+
 ## User data (`/v1/users/me/…`)
 
 All need `Authorization: Bearer <accessToken>` and act on the caller only; no route accepts a user id. See `docs/PRIVACY.md`.

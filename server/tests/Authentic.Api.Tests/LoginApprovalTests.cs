@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Authentic.Api.Approvals;
+using Authentic.Api.Auth;
 using Authentic.Api.Tests.Infrastructure;
 
 namespace Authentic.Api.Tests;
@@ -375,6 +376,115 @@ public sealed class LoginApprovalTests : IDisposable
     private Task<HttpResponseMessage> ApproveAsync(Device device, LoginRequestDetails details) =>
         _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{details.Id}/approve", device.Bearer,
             new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(details, "approve")) }));
+
+    // ---------- Declined requests and service flags ----------
+
+    private async Task<LoginRequestState> StateAsync(Guid id) =>
+        (await (await _client.SendAsync(AsService(HttpMethod.Get, $"/v1/login-requests/{id}"))).Content.ReadFromJsonAsync<LoginRequestState>())!;
+
+    private async Task<(Guid Id, LoginRequestDetails Details)> ClaimedLoginAsync(Device device)
+    {
+        var created = await CreateAsync();
+        var (_, id, token, _) = ParseLink(created.Link);
+        return (id, (await (await ClaimAsync(device, id, token)).Content.ReadFromJsonAsync<LoginRequestDetails>())!);
+    }
+
+    private Task<HttpResponseMessage> ReportAsync(Guid id, object body, string client = "diraco-web", string secret = AuthenticApiFactory.DiracoSecret) =>
+        _client.SendAsync(AsService(HttpMethod.Post, $"/v1/login-requests/{id}/report", body, client, secret));
+
+    [Fact]
+    public async Task Declined_State_NamesWhoDeclined_WithTheSubjectAnApprovalGives()
+    {
+        var device = await SignedInDeviceAsync("decline@example.com");
+        var (approvedId, approved) = await ClaimedLoginAsync(device);
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, approved)).StatusCode);
+        var subject = (await StateAsync(approvedId)).Result!.Subject;
+
+        var (declinedId, declined) = await ClaimedLoginAsync(device);
+        var reject = await _client.SendAsync(AsUser(HttpMethod.Post, $"/v1/login-requests/{declinedId}/reject", device.Bearer,
+            new { deviceKeyId = device.Id, signature = Sign(device.Key, PayloadFrom(declined, "reject")) }));
+        Assert.Equal(HttpStatusCode.OK, reject.StatusCode);
+        var state = await StateAsync(declinedId);
+        Assert.Equal("rejected", state.Status);
+        Assert.Null(state.Result);
+        Assert.Equal(subject, state.DecidedBy!.Subject);
+        Assert.True(state.DecidedBy.Signed);
+
+        // A request nobody answered names no one; an approval carries the subject in its result instead.
+        var (openId, _) = await ClaimedLoginAsync(device);
+        Assert.Null((await StateAsync(openId)).DecidedBy);
+        Assert.Null((await StateAsync(approvedId)).DecidedBy);
+    }
+
+    [Fact]
+    public async Task ServiceFlag_PausesPaymentApprovals_UntilTheServiceClearsIt()
+    {
+        var device = await SignedInDeviceAsync("flagged@example.com");
+        await TrustDeviceSinceAsync(device.Id, TimeSpan.FromDays(2));
+        var (loginId, login) = await ClaimedLoginAsync(device);
+
+        var undecided = await ReportAsync(loginId, new { reason = "wireless_blocked" });
+        Assert.Equal(HttpStatusCode.Conflict, undecided.StatusCode);
+        Assert.Equal("login_request_undecided", await undecided.ProblemCodeAsync());
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, login)).StatusCode);
+
+        // Another service can't report this service's request, and needs its own credentials anyway.
+        Assert.Equal(HttpStatusCode.NotFound, (await ReportAsync(loginId, new { reason = "wireless_blocked" }, "other-service", AuthenticApiFactory.OtherSecret)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ReportAsync(loginId, new { reason = "wireless_blocked" }, "diraco-web", "wrong-secret")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ReportAsync(loginId, new { reason = "Not A Reason!" })).StatusCode);
+
+        var report = await ReportAsync(loginId, new { reason = "wireless_blocked", reference = "FC-20261216-ABCDE" });
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var flag = (await report.Content.ReadFromJsonAsync<ReportResponse>())!;
+        Assert.Equal((await StateAsync(loginId)).Result!.Subject, flag.Subject);
+        Assert.Equal(_factory.Time.GetUtcNow().AddDays(30), flag.ExpiresAt, TimeSpan.FromSeconds(5));
+
+        // Logins still work; payments are paused, and the payment stays open so it can still be declined.
+        var (_, login2) = await ClaimedLoginAsync(device);
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, login2)).StatusCode);
+        var payment = await ClaimedPaymentAsync(device);
+        var blocked = await ApproveAsync(device, payment);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        Assert.Equal("account_flagged", await blocked.ProblemCodeAsync());
+
+        // The AUTHENTIC app can say why.
+        var me = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/me", device.Bearer))).Content.ReadFromJsonAsync<MeResponse>();
+        var shown = Assert.Single(me!.Flags!);
+        Assert.Equal("wireless_blocked", shown.Reason);
+        Assert.Equal("Arabic Diraco", shown.ClientName);
+
+        // Another service's flag list is its own: clearing there changes nothing here.
+        var otherClear = await _client.SendAsync(AsService(HttpMethod.Post, "/v1/flags/clear", new { subject = flag.Subject }, "other-service", AuthenticApiFactory.OtherSecret));
+        Assert.Equal(0, (await otherClear.Content.ReadFromJsonAsync<ClearFlagsResponse>())!.Cleared);
+
+        var clear = await _client.SendAsync(AsService(HttpMethod.Post, "/v1/flags/clear", new { subject = flag.Subject }));
+        Assert.Equal(1, (await clear.Content.ReadFromJsonAsync<ClearFlagsResponse>())!.Cleared);
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, payment)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ServiceFlag_EndsOnItsOwn_AndNeverLastsLongerThan30Days()
+    {
+        var device = await SignedInDeviceAsync("expiring-flag@example.com");
+        await TrustDeviceSinceAsync(device.Id, TimeSpan.FromDays(2));
+        var (loginId, login) = await ClaimedLoginAsync(device);
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, login)).StatusCode);
+
+        var shortFlag = await ReportAsync(loginId, new { reason = "wireless_blocked", until = _factory.Time.GetUtcNow().AddMinutes(5) });
+        Assert.Equal(_factory.Time.GetUtcNow().AddMinutes(5), (await shortFlag.Content.ReadFromJsonAsync<ReportResponse>())!.ExpiresAt, TimeSpan.FromSeconds(1));
+        var blocked = await ApproveAsync(device, await ClaimedPaymentAsync(device));
+        Assert.Equal("account_flagged", await blocked.ProblemCodeAsync());
+
+        // Once the end date passes, payments work again without anyone clearing it.
+        _factory.Time.Advance(TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, await ClaimedPaymentAsync(device))).StatusCode);
+
+        // A service can't ask for more than 30 days.
+        var tooLong = await ReportAsync(loginId, new { reason = "wireless_blocked", until = _factory.Time.GetUtcNow().AddDays(90) });
+        Assert.Equal(_factory.Time.GetUtcNow().AddDays(30), (await tooLong.Content.ReadFromJsonAsync<ReportResponse>())!.ExpiresAt, TimeSpan.FromSeconds(5));
+        var past = await ReportAsync(loginId, new { reason = "wireless_blocked", until = _factory.Time.GetUtcNow().AddMinutes(-1) });
+        Assert.Equal("invalid_until", await past.ProblemCodeAsync());
+    }
 
     [Fact]
     public async Task NewDevice_CanApproveLogins_ButNotPayments_ForTheFirst24Hours()

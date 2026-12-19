@@ -40,6 +40,7 @@ struct ProfileView: View {
                     GroupedSection("Verification Documents") {
                         NavigationLink {
                             IdentityVerificationView()
+                                .concealedWhenCaptured()
                         } label: {
                             SettingsRow(systemImage: "person.text.rectangle",
                                         title: verification?.document?.title ?? "Identity Document",
@@ -55,6 +56,7 @@ struct ProfileView: View {
                     GroupedSection("EU Digital Identity Wallet") {
                         NavigationLink {
                             WalletView()
+                                .concealedWhenCaptured()
                         } label: {
                             SettingsRow(systemImage: "wallet.pass", title: "EU Wallet",
                                         subtitle: "Personal ID, driving licence, sharing", showsChevron: true)
@@ -70,6 +72,7 @@ struct ProfileView: View {
                     GroupedSection("Security") {
                         NavigationLink {
                             SecuritySettingsView()
+                                .concealedWhenCaptured()
                         } label: {
                             SettingsRow(systemImage: "lock.shield", title: "Security Settings", showsChevron: true)
                         }
@@ -77,6 +80,7 @@ struct ProfileView: View {
                         RowDivider()
                         NavigationLink {
                             DevicesView()
+                                .concealedWhenCaptured()
                         } label: {
                             SettingsRow(systemImage: "iphone", title: "Trusted Devices", showsChevron: true)
                         }
@@ -84,6 +88,7 @@ struct ProfileView: View {
                         RowDivider()
                         NavigationLink {
                             SecurityLogView()
+                                .concealedWhenCaptured()
                         } label: {
                             SettingsRow(systemImage: "list.bullet.rectangle", title: "Security Log", showsChevron: true)
                         }
@@ -93,7 +98,14 @@ struct ProfileView: View {
                     GroupedSection("About") {
                         SettingsRow(systemImage: "globe", title: "Website", value: "authic.org")
                         RowDivider()
-                        SettingsRow(systemImage: "info.circle", title: "Version", value: version)
+                        NavigationLink {
+                            WhatsNewView(currentVersion: version)
+                                .concealedWhenCaptured()
+                        } label: {
+                            SettingsRow(systemImage: "info.circle", title: "Version", subtitle: "What's new",
+                                        value: version, showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     PillButton(title: "Sign Out", style: .outline) { confirmingSignOut = true }
