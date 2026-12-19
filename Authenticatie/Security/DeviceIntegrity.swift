@@ -70,6 +70,50 @@ enum DeviceIntegrity {
     }
 }
 
+/// Knows whether the screen is being recorded, mirrored or AirPlayed. One shared instance, so
+/// every screen agrees. Checks three ways, because no single signal is reliable on every iOS
+/// version: the capture notification, the scene's capture trait (iOS 17+) and a once-a-second
+/// check while the app is active (a missed notification is then corrected within a second).
+@MainActor @Observable
+final class ScreenCaptureMonitor {
+    static let shared = ScreenCaptureMonitor()
+
+    private(set) var isCaptured = ScreenCaptureMonitor.currentlyCaptured()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            UIScreen.capturedDidChangeNotification,
+            UIApplication.didBecomeActiveNotification,
+            UIApplication.willEnterForegroundNotification,
+        ]
+        observers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { ScreenCaptureMonitor.shared.refresh() }
+            }
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            MainActor.assumeIsolated { ScreenCaptureMonitor.shared.refresh() }
+        }
+    }
+
+    func refresh() {
+        let now = Self.currentlyCaptured()
+        if now != isCaptured { isCaptured = now }
+    }
+
+    static func currentlyCaptured() -> Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            guard let windowScene = scene as? UIWindowScene else { return false }
+            if windowScene.traitCollection.sceneCaptureState == .active { return true }
+            if windowScene.windows.contains(where: { $0.traitCollection.sceneCaptureState == .active }) { return true }
+            return windowScene.screen.isCaptured
+        }
+    }
+}
+
 /// Hides the app's content while the screen is recorded, mirrored or AirPlayed, so codes,
 /// approvals, documents and personal details can't end up in a recording or on a shared screen.
 /// Applied once at the root of the app; sheets and full-screen covers inherit it. A nested use
@@ -77,15 +121,12 @@ enum DeviceIntegrity {
 /// show the notice on top of itself, since the sheet covers the root's notice.
 struct ConcealWhenCaptured: ViewModifier {
     var ownScreen = false
-    @State private var captured = ConcealWhenCaptured.isCaptured
+    @State private var monitor = ScreenCaptureMonitor.shared
     @Environment(\.concealedForCapture) private var inherited
     private var alreadyConcealed: Bool { inherited && !ownScreen }
 
-    static var isCaptured: Bool {
-        UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.screen.isCaptured == true }
-    }
-
     func body(content: Content) -> some View {
+        let captured = monitor.isCaptured
         content
             .redacted(reason: captured ? .placeholder : [])
             .allowsHitTesting(!captured)
@@ -100,9 +141,6 @@ struct ConcealWhenCaptured: ViewModifier {
                         .padding(.vertical, Spacing.s)
                         .floatingGlass(in: Capsule())
                 }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
-                captured = Self.isCaptured
             }
     }
 }

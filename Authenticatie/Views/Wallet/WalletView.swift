@@ -94,6 +94,7 @@ struct WalletView: View {
                     ForEach(wallet.documents) { document in
                         NavigationLink {
                             WalletDocumentView(document: document)
+                                .concealedWhenCaptured()
                         } label: {
                             WalletDocumentCard(document: document)
                         }

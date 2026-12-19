@@ -22,6 +22,7 @@ struct OnboardingView: View {
                 path.append(.email)
             }
             .navigationDestination(for: Step.self) { step in
+                Group {
                 switch step {
                 case .email:
                     EmailEntryView { email in
@@ -49,6 +50,8 @@ struct OnboardingView: View {
                         session.signIn(email: email, tokens: tokens)
                     }
                 }
+                }
+                .concealedWhenCaptured()
             }
         }
         .tint(Brand.interactive)

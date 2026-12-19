@@ -29,12 +29,15 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selection) {
             HomeView(selection: $selection)
+                .concealedWhenCaptured()
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(Tab.home)
             ContentView()
+                .concealedWhenCaptured()
                 .tabItem { Label("Authenticator", systemImage: "checkmark.shield") }
                 .tag(Tab.authenticator)
             ProfileView()
+                .concealedWhenCaptured()
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }
                 .tag(Tab.profile)
         }

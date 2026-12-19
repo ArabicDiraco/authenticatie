@@ -58,14 +58,17 @@ struct HomeView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar { homeToolbar }
             .navigationDestination(item: $route) { route in
-                switch route {
-                case .devices: DevicesView()
-                case .activity: SecurityLogView()
-                case .security: SecuritySettingsView()
-                case .identity: IdentityVerificationView()
-                case .wallet: WalletView()
-                case .gov: GovConnectView(initial: gov)
+                Group {
+                    switch route {
+                    case .devices: DevicesView()
+                    case .activity: SecurityLogView()
+                    case .security: SecuritySettingsView()
+                    case .identity: IdentityVerificationView()
+                    case .wallet: WalletView()
+                    case .gov: GovConnectView(initial: gov)
+                    }
                 }
+                .concealedWhenCaptured()
             }
             .sheet(isPresented: $showingScanner) {
                 // Login QR codes open the approval screen; 2FA setup codes are added as accounts.
