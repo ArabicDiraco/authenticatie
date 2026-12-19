@@ -233,13 +233,20 @@ extension View {
         }
     }
 
-    /// Screens without a navigation bar: a frosted strip behind the status bar, so content that
-    /// scrolls up slides under it (as in native apps) instead of running into the clock.
+    /// Screens without a navigation bar: the status-bar area is painted in the screen's own
+    /// background, with a short fade below it, so content scrolling up slides away under the
+    /// clock (as in native apps) and there is no visible band while the screen is at rest.
     func statusBarScrim() -> some View {
         overlay(alignment: .top) {
-            Color.clear
-                .frame(height: 0)
-                .background(.bar, ignoresSafeAreaEdges: .top)
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(Brand.groupedBackground, ignoresSafeAreaEdges: .top)
+                LinearGradient(colors: [Brand.groupedBackground, Brand.groupedBackground.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 12)
+            }
+            .allowsHitTesting(false)
         }
     }
 }
