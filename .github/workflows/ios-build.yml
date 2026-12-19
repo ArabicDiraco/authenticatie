@@ -75,6 +75,7 @@ jobs:
             -clonedSourcePackagesDirPath build/spm -skipMacroValidation -skipPackagePluginValidation \
             -derivedDataPath build/dd \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) PASSKEY_OPTIONAL' \
             | tee build/xcodebuild.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build/xcodebuild.log
@@ -124,6 +125,7 @@ jobs:
             -clonedSourcePackagesDirPath build/spm -skipMacroValidation -skipPackagePluginValidation \
             -archivePath build/Authenticatie.xcarchive \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" CODE_SIGN_IDENTITY="Apple Development" \
             | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)"
           cat > build/ExportOptions.plist <<PLIST

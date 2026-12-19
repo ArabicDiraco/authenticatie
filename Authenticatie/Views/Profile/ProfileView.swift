@@ -98,7 +98,14 @@ struct ProfileView: View {
                     GroupedSection("About") {
                         SettingsRow(systemImage: "globe", title: "Website", value: "authic.org")
                         RowDivider()
-                        SettingsRow(systemImage: "info.circle", title: "Version", value: version)
+                        NavigationLink {
+                            WhatsNewView(currentVersion: version)
+                                .concealedWhenCaptured()
+                        } label: {
+                            SettingsRow(systemImage: "info.circle", title: "Version", subtitle: "What's new",
+                                        value: version, showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     PillButton(title: "Sign Out", style: .outline) { confirmingSignOut = true }
