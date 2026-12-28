@@ -43,10 +43,11 @@ concurrency:
 jobs:
   ipa:
     # macos-26 has Xcode 26.6; the EU Wallet Kit needs a newer Swift than macos-15 (Xcode 26.3) has.
+    # Arm64 and Intel runners have separate queues: when GitHub is short of one, the other still builds.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26]
+        runner: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
