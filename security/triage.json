@@ -217,6 +217,160 @@
       "by": "Claude Code session, 2026-12-15",
       "rule": "LUCKY13",
       "location": "localhost/127.0.0.1"
+    },
+    "7ed9fcd0b6571de5": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DiracoSignInTests.swift:9@41edf562"
+    },
+    "b04fb6380748452d": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeTests.swift:25@6d93b4aa"
+    },
+    "87a6fee05c8af1b6": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:103@41edf562"
+    },
+    "33f3bdd480de9037": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:116@41edf562"
+    },
+    "f68e1b7b1f7616e1": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:130@41edf562"
+    },
+    "51b6e1e838f6fd0d": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:146@41edf562"
+    },
+    "4342e4cf0109a626": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:164@41edf562"
+    },
+    "da01a33a25d95eac": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:182@41edf562"
+    },
+    "1dbdf5a9d017b737": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:21@41edf562"
+    },
+    "9c367a2b2b3a585f": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:28@41edf562"
+    },
+    "1a644a94fc9274c7": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:35@41edf562"
+    },
+    "af2006ce676642c3": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:42@41edf562"
+    },
+    "5ba0352a7bd76857": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:49@41edf562"
+    },
+    "3ac2812876471da9": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:56@41edf562"
+    },
+    "987ed920544c4eee": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:63@41edf562"
+    },
+    "89440eca9055d356": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:70@41edf562"
+    },
+    "3c02374d2109de21": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:77@41edf562"
+    },
+    "f851332b5f83e54b": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:7@41edf562"
+    },
+    "d773f9ef87af65e6": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time login token in a unit test or generated test vector; not accepted by any server.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "AuthenticatieTests/DotCodeVectors/vectors.json:84@41edf562"
+    },
+    "f254b5ad932ce108": {
+      "status": "false_positive",
+      "reason": "Synthetic one-time tokens from the Dot Code test vectors, used in the explainer video.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "marketing/dotcode-vision/data/analysis.js:1@a1e1b522"
+    },
+    "c174e29b4da16dea": {
+      "status": "false_positive",
+      "reason": "SHA-256 hash of a development-only client secret that is published in docs/LOGIN_WITH_AUTHENTIC.md; never registered in production.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "server/src/Authentic.Api/appsettings.Development.json:28@99661d62"
+    },
+    "578d1ec4a91d88c3": {
+      "status": "false_positive",
+      "reason": "SHA-256 hash of a development-only client secret that is published in docs/LOGIN_WITH_AUTHENTIC.md; never registered in production.",
+      "by": "Claude Code session, 2026-12-28, approved by the owner",
+      "rule": "generic-api-key",
+      "location": "server/src/Authentic.Api/appsettings.Development.json:38@99661d62"
     }
   }
 }
