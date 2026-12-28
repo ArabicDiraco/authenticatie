@@ -139,6 +139,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
         {
             e.ToTable("login_requests", "approvals");
             e.Property(x => x.ClientId).HasMaxLength(64);
+            e.Property(x => x.Platform).HasMaxLength(64);
             e.Property(x => x.Channel).HasMaxLength(8);
             e.Property(x => x.ScanTokenHash).HasMaxLength(64);
             e.Property(x => x.Code).HasMaxLength(6);

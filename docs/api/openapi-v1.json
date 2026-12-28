@@ -1653,6 +1653,10 @@
                     },
                     "transaction": {
                         "$ref": "#/components/schemas/TransactionInfo"
+                    },
+                    "platform": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "additionalProperties": false

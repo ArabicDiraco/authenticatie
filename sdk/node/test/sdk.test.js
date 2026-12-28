@@ -75,3 +75,12 @@ test('reportLoginRequest and clearFlags send the service credentials and the rig
   assert.equal(undecided.status, 409);
   assert.equal(undecided.code, 'login_request_undecided');
 });
+
+test('createLoginRequest names the platform only when one is given', async () => {
+  const bodies = [];
+  const client = new AuthenticLogin({ clientId: 'diraco-auth', clientSecret: 'secret', baseUrl: 'http://api.test',
+    fetch: async (_url, init) => { bodies.push(JSON.parse(init.body)); return new Response('{}', { status: 201 }); } });
+  await client.createLoginRequest({ platform: 'diraco-pay-web' });
+  await client.createLoginRequest();
+  assert.deepEqual(bodies, [{ channel: 'qr', platform: 'diraco-pay-web' }, { channel: 'qr' }]);
+});

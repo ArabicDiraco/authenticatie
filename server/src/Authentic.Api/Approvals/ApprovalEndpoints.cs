@@ -14,7 +14,10 @@ namespace Authentic.Api.Approvals;
 // Relying party (service) side
 public sealed record RequesterInfo(string? Ip, string? UserAgent, string? Location);
 public sealed record TransactionInfo(decimal? Amount, string? Currency, string? Recipient);
-public sealed record CreateLoginRequestBody(string? Channel, string? ReturnUrl, RequesterInfo? Requester, TransactionInfo? Transaction);
+/// <param name="Platform">Which of the client's registered platforms the user is logging in to, for a sign-in
+/// server shared by several apps. AUTHENTIC shows that platform's name.</param>
+public sealed record CreateLoginRequestBody(string? Channel, string? ReturnUrl, RequesterInfo? Requester, TransactionInfo? Transaction,
+    string? Platform = null);
 public sealed record CreatedLoginRequest(Guid Id, string Link, string AppLink, string Code, string DisplayCode,
     DateTimeOffset ExpiresAt, string QrSvg);
 /// <param name="Channel">How the user got to the approval: "qr" (scanned the QR code on a web page with
@@ -123,6 +126,9 @@ public static class ApprovalEndpoints
             return Problems.Of(400, "invalid_channel", "Channel must be 'qr' or 'app'.");
         if (body.ReturnUrl is not null && !client.ReturnUrls.Contains(body.ReturnUrl))
             return Problems.Of(400, "invalid_return_url", "This return URL is not registered for the client.");
+        // Refused, not ignored: falling back to the client's name would show the wrong platform.
+        if (body.Platform is not null && !client.Platforms.Any(p => p.Id == body.Platform))
+            return Problems.Of(400, "unknown_platform", "This platform is not registered for the client.");
 
         var r = body.Requester;
         if (!ApprovalRules.IsPlainText(r?.Ip, 64) || !ApprovalRules.IsPlainText(r?.UserAgent, 200) ||
@@ -146,6 +152,7 @@ public static class ApprovalEndpoints
         {
             Id = Guid.NewGuid(),
             ClientId = client.Id,
+            Platform = body.Platform,
             Channel = channel,
             ScanTokenHash = AuthCrypto.Sha256Hex(token),
             Code = ApprovalRules.NewCode(),
@@ -395,14 +402,14 @@ public static class ApprovalEndpoints
         if (updated == 0) return Problems.Of(409, "login_request_decided", "This request was already answered.");
         await db.SaveChangesAsync(ct);
 
-        var client = o.Clients.FirstOrDefault(c => c.Id == request.ClientId);
         await audit.AppendAsync(decision == "approve" ? "login.approved" : "login.rejected", userId, sessionId,
             http.Connection.RemoteIpAddress?.ToString(),
             new
             {
                 requestId = request.Id,
                 clientId = request.ClientId,
-                clientName = client?.Name,
+                clientName = ShownAs(request, o).Name,
+                platform = request.Platform,
                 channel = request.Channel,
                 transaction = request.Amount is null ? null : $"{ApprovalRules.AmountString(request.Amount.Value)} {request.Currency} to {request.Recipient}",
             }, ct);
@@ -415,10 +422,18 @@ public static class ApprovalEndpoints
         return Results.Ok(Details(request, o, newStatus));
     }
 
-    private static LoginRequestDetails Details(LoginRequest r, ApprovalOptions o, string status)
+    /// <summary>The name and domain the user sees: the platform's when the request names one, else the client's.</summary>
+    private static (string Name, string? Domain) ShownAs(LoginRequest r, ApprovalOptions o)
     {
         var client = o.Clients.FirstOrDefault(c => c.Id == r.ClientId);
-        return new LoginRequestDetails(r.Id.ToString(), r.ClientId, client?.Name ?? r.ClientId, client?.Domain, r.Channel,
+        var platform = r.Platform is null ? null : client?.Platforms.FirstOrDefault(p => p.Id == r.Platform);
+        return (platform?.Name ?? client?.Name ?? r.ClientId, platform?.Domain ?? client?.Domain);
+    }
+
+    private static LoginRequestDetails Details(LoginRequest r, ApprovalOptions o, string status)
+    {
+        var (name, domain) = ShownAs(r, o);
+        return new LoginRequestDetails(r.Id.ToString(), r.ClientId, name, domain, r.Channel,
             r.Code, ApprovalRules.DisplayCode(r.Code), r.Challenge, r.CreatedAt, r.ExpiresAt,
             r.RequesterIp, r.RequesterUserAgent, r.RequesterLocation,
             r.Amount is null ? null : new TransactionDetails(ApprovalRules.AmountString(r.Amount.Value), r.Currency!, r.Recipient!),

@@ -205,6 +205,11 @@ namespace Authentic.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<string>("Platform")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("platform");
+
                     b.Property<string>("Recipient")
                         .HasMaxLength(140)
                         .HasColumnType("character varying(140)")

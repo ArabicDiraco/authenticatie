@@ -35,7 +35,7 @@ A request lives for **2 minutes** and can be approved once.
 
 Base URL `https://api.authic.org` (development: `http://localhost:5080`).
 
-- `POST /v1/login-requests` with `{ channel: "qr"|"app", returnUrl?, requester?: {ip, userAgent, location}, transaction?: {amount, currency, recipient} }`
+- `POST /v1/login-requests` with `{ channel: "qr"|"app", platform?, returnUrl?, requester?: {ip, userAgent, location}, transaction?: {amount, currency, recipient} }`
   returns `201 { id, link, appLink, code, displayCode, expiresAt, qrSvg }`.
   - `returnUrl` must be registered exactly. AUTHENTIC adds `?authentic_request={id}&authentic_status=approved|rejected`
     when it sends the user back. Treat that as a hint only.
@@ -121,6 +121,24 @@ Approvals__Clients__1__ReturnUrls__0=https://auth.diraco.com/authentic/return
 Make a secret with `openssl rand -base64 32`, give it only to that service (`AUTHENTIC_CLIENT_SECRET`), and store
 `printf %s "<secret>" | sha256sum` on the API. No CORS setting is needed: services call the API from their
 server with HTTP Basic, never from the browser.
+
+### One sign-in server for several platforms
+
+The app shows the name of the client that made the request. A shared sign-in server (auth.diraco.com) uses one client
+for every platform, so without more information the user always sees the same name. Register its platforms:
+
+```
+Approvals__Clients__1__Platforms__0__Id=diraco-pay-web
+Approvals__Clients__1__Platforms__0__Name=Diraco Pay
+Approvals__Clients__1__Platforms__0__Domain=pay.diraco.com
+Approvals__Clients__1__Platforms__1__Id=insure
+Approvals__Clients__1__Platforms__1__Name=DIRACO Insure
+```
+
+and send the platform with each request: `createLoginRequest({ platform: 'diraco-pay-web', … })`. Use the platform's
+client ID from `docs/DIRACO_APPS.md`. Determine it on the server from the sign-in in progress, and don't trust a value from the browser
+without checking it. The name comes from this configuration; an unregistered platform gets `400 unknown_platform`.
+The signed text and `subject` still use the client id, so existing accounts and approvals keep working.
 
 ## Try it locally
 

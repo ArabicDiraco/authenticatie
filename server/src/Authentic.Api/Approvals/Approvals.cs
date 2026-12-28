@@ -45,6 +45,23 @@ public sealed class RelyingPartyOptions
     public string SecretSha256 { get; set; } = "";
     /// <summary>Exact URLs the app may return to after a same-device approval.</summary>
     public List<string> ReturnUrls { get; set; } = [];
+    /// <summary>
+    /// The platforms this client signs people in for, when it is a shared sign-in server such as
+    /// auth.diraco.com. The user then sees the platform they are logging in to, not the sign-in server.
+    /// </summary>
+    public List<PlatformOptions> Platforms { get; set; } = [];
+}
+
+/// <summary>One app or website behind a shared sign-in server. Its name comes from this configuration,
+/// never from the request, so a service can't show the user a name that wasn't registered.</summary>
+public sealed class PlatformOptions
+{
+    /// <summary>e.g. "diraco-pay-web": the app's client id at the sign-in server.</summary>
+    public string Id { get; set; } = "";
+    /// <summary>Shown to the user in AUTHENTIC: "Diraco Pay".</summary>
+    public string Name { get; set; } = "";
+    /// <summary>Domain for the logo and the approval screen; the client's own domain when not set.</summary>
+    public string? Domain { get; set; }
 }
 
 /// <summary>A P-256 public key whose private half lives in the Secure Enclave of one of the user's iPhones.</summary>
@@ -93,6 +110,8 @@ public sealed class LoginRequest
 {
     public Guid Id { get; set; }
     public string ClientId { get; set; } = "";
+    /// <summary>The client's registered platform (<see cref="PlatformOptions.Id"/>) the login is for, if it named one.</summary>
+    public string? Platform { get; set; }
     public string Channel { get; set; } = LoginChannel.Qr;
     public string ScanTokenHash { get; set; } = "";
     public string Code { get; set; } = "";
