@@ -35,7 +35,7 @@ Nothing below may be done without the owner's explicit approval where it costs m
 ## User data (docs/PRIVACY.md)
 - [ ] Retention periods decided per record type (audit log, consents, approvals, verification outcomes) and a purge job built for them
 - [ ] `policyVersion` values sent by the app match the published privacy policy
-- [ ] iOS screens for profile, consents, export and account deletion
+- [ ] iOS screens for profile, export and account deletion (written) tested on a real iPhone; consent choices need the published privacy policy first (`policyVersion`)
 
 ## App Store
 - [ ] Apple team, bundle ID decision, publisher name
