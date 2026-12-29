@@ -126,6 +126,13 @@ struct ProfileView: View {
                                         value: version, showsChevron: true)
                         }
                         .buttonStyle(.plain)
+                        RowDivider()
+                        NavigationLink {
+                            LicensesView()
+                        } label: {
+                            SettingsRow(systemImage: "doc.text", title: "Open-Source Licences", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     PillButton(title: "Sign Out", style: .outline) { confirmingSignOut = true }

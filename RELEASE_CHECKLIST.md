@@ -21,7 +21,7 @@ Nothing below may be done without the owner's explicit approval where it costs m
 - [ ] Wallet Kit packages resolve and build (Xcode 26.4+; Wallet Kit 1.1.1 needs Swift 6.3.3); `Package.resolved` committed; `SBOM.md` matches it
 - [ ] Add, offer and share tested against issuer.eudiw.dev / verifier.eudiw.dev on a real iPhone
 - [ ] Certified wallet provider and production trust lists instead of the EU test services; `statusTrustPolicy` to `.enforce`
-- [ ] Open-source licences screen (Apache-2.0 NOTICE files, CryptoSwift acknowledgment)
+- [x] Open-source licences screen (Profile → About). After a package update: `tools/collect_licenses.py`
 
 ## Secure Browser (docs/SECURE_BROWSER.md)
 - [ ] Each government site signs in correctly on a real iPhone with the content rules on; any extra domain added only after review

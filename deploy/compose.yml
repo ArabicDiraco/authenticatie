@@ -1,0 +1,58 @@
+# AUTHENTIC API, PostgreSQL and HTTPS (Caddy) on one server. Guide: docs/DEPLOY.md
+name: authentic
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: authentic
+      POSTGRES_DB: authentic
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./new-server.sh first}
+    volumes: ["db:/var/lib/postgresql/data"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "authentic"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ../server
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: [secrets.env, clients.env]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Authentic: Host=db;Database=authentic;Username=authentic;Password=${DB_PASSWORD}
+      # New versions update the database when they start. Make a backup first (docs/DEPLOY.md).
+      Database__MigrateOnStartup: "true"
+      # Only Caddy may say what the visitor's address is: the limits on sign-in emails depend on it.
+      Proxy__TrustedNetworks__0: 172.30.77.0/24
+    networks: [internal, web]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:-api.authic.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [web]
+
+networks:
+  # The database is only reachable from the API.
+  internal: { internal: true }
+  web:
+    ipam: { config: [{ subnet: 172.30.77.0/24 }] }
+
+volumes:
+  db:
+  caddy:
