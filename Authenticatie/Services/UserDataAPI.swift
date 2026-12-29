@@ -50,6 +50,15 @@ struct ApprovalKey: Decodable, Identifiable, Hashable {
     let thisSession: Bool
 }
 
+/// A passkey of this account (`/v1/passkeys`).
+struct PasskeyInfo: Decodable, Identifiable, Hashable {
+    let id: UUID
+    let name: String
+    let createdAt: Date
+    let lastUsedAt: Date?
+    let isSynced: Bool
+}
+
 enum UserDataError: LocalizedError, Equatable {
     /// Export and deletion need a sign-in from the last few minutes.
     case signInAgain
@@ -58,6 +67,7 @@ enum UserDataError: LocalizedError, Equatable {
     case invalidProfile(String)
     case alreadyScheduled
     case tooLateToCancel
+    case lastPasskey
 
     var errorDescription: String? {
         switch self {
@@ -66,6 +76,7 @@ enum UserDataError: LocalizedError, Equatable {
         case .invalidProfile(let detail): detail
         case .alreadyScheduled: "Deleting this account is already scheduled."
         case .tooLateToCancel: "There is no scheduled deletion to cancel any more."
+        case .lastPasskey: "Add another passkey before removing this one."
         }
     }
 
@@ -75,6 +86,7 @@ enum UserDataError: LocalizedError, Equatable {
         switch (status, code) {
         case (403, "step_up_required"): return UserDataError.signInAgain
         case (409, "deletion_already_requested"): return UserDataError.alreadyScheduled
+        case (409, "last_passkey"): return UserDataError.lastPasskey
         case (400, "invalid_profile"):
             struct Problem: Decodable { let errors: [String: [String]]? }
             let errors = (try? JSONDecoder().decode(Problem.self, from: data))?.errors ?? [:]
@@ -150,6 +162,19 @@ extension AccountSecurityAPI {
         }
         // This iPhone makes a brand-new key at its next approval.
         if key.thisSession { DeviceKeyStore.forget() }
+    }
+
+    func passkeys() async throws -> [PasskeyInfo] {
+        try decode(await sendExpecting([200], makeRequest("v1/passkeys")))
+    }
+
+    func remove(_ passkey: PasskeyInfo) async throws {
+        var request = try makeRequest("v1/passkeys/\(passkey.id.uuidString)")
+        request.httpMethod = "DELETE"
+        let (data, response) = try await send(request)
+        // Already removed is what the user wanted.
+        if response.statusCode == 404, Self.problemCode(data) == "not_found" { return }
+        guard response.statusCode == 204 else { throw UserDataError.forResponse(status: response.statusCode, data: data) }
     }
 
     private func sendExpecting(_ statuses: Set<Int>, _ request: URLRequest) async throws -> Data {

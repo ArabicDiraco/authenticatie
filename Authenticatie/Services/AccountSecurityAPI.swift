@@ -87,6 +87,8 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "sessions.revoked_all": ("Signed out", .neutral)
         case "profile.updated", "consent.changed": ("Changed", .neutral)
         case "data.exported": ("Downloaded", .neutral)
+        case "passkey.created": ("Added", .success)
+        case "passkey.removed": ("Removed", .neutral)
         case "deletion.requested": ("Scheduled", .danger)
         case "deletion.cancelled": ("Cancelled", .success)
         default: ("Blocked", .danger)
@@ -108,6 +110,8 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "profile.updated": "Personal details changed"
         case "consent.changed": "Privacy choice changed"
         case "data.exported": "Data downloaded"
+        case "passkey.created": "Passkey added"
+        case "passkey.removed": "Passkey removed"
         case "deletion.requested": "Account deletion requested"
         case "deletion.cancelled": "Account deletion cancelled"
         default: action
@@ -123,7 +127,11 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
             case "login.rejected": "hand.raised"
             default: "person.badge.key"
             }
-        case .devices: action == "device_key.registered" ? "key" : "iphone.slash"
+        case .devices: switch action {
+            case "device_key.registered", "device_key.revoked": "key"
+            case "passkey.created", "passkey.removed": "person.badge.key"
+            default: "iphone.slash"
+            }
         case .alerts, .all:
             switch action {
             case "profile.updated", "consent.changed": "person"
@@ -137,7 +145,8 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
     var category: Category {
         switch action {
         case "session.created", "session.logout", "login.approved", "login.rejected": .signIns
-        case "session.revoked", "sessions.revoked_all", "device_key.registered", "device_key.revoked": .devices
+        case "session.revoked", "sessions.revoked_all", "device_key.registered", "device_key.revoked",
+             "passkey.created", "passkey.removed": .devices
         default: .alerts
         }
     }

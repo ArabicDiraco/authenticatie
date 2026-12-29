@@ -48,6 +48,7 @@ final class UserDataTests: XCTestCase {
     func testServerAnswersMapToClearErrors() {
         XCTAssertEqual(error(403, #"{"code":"step_up_required"}"#), .signInAgain)
         XCTAssertEqual(error(409, #"{"code":"deletion_already_requested"}"#), .alreadyScheduled)
+        XCTAssertEqual(error(409, #"{"code":"last_passkey"}"#), .lastPasskey)
         XCTAssertEqual(error(404, ""), .notOnServer)
         XCTAssertEqual(error(400, #"{"code":"invalid_profile","errors":{"firstName":["At most 100 characters."]}}"#),
                        .invalidProfile("At most 100 characters."))

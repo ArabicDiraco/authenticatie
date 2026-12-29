@@ -33,11 +33,11 @@
 
 ## Next (in order)
 
-1. [ ] **Compile the iOS app in Xcode 26** and run `AuthenticatieTests` (blocked here: no Mac).
+1. [x] The iOS app compiles in CI (Xcode 26.6). `AuthenticatieTests` run in the `tests` job of `ios-build`.
 2. [x] iOS identity screens: intro/status, choose document, live MRZ scan + manual entry, review, submit (`e729a17`). Not compiled.
 2b. [ ] Identity next: NFC chip reading (needs NFC entitlement), encrypted document upload, selfie + liveness via a licensed vendor (with explicit consent screen), reviewer tooling.
 3. [ ] Encrypted document upload + retention policy (needs storage decision).
-4. [ ] Passkeys: OpenIddict + Fido2NetLib backend, AuthenticationServices client.
+4. [x] Passkeys: sign-in step plus a list to add and remove them (Security Settings). Works on a phone only with a paid Apple team + AASA.
 5. [x] Secure Enclave device keys + signed transaction approvals (done; verify on a real iPhone).
 5b. [ ] Host id.authic.org fallback page + Associated Domains (needs owner hosting/DNS and a paid Apple team).
 5c. [x] Show/revoke approval keys and sign out all other devices in Trusted Devices; personal details, data export and account deletion in Profile.
