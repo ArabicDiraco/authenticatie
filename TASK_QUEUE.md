@@ -33,7 +33,7 @@
 
 ## Next (in order)
 
-1. [x] The iOS app compiles in CI (Xcode 26.6). `AuthenticatieTests` run in the `tests` job of `ios-build`.
+1. [x] The iOS app compiles in CI (Xcode 26.6). `AuthenticatieTests` run in the `ios-tests` workflow.
 2. [x] iOS identity screens: intro/status, choose document, live MRZ scan + manual entry, review, submit (`e729a17`). Not compiled.
 2b. [ ] Identity next: NFC chip reading (needs NFC entitlement), encrypted document upload, selfie + liveness via a licensed vendor (with explicit consent screen), reviewer tooling.
 3. [ ] Encrypted document upload + retention policy (needs storage decision).

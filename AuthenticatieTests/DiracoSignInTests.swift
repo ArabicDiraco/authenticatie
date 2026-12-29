@@ -8,8 +8,8 @@ final class DiracoSignInTests: XCTestCase {
     private let id = "3f2a8c10-5b7e-4d21-9c3a-0e1f2a3b4c5d"
     private let token = "kQ9vX2mZ7pL4nR8sT1wY6bC3dF5gH0jKaE-_uVxZ"
     private let code = "K7Q4M2"
-    private let hash = "Kx6H06TdtoxjPsVV"
-    private var path: String { "\(hash)/\(id)/\(token)/\(code)" }
+    private let linkHash = "Kx6H06TdtoxjPsVV"
+    private var path: String { "\(linkHash)/\(id)/\(token)/\(code)" }
 
     // MARK: Hosts
 
@@ -40,7 +40,7 @@ final class DiracoSignInTests: XCTestCase {
         XCTAssertEqual(ScanRejection(payload: "https://id.authic.org.evil.com/\(path)"), .foreignSignIn(host: "id.authic.org.evil.com"))
         XCTAssertEqual(ScanRejection(payload: "https://authic-login.example/x"), .foreignSignIn(host: "authic-login.example"))
         XCTAssertEqual(ScanRejection(payload: "http://id.authic.org/\(path)"), .insecureSignIn)
-        XCTAssertEqual(ScanRejection(payload: "https://id.authic.org/\(hash)/\(id)/\(token)/K7Q4M3"), .damagedSignIn)
+        XCTAssertEqual(ScanRejection(payload: "https://id.authic.org/\(linkHash)/\(id)/\(token)/K7Q4M3"), .damagedSignIn)
         XCTAssertEqual(ScanRejection(payload: "https://www.example.com/menu"), .otherLink(host: "www.example.com"))
         XCTAssertEqual(ScanRejection(payload: "tel:+31600000000"), .otherLink(host: "tel"))
         XCTAssertEqual(ScanRejection(payload: "Hello"), .notACode)

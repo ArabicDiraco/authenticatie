@@ -23,7 +23,6 @@ on:
     paths:
       - "Authenticatie/**"
       - "Authenticatie.xcodeproj/**"
-      - "AuthenticatieTests/**"
       - "Config/**"
       - ".github/workflows/ios-build.yml"
   pull_request:
@@ -167,44 +166,3 @@ jobs:
       - name: Remove signing keychain
         if: always() && env.HAS_SIGNING == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
-
-  # Runs AuthenticatieTests on an iPhone simulator. Its own job, so a failing test never hides the .ipa.
-  # Only on push: a pull request would run the same commit a second time on scarce Macs.
-  tests:
-    if: github.event_name != 'pull_request'
-    # Intel: GitHub is often out of Arm64 Macs, and then this job never starts.
-    runs-on: macos-26-intel
-    timeout-minutes: 60
-    env:
-      SCHEME: Authenticatie
-      PROJECT: Authenticatie.xcodeproj
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Pick the newest Xcode on the runner
-        run: |
-          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
-
-      - name: Run AuthenticatieTests
-        run: |
-          set -o pipefail
-          mkdir -p build
-          SIM=$(xcrun simctl list devices available | grep -E "^ +iPhone" | grep -oE "[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}" | head -1)
-          xcodebuild test \
-            -project "$PROJECT" -scheme "$SCHEME" \
-            -destination "platform=iOS Simulator,id=$SIM" \
-            -skipMacroValidation -skipPackagePluginValidation \
-            CODE_SIGN_IDENTITY="-" \
-            > build/test.log 2>&1 || { grep -E "error:|failed|Fatal|TEST" build/test.log | tail -60; exit 1; }
-          grep -E "Executed|TEST SUCCEEDED" build/test.log
-
-      - name: Upload test log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-log
-          path: build/test.log
-          if-no-files-found: ignore
-          retention-days: 7
