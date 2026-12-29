@@ -23,7 +23,8 @@ public static class AccountEndpoints
         ["session.created", "session.logout", "session.revoked", "security.refresh_token_reuse", "auth.blocked_user_attempt",
          "login.approved", "login.rejected", "device_key.registered", "device_key.revoked",
          "profile.updated", "consent.changed", "data.exported", "deletion.requested", "deletion.cancelled",
-         "sessions.revoked_all", "passkey.created", "passkey.removed"];
+         "sessions.revoked_all", "passkey.created", "passkey.removed",
+         "auth.recovery.used", "recovery_codes.created"];
 
     public static void MapAccountEndpoints(this IEndpointRouteBuilder app)
     {

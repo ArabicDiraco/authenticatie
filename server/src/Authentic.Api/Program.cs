@@ -151,6 +151,7 @@ app.MapAccountEndpoints();
 app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapPasskeyEndpoints();
+app.MapRecoveryEndpoints();
 app.MapUserEndpoints();
 app.MapGovEndpoints();
 

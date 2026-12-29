@@ -88,6 +88,8 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "profile.updated", "consent.changed": ("Changed", .neutral)
         case "data.exported": ("Downloaded", .neutral)
         case "passkey.created": ("Added", .success)
+        case "recovery_codes.created": ("Created", .success)
+        case "auth.recovery.used": ("Used", .danger)
         case "passkey.removed": ("Removed", .neutral)
         case "deletion.requested": ("Scheduled", .danger)
         case "deletion.cancelled": ("Cancelled", .success)
@@ -111,6 +113,8 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "consent.changed": "Privacy choice changed"
         case "data.exported": "Data downloaded"
         case "passkey.created": "Passkey added"
+        case "recovery_codes.created": "New recovery codes made"
+        case "auth.recovery.used": "Signed in with a recovery code"
         case "passkey.removed": "Passkey removed"
         case "deletion.requested": "Account deletion requested"
         case "deletion.cancelled": "Account deletion cancelled"
@@ -136,6 +140,7 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
             switch action {
             case "profile.updated", "consent.changed": "person"
             case "data.exported": "square.and.arrow.down"
+            case "recovery_codes.created": "lifepreserver"
             case "deletion.cancelled": "arrow.uturn.backward"
             default: "exclamationmark.shield"
             }
@@ -153,7 +158,7 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
 
     var tone: IconTile.Tone {
         switch action {
-        case "profile.updated", "consent.changed", "data.exported", "deletion.cancelled": .neutral
+        case "profile.updated", "consent.changed", "data.exported", "deletion.cancelled", "recovery_codes.created": .neutral
         default: category == .alerts ? .danger : .neutral
         }
     }

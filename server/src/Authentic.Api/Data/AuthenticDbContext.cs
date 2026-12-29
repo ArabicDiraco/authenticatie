@@ -20,6 +20,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
     public DbSet<ClientFlag> ClientFlags => Set<ClientFlag>();
     public DbSet<Passkey> Passkeys => Set<Passkey>();
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
     public DbSet<PasskeyCeremony> PasskeyCeremonies => Set<PasskeyCeremony>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<UserConsent> UserConsents => Set<UserConsent>();
@@ -125,6 +126,13 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.Property(x => x.Name).HasMaxLength(64);
             e.HasIndex(x => x.CredentialId).IsUnique();
             e.HasIndex(x => x.UserId);
+        });
+
+        b.Entity<RecoveryCode>(e =>
+        {
+            e.ToTable("recovery_codes", "auth");
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.HasIndex(x => new { x.UserId, x.CodeHash }).IsUnique();
         });
 
         b.Entity<PasskeyCeremony>(e =>

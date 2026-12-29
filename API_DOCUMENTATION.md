@@ -68,6 +68,19 @@ Second factor. `{ "ticket": "3f2c…", "credential": { WebAuthn assertion JSON }
 | 410 | `passkey_ticket_expired` | Ticket used, expired (5 min) or burned |
 | 429 | `too_many_attempts` | 3rd wrong answer; the ticket is burned, start again with the email |
 
+### `POST /v1/auth/recovery`
+
+`{ ticket, code }`: a recovery code instead of the passkey. **200** tokens with `passkeySetupRequired: true`.
+401 `recovery_code_failed`, 410 `passkey_ticket_expired`, 429 `too_many_attempts` (3 attempts, shared with the passkey).
+Payments then wait 24 hours on every phone of the account.
+
+## Recovery codes (Bearer token)
+
+| Endpoint | Result |
+|---|---|
+| `GET /v1/recovery/codes` | `{ remaining, createdAt }` |
+| `POST /v1/recovery/codes` | 201 `{ codes, createdAt }`: 10 codes, readable only here; replaces the old set. 403 `step_up_required` |
+
 ## Passkeys (Bearer token)
 
 | Endpoint | Result |
@@ -206,4 +219,4 @@ Every security event (`auth.email.code_sent`, `auth.email.wrong_code`, `auth.ema
 
 ## Planned
 
-Passkeys, recovery codes, devices, push and transaction approvals, identity verification: see `docs/BLUEPRINT.md` §7.
+Push and transaction approvals, identity verification: see `docs/BLUEPRINT.md` §7.

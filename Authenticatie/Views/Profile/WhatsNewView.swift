@@ -59,6 +59,7 @@ enum ReleaseNotes {
             "Profile: add your name and date of birth, download your data, or delete your account.",
             "Trusted Devices: sign out all other devices at once, and see or remove approval keys.",
             "Security Settings: see, add and remove your passkeys.",
+            "Recovery codes: a way back in when you lose every passkey.",
             "New app icon, and the name \"Authentic\" on your Home Screen.",
             "Home has a standard iOS navigation bar: the greeting shrinks into the bar as you scroll, and the bar stays in place.",
             "The tab bar always stays at full size.",

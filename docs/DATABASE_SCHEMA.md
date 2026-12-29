@@ -9,6 +9,7 @@ PostgreSQL 16, one database, one schema per module. EF Core migrations in `serve
 | `identity` | `verification_cases`, `verification_checks` | document type, status, check results, decision reason | outcome only | No document images or biometric data. A trigger blocks `verified` until all four checks passed. |
 | `auth` | `otp_challenges` | HMAC of the address, HMAC of address + code | no (hashes) | The code and the address are never stored. |
 | `auth` | `sessions`, `refresh_tokens` | sign-in sessions; refresh tokens as SHA-256 | IP, user agent | Revoked on logout, "log out everywhere" and deletion. |
+| `auth` | `recovery_codes` | keyed hashes of single-use codes | no | Deleted on account deletion. |
 | `auth` | `passkeys`, `passkey_ceremonies` | WebAuthn public keys, counters | no | Deleted on account deletion. |
 | `approvals` | `device_keys`, `login_requests` | Secure Enclave public keys; login and payment approvals with amount, currency, recipient | approval details | Kept on deletion (PSD2 evidence), device keys revoked. |
 | `profile` | `user_profiles` | first, middle, last name, date of birth **(AES-256-GCM, per field)**, language, time zone | **yes (encrypted)** | One row per user. Erased on deletion. |

@@ -45,6 +45,15 @@ struct SecuritySettingsView: View {
                     }
                     .buttonStyle(.plain)
                     RowDivider()
+                    NavigationLink {
+                        RecoveryCodesView()
+                            .concealedWhenCaptured()
+                    } label: {
+                        SettingsRow(systemImage: "lifepreserver", title: "Recovery Codes",
+                                    subtitle: "For when you lose your passkeys", showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    RowDivider()
                     SettingsRow(systemImage: "key.horizontal", title: "Security Keys (FIDO2)", caption: CheckCaption(text: "Not available yet", state: .unavailable))
                     RowDivider()
                     SettingsRow(systemImage: "lock.iphone", title: "Code storage",

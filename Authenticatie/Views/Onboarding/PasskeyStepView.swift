@@ -14,12 +14,16 @@ struct PasskeyStepView: View {
     let mode: Mode
     var onSignedIn: (AuthTokens) -> Void
     var onRestart: () -> Void
+    /// Signed in with a recovery code instead: the account now needs a new passkey.
+    var onRecovered: (AuthTokens) -> Void
 
     @Environment(AuthSession.self) private var session
     @State private var authenticator = PasskeyAuthenticator()
     @State private var isWorking = false
     @State private var errorMessage: String?
     @State private var mustRestart = false
+    @State private var askingRecoveryCode = false
+    @State private var recoveryCode = ""
 
     var body: some View {
         ZStack {
@@ -69,6 +73,22 @@ struct PasskeyStepView: View {
                     PillButton(title: buttonTitle, systemImage: "person.badge.key",
                                isLoading: isWorking, action: run)
                 }
+                if case .signIn(let challenge) = mode, !mustRestart {
+                    Button("Lost your passkey? Use a recovery code") { askingRecoveryCode = true }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Brand.interactive)
+                        .padding(.top, Spacing.m)
+                        .disabled(isWorking)
+                        .alert("Recovery code", isPresented: $askingRecoveryCode) {
+                            TextField("XXXXX-XXXXX", text: $recoveryCode)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                            Button("Cancel", role: .cancel) { recoveryCode = "" }
+                            Button("Sign In") { recover(challenge) }
+                        } message: {
+                            Text("Each code works once. Payments wait 24 hours after you use one.")
+                        }
+                }
                 #if DEBUG || PASSKEY_OPTIONAL
                 if case .create(let tokens) = mode, errorMessage != nil {
                     // Development and test builds only (PASSKEY_OPTIONAL: the unsigned CI .ipa, installed with a
@@ -117,6 +137,32 @@ struct PasskeyStepView: View {
         }
     }
 
+    private func recover(_ challenge: PasskeySignInChallenge) {
+        let code = recoveryCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        recoveryCode = ""
+        guard !isWorking, !code.isEmpty else { return }
+        isWorking = true
+        errorMessage = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                onRecovered(try await session.service.signIn(withRecoveryCode: code, ticket: challenge.ticket))
+            } catch {
+                show(error)
+            }
+        }
+    }
+
+    private func show(_ error: any Error) {
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
+        // The sign-in ticket is single use and burns after 3 wrong answers or 5 minutes.
+        if case .signIn = mode,
+           let auth = error as? EmailAuthError, [.passkeyExpired, .tooManyAttempts].contains(auth) {
+            mustRestart = true
+        }
+    }
+
     private func run() {
         guard !isWorking else { return }
         isWorking = true
@@ -139,13 +185,7 @@ struct PasskeyStepView: View {
             } catch let error as PasskeyError where error == .cancelled {
                 errorMessage = nil
             } catch {
-                UINotificationFeedbackGenerator().notificationOccurred(.error)
-                errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
-                // The sign-in ticket is single use and burns after 3 wrong answers or 5 minutes.
-                if case .signIn = mode,
-                   let auth = error as? EmailAuthError, [.passkeyExpired, .tooManyAttempts].contains(auth) {
-                    mustRestart = true
-                }
+                show(error)
             }
         }
     }

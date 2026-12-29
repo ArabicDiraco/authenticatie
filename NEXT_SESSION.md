@@ -3,7 +3,7 @@
 1. Read `PROJECT_MASTER.md` and `TASK_QUEUE.md`.
 2. Backend: `cd server && dotnet test` needs PostgreSQL. In the cloud container: start the test cluster
    `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/authentic-test -o '-p 55432 -k /tmp' -l /tmp/pg.log start"` (role `authentic_test`).
-   Expect **131 passed**. SDK: `cd sdk/node && npm test` (4 offline; e2e needs a running API, see `docs/LOGIN_WITH_AUTHENTIC.md`).
+   Expect **158 passed**. SDK: `cd sdk/node && npm test` (4 offline; e2e needs a running API, see `docs/LOGIN_WITH_AUTHENTIC.md`).
 3. iOS: builds in CI. `.github/workflows/ios-build.yml` (macos-26, Xcode 26.6) uploads an unsigned `.ipa` on every iOS change;
    install with Sideloadly. 18 Dec 2026: first real-iPhone test passed against the live `https://api.authic.org`
    (email code sign-in, Home, Authenticator). Passkeys need a paid Apple team + AASA; the test `.ipa` offers

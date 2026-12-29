@@ -45,6 +45,11 @@ final class UserDataTests: XCTestCase {
         XCTAssertNil(key.lastUsedAt)
     }
 
+    func testRecoveryCodesStatusParses() throws {
+        XCTAssertNil(try decode(RecoveryCodesStatus.self, #"{"remaining":0,"createdAt":null}"#).createdAt)
+        XCTAssertEqual(try decode(RecoveryCodesStatus.self, #"{"remaining":9,"createdAt":"2026-12-29T08:00:00.1234567Z"}"#).remaining, 9)
+    }
+
     func testServerAnswersMapToClearErrors() {
         XCTAssertEqual(error(403, #"{"code":"step_up_required"}"#), .signInAgain)
         XCTAssertEqual(error(409, #"{"code":"deletion_already_requested"}"#), .alreadyScheduled)

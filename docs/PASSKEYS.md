@@ -28,6 +28,19 @@ So once a passkey exists, a stolen email inbox alone can't sign in.
 | Max 10 passkeys per user; the last one can't be removed | `PasskeyEndpoints` |
 | Audit: `auth.email.verified` (`next=passkey`), `auth.passkey.verified`, `passkey.created`, `passkey.removed` | hash-chained audit log |
 
+## Recovery codes (lost every passkey)
+
+- Security Settings → Recovery Codes makes 10 single-use codes (`POST /v1/recovery/codes`). They are shown once; the
+  server stores only an HMAC keyed with `Auth:OtpPepper`, so changing that pepper makes all codes unusable.
+- Making a set needs a sign-in from the last 10 minutes (step-up) and replaces the old set.
+- At the passkey step, `POST /v1/auth/recovery` `{ ticket, code }` signs in. The email code is still needed first, and
+  wrong codes share the ticket's limit of 3 attempts. The app then asks for a new passkey.
+- After a recovery **all** approval keys of the account count as new: payments wait `Approvals:NewDevicePaymentDelay`
+  (24 hours), logins work at once.
+- Old passkeys stay until the user removes them in Security Settings → Passkeys.
+- Someone without passkeys and without codes still needs support.
+- Audit: `recovery_codes.created`, `auth.recovery.used`, `auth.recovery.failed`. Tests: `RecoveryCodeTests`.
+
 ## What the owner must do before passkeys work on an iPhone
 
 iOS only creates passkeys for `authic.org` when the app and the domain point at each other:
@@ -46,9 +59,6 @@ so the rest of the app can be tested on a phone with a free Apple ID. The signed
 
 ## Not built yet (open)
 
-- **Recovery when every passkey is lost** (new phone without iCloud Keychain). Today this needs support.
-  A safe recovery flow (e.g. identity check + waiting period) needs an owner decision.
-- **Managing passkeys in the app** (list / remove). The API exists (`GET /v1/passkeys`, `DELETE /v1/passkeys/{id}`); no screen yet.
 - First sign-in trusts the email code alone, as before; the passkey protects every sign-in after it.
 
 ## Verified

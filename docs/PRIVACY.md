@@ -17,7 +17,7 @@ Every route uses the user id from the verified access token only. There is no ro
 
 Run by `AccountDeletion` (a background job every 15 minutes, safe on several servers):
 
-- **Erased:** profile (names, date of birth), all email addresses, passkeys.
+- **Erased:** profile (names, date of birth), all email addresses, passkeys, recovery codes.
 - **Switched off:** every session, refresh token and device key. The account can't sign in again; the same address can create a new, unrelated account.
 - **Kept, without names or addresses:** the user id, the hash-chained security log, consent history, identity-verification outcomes and login/payment approvals. These may fall under legal retention duties (AML/Wwft, PSD2, proof of consent). **The retention period and a later purge job are open owner/legal decisions**; nothing is purged automatically yet.
 

@@ -59,6 +59,12 @@ struct PasskeyInfo: Decodable, Identifiable, Hashable {
     let isSynced: Bool
 }
 
+/// `GET /v1/recovery/codes`. `createdAt` is nil when the user never made any.
+struct RecoveryCodesStatus: Decodable, Hashable {
+    let remaining: Int
+    let createdAt: Date?
+}
+
 enum UserDataError: LocalizedError, Equatable {
     /// Export and deletion need a sign-in from the last few minutes.
     case signInAgain
@@ -175,6 +181,19 @@ extension AccountSecurityAPI {
         // Already removed is what the user wanted.
         if response.statusCode == 404, Self.problemCode(data) == "not_found" { return }
         guard response.statusCode == 204 else { throw UserDataError.forResponse(status: response.statusCode, data: data) }
+    }
+
+    func recoveryCodes() async throws -> RecoveryCodesStatus {
+        try decode(await sendExpecting([200], makeRequest("v1/recovery/codes")))
+    }
+
+    /// Makes a new set; the old one stops working. The only time the codes are readable.
+    func createRecoveryCodes() async throws -> [String] {
+        struct Created: Decodable { let codes: [String] }
+        var request = try makeRequest("v1/recovery/codes")
+        request.httpMethod = "POST"
+        let created: Created = try decode(await sendExpecting([201], request))
+        return created.codes
     }
 
     private func sendExpecting(_ statuses: Set<Int>, _ request: URLRequest) async throws -> Data {

@@ -42,7 +42,7 @@
 5b. [ ] Host id.authic.org fallback page + Associated Domains (needs owner hosting/DNS and a paid Apple team).
 5c. [x] Show/revoke approval keys and sign out all other devices in Trusted Devices; personal details, data export and account deletion in Profile.
 6. [ ] Docker/compose for the backend (no Docker daemon in this environment).
-7. [ ] Recovery codes.
+7. [x] Recovery codes (`docs/PASSKEYS.md`): 10 single-use codes, payments wait 24 h after use.
 
 ## Waiting on the owner
 
