@@ -172,7 +172,8 @@ jobs:
   # Only on push: a pull request would run the same commit a second time on scarce Macs.
   tests:
     if: github.event_name != 'pull_request'
-    runs-on: macos-26
+    # Intel: GitHub is often out of Arm64 Macs, and then this job never starts.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       SCHEME: Authenticatie
