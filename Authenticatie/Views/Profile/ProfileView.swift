@@ -64,7 +64,16 @@ struct ProfileView: View {
                         .buttonStyle(.plain)
                     }
 
-                    GroupedSection("Contact Info") {
+                    GroupedSection("Personal Info") {
+                        NavigationLink {
+                            PersonalDetailsView()
+                                .concealedWhenCaptured()
+                        } label: {
+                            SettingsRow(systemImage: "person", title: "Personal Details",
+                                        subtitle: "Name and date of birth", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        RowDivider()
                         SettingsRow(systemImage: "envelope", title: "Email: \(maskedEmail)",
                                     caption: CheckCaption(text: "Verified", state: .done))
                     }
@@ -95,6 +104,17 @@ struct ProfileView: View {
                         .buttonStyle(.plain)
                     }
 
+                    GroupedSection("Privacy") {
+                        NavigationLink {
+                            PrivacyDataView()
+                                .concealedWhenCaptured()
+                        } label: {
+                            SettingsRow(systemImage: "hand.raised", title: "Your Data",
+                                        subtitle: "Download your data or delete your account", showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
                     GroupedSection("About") {
                         SettingsRow(systemImage: "globe", title: "Website", value: "authic.org")
                         RowDivider()
@@ -104,6 +124,13 @@ struct ProfileView: View {
                         } label: {
                             SettingsRow(systemImage: "info.circle", title: "Version", subtitle: "What's new",
                                         value: version, showsChevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        RowDivider()
+                        NavigationLink {
+                            LicensesView()
+                        } label: {
+                            SettingsRow(systemImage: "doc.text", title: "Open-Source Licences", showsChevron: true)
                         }
                         .buttonStyle(.plain)
                     }

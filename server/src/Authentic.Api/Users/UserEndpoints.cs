@@ -54,13 +54,13 @@ public static partial class UserEndpoints
             .Produces<LogoutEverywhereResponse>().ProducesProblem(401);
     }
 
-    private static IResult SignInAgain() => Problems.Of(401, "invalid_token", "Please sign in again.");
+    internal static IResult SignInAgain() => Problems.Of(401, "invalid_token", "Please sign in again.");
 
-    private static IResult StepUpRequired(TimeSpan window) => Problems.Of(403, "step_up_required",
+    internal static IResult StepUpRequired(TimeSpan window) => Problems.Of(403, "step_up_required",
         $"For your safety, sign in again (within {(int)window.TotalMinutes} minutes) before doing this.");
 
     /// <summary>True when the caller's session was opened (email code, and passkey where set up) recently enough.</summary>
-    private static Task<bool> IsRecentSignInAsync(AuthenticDbContext db, Guid sessionId, DateTimeOffset now, TimeSpan window,
+    internal static Task<bool> IsRecentSignInAsync(AuthenticDbContext db, Guid sessionId, DateTimeOffset now, TimeSpan window,
         CancellationToken ct) =>
         db.Sessions.AnyAsync(s => s.Id == sessionId && s.RevokedAt == null && s.CreatedAt >= now - window, ct);
 
@@ -242,6 +242,8 @@ public static partial class UserEndpoints
                 .ToListAsync(ct),
             passkeys = await db.Passkeys.AsNoTracking().Where(p => p.UserId == userId)
                 .Select(p => new { p.Id, p.Name, p.CreatedAt, p.LastUsedAt, p.RevokedAt, p.IsBackedUp }).ToListAsync(ct),
+            recoveryCodes = await db.RecoveryCodes.AsNoTracking().Where(c => c.UserId == userId)
+                .Select(c => new { c.CreatedAt, c.UsedAt }).ToListAsync(ct),
             deviceKeys = await db.DeviceKeys.AsNoTracking().Where(k => k.UserId == userId)
                 .Select(k => new { k.Id, k.Name, k.CreatedAt, k.LastUsedAt, k.RevokedAt, k.RevokeReason }).ToListAsync(ct),
             identityVerifications = await db.VerificationCases.AsNoTracking().Where(c => c.UserId == userId)

@@ -11,6 +11,10 @@ struct DevicesView: View {
     @State private var pendingRemoval: DeviceSession?
     @State private var removing: DeviceSession.ID?
     @State private var showingPairing = false
+    @State private var confirmingSignOutOthers = false
+    @State private var isSigningOutOthers = false
+    @State private var keys: [ApprovalKey] = []
+    @State private var pendingKeyRemoval: ApprovalKey?
 
     var body: some View {
         ScrollView {
@@ -31,6 +35,16 @@ struct DevicesView: View {
                 ForEach(devices) { device in
                     deviceCard(device)
                 }
+
+                if devices.contains(where: { !$0.current }) {
+                    PillButton(title: "Sign Out All Other Devices", style: .outline, isLoading: isSigningOutOthers) {
+                        confirmingSignOutOthers = true
+                    }
+                }
+
+                if !keys.isEmpty {
+                    approvalKeys.padding(.top, Spacing.m)
+                }
             }
             .padding(.horizontal, Spacing.m)
             .padding(.top, Spacing.s)
@@ -47,6 +61,21 @@ struct DevicesView: View {
         .refreshable { await load() }
         .task { await load() }
         .sheet(isPresented: $showingPairing) { PairDeviceSheet(email: session.email) }
+        .confirmationDialog("Sign out all other devices?", isPresented: $confirmingSignOutOthers, titleVisibility: .visible) {
+            Button("Sign Out Other Devices", role: .destructive) { Task { await signOutOthers() } }
+        } message: {
+            Text("They are signed out immediately and can't approve logins any more. This device stays signed in.")
+        }
+        .confirmationDialog("Remove this approval key?",
+                            isPresented: Binding(get: { pendingKeyRemoval != nil }, set: { if !$0 { pendingKeyRemoval = nil } }),
+                            titleVisibility: .visible,
+                            presenting: pendingKeyRemoval) { key in
+            Button("Remove Key", role: .destructive) { Task { await remove(key) } }
+        } message: { key in
+            Text(key.thisSession
+                 ? "This device sets up a new key at your next approval. Payments then wait 24 hours."
+                 : "That device can't approve logins or payments with this key any more.")
+        }
         .confirmationDialog(pendingRemoval.map { "Revoke access for \($0.displayName)?" } ?? "",
                             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                             titleVisibility: .visible,
@@ -112,12 +141,57 @@ struct DevicesView: View {
         .cardStyle()
     }
 
+    /// The keys that can approve logins and payments. Tap one to remove it.
+    private var approvalKeys: some View {
+        GroupedSection("Approval Keys", footer: "Each key lives in one device's Secure Enclave and signs your approvals. Tap a key to remove it.") {
+            ForEach(keys) { key in
+                if key.id != keys.first?.id { RowDivider() }
+                Button {
+                    pendingKeyRemoval = key
+                } label: {
+                    SettingsRow(systemImage: "key", title: key.thisSession ? "\(key.name) (this device)" : key.name,
+                                subtitle: subtitle(for: key))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func subtitle(for key: ApprovalKey) -> String {
+        if key.paymentsAllowedFrom > .now {
+            return "Payments from \(key.paymentsAllowedFrom.formatted(date: .abbreviated, time: .shortened))"
+        }
+        guard let used = key.lastUsedAt else { return "Added \(key.createdAt.formatted(date: .abbreviated, time: .omitted)), not used yet" }
+        return "Last used \(used.formatted(.relative(presentation: .named)))"
+    }
+
+    private func signOutOthers() async {
+        isSigningOutOthers = true
+        defer { isSigningOutOthers = false }
+        do {
+            try await AccountSecurityAPI(session: session).revokeOtherSessions()
+            await load()
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
+        }
+    }
+
+    private func remove(_ key: ApprovalKey) async {
+        do {
+            try await AccountSecurityAPI(session: session).revoke(key)
+            keys.removeAll { $0.id == key.id }
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
+        }
+    }
+
     private func load() async {
         isLoading = true
         defer { isLoading = false }
         do {
             devices = try await AccountSecurityAPI(session: session).devices()
             errorMessage = nil
+            keys = try await AccountSecurityAPI(session: session).approvalKeys()
         } catch {
             errorMessage = (error as? LocalizedError)?.errorDescription ?? EmailAuthError.server.errorDescription
         }

@@ -44,6 +44,9 @@ struct OnboardingView: View {
                         session.signIn(email: email, tokens: tokens)
                     } onRestart: {
                         path = [.email]
+                    } onRecovered: { tokens in
+                        // The code is used up: finish with a new passkey, without a way back to this step.
+                        path = [.passkey(email: email, mode: .create(tokens: tokens))]
                     }
                 case .verified(let email, let tokens):
                     EmailVerifiedView {

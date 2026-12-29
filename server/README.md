@@ -40,4 +40,6 @@ dotnet tool restore
 dotnet ef database update -p src/Authentic.Api
 ```
 
-Run behind a TLS-terminating proxy and configure trusted proxies so the client IP used for rate limiting is correct.
+`UserData__FieldKeys__<id>` and `UserData__ActiveFieldKey` are required too (`openssl rand -base64 32`).
+
+Run behind a TLS-terminating proxy. If it isn't on the same machine, set `Proxy__TrustedNetworks__0` to its network, so the client IP used for rate limiting is correct. Docker setup and step-by-step guide: [`../docs/DEPLOY.md`](../docs/DEPLOY.md).

@@ -36,6 +36,24 @@ struct SecuritySettingsView: View {
                 }
 
                 GroupedSection("Advanced Security") {
+                    NavigationLink {
+                        PasskeysView()
+                            .concealedWhenCaptured()
+                    } label: {
+                        SettingsRow(systemImage: "person.badge.key", title: "Passkeys",
+                                    subtitle: "Your second sign-in step", showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    RowDivider()
+                    NavigationLink {
+                        RecoveryCodesView()
+                            .concealedWhenCaptured()
+                    } label: {
+                        SettingsRow(systemImage: "lifepreserver", title: "Recovery Codes",
+                                    subtitle: "For when you lose your passkeys", showsChevron: true)
+                    }
+                    .buttonStyle(.plain)
+                    RowDivider()
                     SettingsRow(systemImage: "key.horizontal", title: "Security Keys (FIDO2)", caption: CheckCaption(text: "Not available yet", state: .unavailable))
                     RowDivider()
                     SettingsRow(systemImage: "lock.iphone", title: "Code storage",

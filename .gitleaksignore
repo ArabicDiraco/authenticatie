@@ -3,3 +3,26 @@
 19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/src/Authentic.Api/appsettings.Development.json:generic-api-key:17
 19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:generic-api-key:30
 19dbd47b7aa3b1ecedc03ac78969547fde07e499:server/tests/Authentic.Api.Tests/Infrastructure/AuthenticApiFactory.cs:generic-api-key:31
+# Reviewed 2026-12-28, approved by the owner: test tokens and development-only hashes. Reasons in security/triage.json.
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DiracoSignInTests.swift:generic-api-key:9
+6d93b4aad8c56dadf3810b2484779d1451b6c9ad:AuthenticatieTests/DotCodeTests.swift:generic-api-key:25
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:103
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:116
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:130
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:146
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:164
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:182
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:21
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:28
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:35
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:42
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:49
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:56
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:63
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:70
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:77
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:7
+41edf5620dcfcaed9437bd43de737ed2062a3b43:AuthenticatieTests/DotCodeVectors/vectors.json:generic-api-key:84
+a1e1b522b6a2dd71b1ed00fc53c8bcbfbd34363e:marketing/dotcode-vision/data/analysis.js:generic-api-key:1
+99661d62b8cd3b0c3989555398b1230a7701828b:server/src/Authentic.Api/appsettings.Development.json:generic-api-key:28
+99661d62b8cd3b0c3989555398b1230a7701828b:server/src/Authentic.Api/appsettings.Development.json:generic-api-key:38

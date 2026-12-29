@@ -27,6 +27,7 @@ enum EmailAuthError: LocalizedError, Equatable {
     case accountBlocked
     case passkeyFailed
     case passkeyExpired
+    case recoveryCodeFailed
 
     var errorDescription: String? {
         switch self {
@@ -41,6 +42,7 @@ enum EmailAuthError: LocalizedError, Equatable {
         case .accountBlocked: "This account is blocked. Please contact support."
         case .passkeyFailed: "That passkey didn't work for this account. Try again."
         case .passkeyExpired: "This sign-in took too long. Start again with your email."
+        case .recoveryCodeFailed: "That recovery code isn't right or was already used."
         }
     }
 }
@@ -52,6 +54,7 @@ enum EmailAuthError: LocalizedError, Equatable {
 /// - `POST /v1/auth/email/verify` `{ email, code }` → `{ accessToken, refreshToken, expiresIn, passkeySetupRequired }`,
 ///   or `{ status: "passkey_required", ticket, options }` when the account has a passkey
 /// - `POST /v1/auth/passkey` `{ ticket, credential }` → tokens (second factor)
+/// - `POST /v1/auth/recovery` `{ ticket, code }` → tokens (a recovery code instead of the passkey)
 /// - `POST /v1/passkeys/register/options`, `POST /v1/passkeys/register` (Bearer) → create a passkey
 /// - `POST /v1/auth/token/refresh` `{ refreshToken }` → new pair (the old refresh token is single-use)
 /// - `POST /v1/auth/logout` with `Authorization: Bearer` → 204
@@ -60,6 +63,8 @@ protocol EmailAuthService: Sendable {
     func sendCode(to email: String, preferEmailContact: Bool) async throws
     func verify(email: String, code: String) async throws -> EmailVerification
     func signIn(with passkey: PasskeyAssertion, ticket: String) async throws -> AuthTokens
+    /// Uses up one recovery code. The account then needs a new passkey.
+    func signIn(withRecoveryCode code: String, ticket: String) async throws -> AuthTokens
     func passkeyRegistrationOptions(accessToken: String) async throws -> PasskeyRegistrationChallenge
     func registerPasskey(_ passkey: PasskeyRegistration, ceremonyId: String, accessToken: String) async throws
     /// Throws `.sessionExpired` when the server no longer accepts the refresh token.
@@ -201,6 +206,15 @@ struct APIEmailAuthService: EmailAuthService {
         }
     }
 
+    func signIn(withRecoveryCode code: String, ticket: String) async throws -> AuthTokens {
+        do {
+            return try decodeTokens(try await post("v1/auth/recovery", body: ["ticket": ticket, "code": code],
+                                                   badRequestError: .recoveryCodeFailed))
+        } catch EmailAuthError.codeExpired {
+            throw EmailAuthError.passkeyExpired
+        }
+    }
+
     func passkeyRegistrationOptions(accessToken: String) async throws -> PasskeyRegistrationChallenge {
         let data = try await post("v1/passkeys/register/options", body: [String: String](),
                                   badRequestError: .server, accessToken: accessToken)
@@ -292,6 +306,10 @@ struct UnconfiguredEmailAuthService: EmailAuthService {
     }
 
     func signIn(with passkey: PasskeyAssertion, ticket: String) async throws -> AuthTokens {
+        throw EmailAuthError.notConfigured
+    }
+
+    func signIn(withRecoveryCode code: String, ticket: String) async throws -> AuthTokens {
         throw EmailAuthError.notConfigured
     }
 

@@ -48,6 +48,12 @@ public sealed class AuthenticApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Approvals:Clients:0:Domain", "diraco.com");
         builder.UseSetting("Approvals:Clients:0:SecretSha256", Authentic.Api.Auth.AuthCrypto.Sha256Hex(DiracoSecret));
         builder.UseSetting("Approvals:Clients:0:ReturnUrls:0", "diro://authentic/return");
+        // Two platforms behind that one client, as with the shared sign-in server auth.diraco.com.
+        builder.UseSetting("Approvals:Clients:0:Platforms:0:Id", "diraco-pay-web");
+        builder.UseSetting("Approvals:Clients:0:Platforms:0:Name", "Diraco Pay");
+        builder.UseSetting("Approvals:Clients:0:Platforms:0:Domain", "pay.diraco.com");
+        builder.UseSetting("Approvals:Clients:0:Platforms:1:Id", "insure");
+        builder.UseSetting("Approvals:Clients:0:Platforms:1:Name", "DIRACO Insure");
         builder.UseSetting("Approvals:Clients:1:Id", "other-service");
         builder.UseSetting("Approvals:Clients:1:Name", "Other Service");
         builder.UseSetting("Approvals:Clients:1:SecretSha256", Authentic.Api.Auth.AuthCrypto.Sha256Hex(OtherSecret));

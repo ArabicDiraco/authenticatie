@@ -53,6 +53,26 @@ public static class PasskeyEndpoints
         keys.MapDelete("/{id:guid}", Delete).WithSummary("Remove a passkey (never the last one)");
     }
 
+    internal static IResult TicketExpired() =>
+        Problems.Of(410, "passkey_ticket_expired", "This sign-in has expired. Start again with your email.");
+
+    /// <summary>The open sign-in ticket, row-locked in the caller's transaction, or null. An expired one is closed.</summary>
+    internal static async Task<PasskeyCeremony?> LockSignInTicketAsync(AuthenticDbContext db, Guid ticket, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var ceremony = (await db.PasskeyCeremonies
+            .FromSqlInterpolated($"""
+                SELECT * FROM auth.passkey_ceremonies
+                WHERE id = {ticket} AND kind = {PasskeyCeremonyKind.SignIn} AND consumed_at IS NULL
+                FOR UPDATE
+                """)
+            .ToListAsync(ct)).FirstOrDefault();
+        if (ceremony is null || ceremony.ExpiresAt > now) return ceremony;
+        ceremony.ConsumedAt = now;
+        await db.SaveChangesAsync(ct);
+        return null;
+    }
+
     // POST /v1/auth/passkey
     private static async Task<IResult> SignIn(PasskeySignInRequest request, HttpContext http, AuthenticDbContext db,
         IFido2 fido2, IOptions<PasskeyOptions> passkeyOptions, IOptions<AuthOptions> authOptions, TokenService tokens,
@@ -64,17 +84,11 @@ public static class PasskeyEndpoints
         var ip = http.Connection.RemoteIpAddress?.ToString();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var ceremony = (await db.PasskeyCeremonies
-            .FromSqlInterpolated($"""
-                SELECT * FROM auth.passkey_ceremonies
-                WHERE id = {request.Ticket} AND kind = {PasskeyCeremonyKind.SignIn} AND consumed_at IS NULL
-                FOR UPDATE
-                """)
-            .ToListAsync(ct)).FirstOrDefault();
-        if (ceremony is null || ceremony.ExpiresAt <= now)
+        var ceremony = await LockSignInTicketAsync(db, request.Ticket, now, ct);
+        if (ceremony is null)
         {
-            if (ceremony is not null) { ceremony.ConsumedAt = now; await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); }
-            return Problems.Of(410, "passkey_ticket_expired", "This sign-in has expired. Start again with your email.");
+            await tx.CommitAsync(ct);
+            return TicketExpired();
         }
 
         var credentialId = request.Credential.RawId;

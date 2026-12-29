@@ -31,6 +31,10 @@ actor DevelopmentEmailAuthService: EmailAuthService {
         throw EmailAuthError.notConfigured
     }
 
+    func signIn(withRecoveryCode code: String, ticket: String) async throws -> AuthTokens {
+        throw EmailAuthError.notConfigured
+    }
+
     func passkeyRegistrationOptions(accessToken: String) async throws -> PasskeyRegistrationChallenge {
         throw EmailAuthError.notConfigured
     }

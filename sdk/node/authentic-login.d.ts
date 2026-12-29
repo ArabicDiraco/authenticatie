@@ -10,7 +10,7 @@ export interface VerifiedLogin { subject: string; email: string | null; channel:
 export class AuthenticError extends Error { constructor(status: number, code?: string, detail?: string); status: number; code?: string }
 export class AuthenticLogin {
   constructor(options: { clientId: string; clientSecret: string; baseUrl?: string; fetch?: typeof fetch });
-  createLoginRequest(options?: { channel?: Channel; returnUrl?: string; requester?: { ip?: string; userAgent?: string; location?: string }; transaction?: Transaction }): Promise<CreatedLoginRequest>;
+  createLoginRequest(options?: { channel?: Channel; platform?: string; returnUrl?: string; requester?: { ip?: string; userAgent?: string; location?: string }; transaction?: Transaction }): Promise<CreatedLoginRequest>;
   getLoginRequest(id: string): Promise<LoginRequestState>;
   waitForDecision(id: string, options?: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal }): Promise<LoginRequestState>;
   verifyApproval(state: LoginRequestState, expected?: { id?: string; transaction?: Transaction }): VerifiedLogin;

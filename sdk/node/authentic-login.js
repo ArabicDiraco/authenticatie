@@ -37,14 +37,17 @@ export class AuthenticLogin {
    * Starts a login (or payment approval). Valid for 2 minutes.
    * channel "qr": show `qrSvg` on a web page; the user scans it with the AUTHENTIC app.
    * channel "app": open `appLink` from your own mobile app (e.g. Diro); AUTHENTIC returns to `returnUrl`.
-   * @param {{ channel?: 'qr'|'app', returnUrl?: string,
+   * platform: which of your registered platforms the user logs in to (for a sign-in server shared by
+   * several apps). AUTHENTIC shows that platform's name; an unregistered one is refused (400).
+   * @param {{ channel?: 'qr'|'app', platform?: string, returnUrl?: string,
    *           requester?: { ip?: string, userAgent?: string, location?: string },
    *           transaction?: { amount: number|string, currency: string, recipient: string } }} [options]
    * @returns {Promise<{ id: string, link: string, appLink: string, code: string, displayCode: string, expiresAt: string, qrSvg: string }>}
    */
-  createLoginRequest({ channel = 'qr', returnUrl, requester, transaction } = {}) {
+  createLoginRequest({ channel = 'qr', platform, returnUrl, requester, transaction } = {}) {
     return this.#call('POST', '/v1/login-requests', {
       channel,
+      platform,
       returnUrl,
       requester,
       transaction: transaction && { ...transaction, amount: Number(transaction.amount) },

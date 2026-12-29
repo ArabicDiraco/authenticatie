@@ -118,6 +118,9 @@ builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "AUTHENTI
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Besides loopback, believe only the proxy's own network (e.g. "172.30.77.0/24"): the rate limits per IP depend on it.
+    foreach (var network in builder.Configuration.GetSection("Proxy:TrustedNetworks").Get<string[]>() ?? [])
+        o.KnownNetworks.Add(Microsoft.AspNetCore.HttpOverrides.IPNetwork.Parse(network));
 });
 
 // Malformed request bodies are always a 400 problem, never a 500 with a stack trace
@@ -151,6 +154,7 @@ app.MapAccountEndpoints();
 app.MapVerificationEndpoints();
 app.MapApprovalEndpoints();
 app.MapPasskeyEndpoints();
+app.MapRecoveryEndpoints();
 app.MapUserEndpoints();
 app.MapGovEndpoints();
 

@@ -84,6 +84,15 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "login.rejected": ("Denied", .danger)
         case "device_key.registered": ("Added", .success)
         case "device_key.revoked": ("Removed", .neutral)
+        case "sessions.revoked_all": ("Signed out", .neutral)
+        case "profile.updated", "consent.changed": ("Changed", .neutral)
+        case "data.exported": ("Downloaded", .neutral)
+        case "passkey.created": ("Added", .success)
+        case "recovery_codes.created": ("Created", .success)
+        case "auth.recovery.used": ("Used", .danger)
+        case "passkey.removed": ("Removed", .neutral)
+        case "deletion.requested": ("Scheduled", .danger)
+        case "deletion.cancelled": ("Cancelled", .success)
         default: ("Blocked", .danger)
         }
     }
@@ -99,6 +108,16 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
         case "login.rejected": "Denied sign-in"
         case "device_key.registered": "Approval key added"
         case "device_key.revoked": "Approval key removed"
+        case "sessions.revoked_all": "Other devices signed out"
+        case "profile.updated": "Personal details changed"
+        case "consent.changed": "Privacy choice changed"
+        case "data.exported": "Data downloaded"
+        case "passkey.created": "Passkey added"
+        case "recovery_codes.created": "New recovery codes made"
+        case "auth.recovery.used": "Signed in with a recovery code"
+        case "passkey.removed": "Passkey removed"
+        case "deletion.requested": "Account deletion requested"
+        case "deletion.cancelled": "Account deletion cancelled"
         default: action
         }
     }
@@ -112,20 +131,37 @@ struct ActivityEvent: Decodable, Identifiable, Hashable {
             case "login.rejected": "hand.raised"
             default: "person.badge.key"
             }
-        case .devices: action == "device_key.registered" ? "key" : "iphone.slash"
-        case .alerts, .all: "exclamationmark.shield"
+        case .devices: switch action {
+            case "device_key.registered", "device_key.revoked": "key"
+            case "passkey.created", "passkey.removed": "person.badge.key"
+            default: "iphone.slash"
+            }
+        case .alerts, .all:
+            switch action {
+            case "profile.updated", "consent.changed": "person"
+            case "data.exported": "square.and.arrow.down"
+            case "recovery_codes.created": "lifepreserver"
+            case "deletion.cancelled": "arrow.uturn.backward"
+            default: "exclamationmark.shield"
+            }
         }
     }
 
     var category: Category {
         switch action {
         case "session.created", "session.logout", "login.approved", "login.rejected": .signIns
-        case "session.revoked", "device_key.registered", "device_key.revoked": .devices
+        case "session.revoked", "sessions.revoked_all", "device_key.registered", "device_key.revoked",
+             "passkey.created", "passkey.removed": .devices
         default: .alerts
         }
     }
 
-    var tone: IconTile.Tone { category == .alerts ? .danger : .neutral }
+    var tone: IconTile.Tone {
+        switch action {
+        case "profile.updated", "consent.changed", "data.exported", "deletion.cancelled", "recovery_codes.created": .neutral
+        default: category == .alerts ? .danger : .neutral
+        }
+    }
 }
 
 /// The user's identity verification case (`/v1/identity/verifications`).

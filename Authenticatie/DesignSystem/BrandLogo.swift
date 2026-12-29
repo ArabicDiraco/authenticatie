@@ -17,19 +17,24 @@ struct Wordmark: View {
     var height: CGFloat = 24
     var showsBadge = true
 
+    /// Width ÷ height of the outlines (viewBox of `Wordmark-Indigo.svg`: 12812 × 1538).
+    private static let aspectRatio: CGFloat = 12812.0 / 1538.0
+
     var body: some View {
         HStack(spacing: height * 0.25) {
             Image("WordmarkIndigo")
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(height: height)
+                // Both sides are fixed: with only a height, a navigation bar gives the image almost
+                // no width and the logo shrinks until it can't be read.
+                .frame(width: height * Self.aspectRatio, height: height)
                 .foregroundStyle(variant == .onBrand ? Color.white : Brand.textPrimary)
             if showsBadge {
                 Image(systemName: "checkmark.seal.fill")
                     .resizable()
                     .scaledToFit()
-                    .frame(height: height * 1.05)
+                    .frame(width: height * 1.05, height: height * 1.05)
                     .foregroundStyle(Brand.success)
             }
         }

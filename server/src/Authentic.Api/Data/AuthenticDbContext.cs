@@ -20,6 +20,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
     public DbSet<LoginRequest> LoginRequests => Set<LoginRequest>();
     public DbSet<ClientFlag> ClientFlags => Set<ClientFlag>();
     public DbSet<Passkey> Passkeys => Set<Passkey>();
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
     public DbSet<PasskeyCeremony> PasskeyCeremonies => Set<PasskeyCeremony>();
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
     public DbSet<UserConsent> UserConsents => Set<UserConsent>();
@@ -127,6 +128,13 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
             e.HasIndex(x => x.UserId);
         });
 
+        b.Entity<RecoveryCode>(e =>
+        {
+            e.ToTable("recovery_codes", "auth");
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+            e.HasIndex(x => new { x.UserId, x.CodeHash }).IsUnique();
+        });
+
         b.Entity<PasskeyCeremony>(e =>
         {
             e.ToTable("passkey_ceremonies", "auth");
@@ -139,6 +147,7 @@ public sealed class AuthenticDbContext(DbContextOptions<AuthenticDbContext> opti
         {
             e.ToTable("login_requests", "approvals");
             e.Property(x => x.ClientId).HasMaxLength(64);
+            e.Property(x => x.Platform).HasMaxLength(64);
             e.Property(x => x.Channel).HasMaxLength(8);
             e.Property(x => x.ScanTokenHash).HasMaxLength(64);
             e.Property(x => x.Code).HasMaxLength(6);

@@ -7,27 +7,27 @@ final class LoginApprovalTests: XCTestCase {
     private let id = "3f2a8c10-5b7e-4d21-9c3a-0e1f2a3b4c5d"
     private let token = "kQ9vX2mZ7pL4nR8sT1wY6bC3dF5gH0jKaE-_uVxZ"
     private let code = "K7Q4M2"
-    private let hash = "Kx6H06TdtoxjPsVV"
+    private let linkHash = "Kx6H06TdtoxjPsVV"
 
     func testHashMatchesServerFormula() {
-        XCTAssertEqual(LoginLink.hash(id: id, token: token, code: code), hash)
+        XCTAssertEqual(LoginLink.hash(id: id, token: token, code: code), linkHash)
     }
 
     func testParsesWebAndAppLinks() throws {
-        let web = try XCTUnwrap(LoginLink(string: "https://id.authic.org/\(hash)/\(id)/\(token)/\(code)"))
+        let web = try XCTUnwrap(LoginLink(string: "https://id.authic.org/\(linkHash)/\(id)/\(token)/\(code)"))
         XCTAssertEqual(web.id, id)
         XCTAssertEqual(web.token, token)
         XCTAssertEqual(web.displayCode, "K7Q-4M2")
-        XCTAssertEqual(LoginLink(string: "authentic://login/\(hash)/\(id)/\(token)/\(code)"), web)
-        XCTAssertEqual(LoginLink(string: "  HTTPS://ID.AUTHIC.ORG/\(hash)/\(id)/\(token)/\(code)\n"), web)
+        XCTAssertEqual(LoginLink(string: "authentic://login/\(linkHash)/\(id)/\(token)/\(code)"), web)
+        XCTAssertEqual(LoginLink(string: "  HTTPS://ID.AUTHIC.ORG/\(linkHash)/\(id)/\(token)/\(code)\n"), web)
     }
 
     func testRejectsTamperedOrForeignLinks() {
-        XCTAssertNil(LoginLink(string: "https://id.authic.org/\(hash)/\(id)/\(token)/K7Q4M3"), "code changed")
+        XCTAssertNil(LoginLink(string: "https://id.authic.org/\(linkHash)/\(id)/\(token)/K7Q4M3"), "code changed")
         XCTAssertNil(LoginLink(string: "https://id.authic.org/AAAAAAAAAAAAAAAA/\(id)/\(token)/\(code)"), "hash changed")
-        XCTAssertNil(LoginLink(string: "https://id.authic.org.evil.com/\(hash)/\(id)/\(token)/\(code)"), "other host")
-        XCTAssertNil(LoginLink(string: "http://id.authic.org/\(hash)/\(id)/\(token)/\(code)"), "not https")
-        XCTAssertNil(LoginLink(string: "https://id.authic.org/\(hash)/\(id)/\(token)"), "missing part")
+        XCTAssertNil(LoginLink(string: "https://id.authic.org.evil.com/\(linkHash)/\(id)/\(token)/\(code)"), "other host")
+        XCTAssertNil(LoginLink(string: "http://id.authic.org/\(linkHash)/\(id)/\(token)/\(code)"), "not https")
+        XCTAssertNil(LoginLink(string: "https://id.authic.org/\(linkHash)/\(id)/\(token)"), "missing part")
         XCTAssertNil(LoginLink(string: "otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP"))
     }
 

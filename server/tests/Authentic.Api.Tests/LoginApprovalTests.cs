@@ -603,4 +603,37 @@ public sealed class LoginApprovalTests : IDisposable
         var refused = await ApproveAsync(intruder, details);
         Assert.Equal("unknown_device_key", await refused.ProblemCodeAsync());
     }
+
+    [Theory]
+    [InlineData("diraco-pay-web", "Diraco Pay", "pay.diraco.com")]
+    [InlineData("insure", "DIRACO Insure", "diraco.com")] // no domain of its own: the client's
+    [InlineData(null, "Arabic Diraco", "diraco.com")]
+    public async Task Platform_IsShownInTheApp_AndInTheSecurityLog(string? platform, string name, string domain)
+    {
+        var device = await SignedInDeviceAsync("platform@example.com");
+        var created = await CreateAsync(new { channel = "qr", platform });
+        var (_, id, token, _) = ParseLink(created.Link);
+        var details = (await (await ClaimAsync(device, id, token)).Content.ReadFromJsonAsync<LoginRequestDetails>())!;
+        Assert.Equal(name, details.ClientName);
+        Assert.Equal(domain, details.ClientDomain);
+        Assert.Equal("diraco-web", details.ClientId); // signed text and subject stay those of the client
+
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(device, details)).StatusCode);
+        var log = await (await _client.SendAsync(AsUser(HttpMethod.Get, "/v1/me/activity", device.Bearer)))
+            .Content.ReadFromJsonAsync<ActivityResponse[]>();
+        Assert.Equal(name, log!.Single(e => e.Action == "login.approved").Service);
+    }
+
+    [Fact]
+    public async Task Platform_NotRegisteredForThisClient_IsRefused()
+    {
+        var unknown = await _client.SendAsync(AsService(HttpMethod.Post, "/v1/login-requests", new { platform = "my-bank" }));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Equal("unknown_platform", await unknown.ProblemCodeAsync());
+
+        // Registered, but for another client.
+        var foreign = await _client.SendAsync(AsService(HttpMethod.Post, "/v1/login-requests", new { platform = "insure" },
+            "other-service", AuthenticApiFactory.OtherSecret));
+        Assert.Equal("unknown_platform", await foreign.ProblemCodeAsync());
+    }
 }

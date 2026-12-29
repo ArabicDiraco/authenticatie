@@ -129,6 +129,12 @@ public sealed class PasskeyTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync(HttpMethod.Delete, $"/v1/passkeys/{firstId}", tokens.AccessToken)).StatusCode);
 
+        // The owner sees both changes in their own security log.
+        var log = await (await SendAsync(HttpMethod.Get, "/v1/me/activity", tokens.AccessToken)).Content.ReadFromJsonAsync<JsonElement>();
+        var actions = log.EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToList();
+        Assert.Contains("passkey.created", actions);
+        Assert.Contains("passkey.removed", actions);
+
         // The removed passkey no longer signs in; the remaining one does.
         var (ticket, signIn) = await EmailStepAsync("keys@example.com");
         Assert.Equal("passkey_failed", await (await AnswerAsync(ticket, first.Sign(signIn))).ProblemCodeAsync());
